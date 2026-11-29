@@ -226,3 +226,103 @@ def test_secrets_in_the_environment_are_redacted(run, monkeypatch):
 	monkeypatch.setenv("MY_API_KEY", "sk-supersecret123")
 	out = run([assistant("03:18:53", {"type": "text", "text": "token sk-supersecret123"})])
 	assert out[1].endswith("token [REDACTED]")
+
+
+def codex_call(i, command):
+	item = {"id": f"c{i}", "type": "command_execution", "command": command, "aggregated_output": "", "exit_code": 0}
+	return [log_line(f"02:0{i}:00", {"type": "item.started", "item": item}), log_line(f"02:0{i}:01", {"type": "item.completed", "item": item})]
+
+
+def test_codex_commands_are_shown_as_they_ran(run):
+	lines = [log_line("02:00:00", {"type": "thread.started"})]
+	lines += codex_call(1, '/bin/bash -lc "find / -maxdepth 5 \\\\( -name \\"*.log\\" \\\\)"')
+	lines += codex_call(2, "/bin/bash -lc \"tail -12 log\"' | cat'")
+	lines += codex_call(3, "/bin/bash -lc ls")
+	expanded = run(lines, "--expanded")
+	assert '\tfind / -maxdepth 5 \\( -name "*.log" \\)' in expanded
+	assert "\ttail -12 log | cat" in expanded
+	assert "\tls" in expanded
+
+
+def test_claude_heartbeats_are_timed_from_the_call_not_the_log_line(run):
+	lines = [
+		assistant("03:19:10", {"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "sleep 60"}}),
+		log_line("03:25:00", {"type": "tool_progress", "tool_use_id": "t-heartbeat-0", "parent_tool_use_id": "t", "elapsed_time_seconds": 30}),
+	]
+	assert "\t\t03:19:40  heartbeat-0  30s" in run(lines, "--verbose")
+
+
+def test_an_empty_thinking_block_is_no_step(run):
+	lines = [assistant("03:18:53", {"type": "thinking", "thinking": "", "signature": "abc"}, {"type": "text", "text": "Hi."})]
+	assert run(lines)[1:] == ["   1  03:18:53  text      -           -       -        Hi."]
+	assert "--- line 1  03:18:53  assistant/thinking (empty)" in run(lines, "--verbose")
+
+
+def test_a_result_logged_before_its_call_joins_the_call(run):
+	lines = [
+		user("03:19:05", {"type": "tool_result", "tool_use_id": "t", "content": "done"}),
+		assistant("03:19:06", {"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "make"}}),
+	]
+	out = run(lines)
+	assert len(out) == 2 and out[1].split()[2:5] == ["call", "Bash", "ok"]
+
+
+def test_zcode_verbose_prints_every_stream_line(run):
+	verbose = run(ZCODE, "--verbose")
+	stream = verbose.index("\tstream (2 lines; each row shows what changed since the row before)")
+	assert verbose[stream + 1].startswith("\t\tline 3  eventId=e100  type=model.streaming  payload.assistantMessageId=m1")
+	assert verbose[stream + 2] == "\t\tline 4  eventId=e200  payload.delta=look.  timestamp=1793705400200"
+
+
+MALFORMED = [
+	log_line("03:00:00", {"type": "system", "subtype": "init"}),
+	log_line("03:00:01", {"type": "assistant", "timestamp": 1793975908678, "message": {"content": [{"type": "tool_use", "id": ["x"], "name": "Bash", "input": "ls"}]}}),
+	log_line("03:00:02", {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": ["x"], "content": [{"type": "image"}, 5, None, {"text": None}]}]}}),
+	log_line("03:00:03", {"type": "assistant", "timestamp": "not a time", "message": {"content": [{"type": "text", "text": ["a"]}, {"type": "thinking", "thinking": {"a": 1}}]}}),
+	log_line("03:00:04", {"type": "tool_progress", "parent_tool_use_id": ["x"], "elapsed_time_seconds": "30"}),
+	"[2026-11-25T03:00:05Z] " + "[" * 100000 + "]" * 100000,
+	log_line("03:00:06", {"type": "user", "message": {"content": [{"type": "text", "text": json.loads("{}")}]}, "deep": {"a": {"a": {"a": {}}}}}),
+]
+
+
+def test_malformed_events_do_not_crash_any_view(run):
+	deep = node = {}
+	for _ in range(3000):
+		node["a"] = {}
+		node = node["a"]
+	lines = MALFORMED + ["[2026-11-25T03:00:07Z] " + json.dumps({"type": "result", "deep": deep})]
+	for mode in ("--compact", "--expanded", "--verbose"):
+		for fmt in ("claude_code", "codex", "dsh", "zcode", "raw"):
+			assert run(lines, mode, "--format", fmt)
+	compact = run(lines)
+	# An epoch timestamp is read as one; an input that is no object is kept as its arguments.
+	assert compact[1].split()[1:5] == ["14:38:28", "call", "Bash", "ok"] and compact[1].endswith("  ls")
+	assert compact[2].endswith('  ["a"]') and compact[3].endswith('  {"a": 1}')
+	# A timestamp that is no time falls back to the log line's.
+	assert run([log_line("03:00:03", {"type": "assistant", "timestamp": "bad", "message": {"content": [{"type": "text", "text": "x"}]}})])[1].split()[1] == "03:00:03"
+
+
+def test_zcode_values_that_are_no_time_or_number_do_not_crash(run):
+	lines = [
+		zcode("11:30:00", "model.streaming", {"assistantMessageId": "m1", "kind": "tool_call", "toolCallId": ["k"], "toolName": "Bash", "input": {"command": "ls"}}, 0),
+		log_line("11:30:01", {"eventId": "e", "type": "tool.updated", "payload": {"toolCallId": ["k"], "kind": "progress", "elapsedMs": "100"}, "timestamp": 1e20}),
+		log_line("11:30:02", {"eventId": "f", "type": "tool.updated", "payload": {"toolCallId": ["k"], "kind": "result", "result": {"content": "ok"}}, "timestamp": float("nan")}),
+	]
+	for mode in ("--compact", "--expanded", "--verbose"):
+		assert run(lines, mode)
+	assert "\t\t11:30:01  progress  0s, ? bytes" in run(lines, "--verbose")
+
+
+def test_width_below_four_is_rejected(tmp_path):
+	(tmp_path / "runner_output.log").write_text("")
+	with pytest.raises(SystemExit) as exit:
+		trajectory_view.main([str(tmp_path), "--width", "1"])
+	assert exit.value.code == 2
+
+
+def test_a_reader_that_stops_early_ends_the_output_quietly(tmp_path):
+	import subprocess
+	(tmp_path / "runner_output.log").write_text("\n".join(CLAUDE * 3000) + "\n")
+	script = Path(trajectory_view.__file__)
+	p = subprocess.run(["bash", "-o", "pipefail", "-c", f"{sys.executable} {script} {tmp_path} --expanded | head -1"], capture_output=True, text=True)
+	assert p.returncode == 0 and p.stderr == "" and p.stdout.startswith("#1")
