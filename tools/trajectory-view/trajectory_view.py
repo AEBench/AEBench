@@ -6,19 +6,24 @@ Reads the traces of Claude Code, Codex, DSH (DeepSeek) and ZCode (GLM).
 
 import argparse
 import json
+import math
 import os
 import re
+import shlex
 import shutil
 import sys
 import textwrap
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PREFIX = re.compile(r"^\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\]\s+")
 SHELL_WRAPPER = re.compile(r"^/bin/(?:ba)?sh -lc (['\"])(.*)\1$", re.DOTALL)
-INPUT_KEYS = ("command", "file_path", "path", "pattern", "url", "query", "description", "prompt")
+INPUT_KEYS = ("command", "file_path", "path", "pattern", "url", "query", "description", "prompt", "arguments")
 FORMATS = ("claude_code", "codex", "dsh", "zcode", "raw")
 CONTEXT_WIDTH = 80
+MIN_WIDTH = 4
+MAX_DEPTH = 50
+SHELLS = ("sh", "bash", "zsh", "dash")
 # Rows of a step in each view: the compact table, and the lines of output --expanded keeps at each end.
 COLUMNS = (("#", 4, ">"), ("START", 8, "<"), ("TYPE", 8, "<"), ("TOOL", 10, "<"), ("STATUS", 6, "<"), ("TIME", 7, "<"))
 TEXT_LINES = 3
@@ -43,7 +48,7 @@ def read_lines(path):
 			ts, line = match.group(1), line[match.end():]
 		try:
 			payload = json.loads(line)
-		except ValueError:
+		except (ValueError, RecursionError):
 			payload = None
 		if isinstance(payload, dict):
 			lines.append((number, ts, payload))
@@ -74,22 +79,100 @@ def recorded_format(run_dir):
 	try:
 		rows = (run_dir / "result.jsonl").read_text(encoding="utf-8").splitlines()
 		value = json.loads(rows[-1]).get("trace_format") if rows else None
-	except (OSError, ValueError, AttributeError):
+	except (OSError, ValueError, AttributeError, RecursionError):
 		return None
-	return value if value in FORMATS else None
+	return value if isinstance(value, str) and value in FORMATS else None
+
+
+def as_dict(value):
+	return value if isinstance(value, dict) else {}
+
+
+def finite(value):
+	"""A finite number, from a number or a numeric string, or None."""
+	if isinstance(value, bool):
+		return None
+	if isinstance(value, str):
+		try:
+			value = float(value)
+		except ValueError:
+			return None
+	return value if isinstance(value, (int, float)) and math.isfinite(value) else None
+
+
+def ident(value):
+	"""An id as a hashable string, whatever JSON type the log gave it."""
+	if value is None or isinstance(value, bool):
+		return None
+	if isinstance(value, (str, int)):
+		return str(value)
+	try:
+		return json.dumps(value, sort_keys=True)
+	except (TypeError, ValueError, RecursionError):
+		return f"<{type(value).__name__}>"
+
+
+def text_of(value):
+	"""A text field as a string: text as is, other JSON values dumped, a missing one empty."""
+	if value is None:
+		return ""
+	if isinstance(value, str):
+		return value
+	try:
+		return json.dumps(value, ensure_ascii=False)
+	except (TypeError, ValueError, RecursionError):
+		return str(type(value).__name__)
+
+
+def arguments_of(value):
+	"""A tool's input as a dict; a string, list or other value is kept under "arguments"."""
+	if isinstance(value, dict):
+		return value
+	return {"arguments": value} if value not in (None, "") else {}
 
 
 def content_text(content):
 	"""Tool results hold a string or a list of text (and image) blocks."""
 	if isinstance(content, list):
-		return "\n".join(b.get("text", f"[{b.get('type')}]") if isinstance(b, dict) else str(b) for b in content)
-	return "" if content is None else str(content)
+		parts = []
+		for b in content:
+			if isinstance(b, dict):
+				parts.append(b["text"] if isinstance(b.get("text"), str) else f"[{b.get('type')}]")
+			else:
+				parts.append(text_of(b))
+		return "\n".join(parts)
+	return text_of(content)
 
 
 def epoch_ms(value):
-	if not isinstance(value, (int, float)) or isinstance(value, bool):
+	"""An epoch time in milliseconds as an ISO timestamp, or None when it is no usable time."""
+	value = finite(value)
+	if value is None:
 		return None
-	return datetime.fromtimestamp(value / 1000, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+	try:
+		return datetime.fromtimestamp(value / 1000, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+	except (OverflowError, OSError, ValueError):
+		return None
+
+
+def event_time(value, fallback):
+	"""An event's own timestamp (ISO text or epoch milliseconds), else the log line's."""
+	if isinstance(value, str) and parse_time(value) is not None:
+		return value
+	return epoch_ms(value) or fallback
+
+
+def codex_command(command):
+	"""What a Codex shell call ran: the script of its /bin/bash -lc wrapper, unquoted."""
+	command = text_of(command)
+	try:
+		words = shlex.split(command)
+	except ValueError:
+		match = SHELL_WRAPPER.match(command)
+		return match.group(2) if match else command
+	if len(words) == 3 and os.path.basename(words[0]) in SHELLS and words[1] in ("-lc", "-c"):
+		return words[2]
+	return command
 
 
 class Trace:
@@ -102,9 +185,16 @@ class Trace:
 		step = {"type": kind, "ts": ts, "end": None, "tool": None, "id": None, "input": {}, "text": "",
 			"status": None, "exit": None, "output": None, "meta": {}, "progress": [], "lines": [line] if line else []}
 		step.update(fields)
-		self.steps.append(step)
 		if kind == "call" and step["id"] is not None:
+			early = self.calls.get(step["id"])
+			if early is not None and early.get("phantom"):
+				# Its result came first; the call takes the place of the result's stand-in.
+				early.update(ts=step["ts"], tool=step["tool"], input=step["input"], meta=step["meta"], phantom=False)
+				early["lines"] = step["lines"] + early["lines"]
+				early["meta"]["note"] = "the result was logged before the call"
+				return early
 			self.calls[step["id"]] = step
+		self.steps.append(step)
 		return step
 
 	def event(self, ts, line, label, **fields):
@@ -115,14 +205,14 @@ class Trace:
 		"""Adds a line to its call, or keeps it as an event when the call is unknown."""
 		step = self.calls.get(call_id)
 		if step is None:
-			return self.event(None, line, str(line[1].get("type")))
+			return self.event(None, line, text_of(line[1].get("type")))
 		step["lines"].append(line)
 		return step
 
 	def finish(self, call_id, ts, line, output, failed, exit=None):
 		step = self.calls.get(call_id)
 		if step is None:  # a result whose call the trace does not hold
-			step = self.add("call", ts, None, id=call_id, tool="?")
+			step = self.add("call", ts, None, id=call_id, tool="?", phantom=True)
 		step.update(end=ts, output=output, status="fail" if failed else "ok", exit=exit)
 		step["lines"].append(line)
 		return step
@@ -147,28 +237,36 @@ def read_claude(lines, trace):
 		if not isinstance(p, dict):
 			log_step(trace, number, prefix_ts, p)
 			continue
-		ts, kind, line = p.get("timestamp") or prefix_ts, p.get("type"), (number, p)
-		message = p.get("message") if isinstance(p.get("message"), dict) else {}
+		ts, kind, line = event_time(p.get("timestamp"), prefix_ts), p.get("type"), (number, p)
+		message = as_dict(p.get("message"))
 		blocks = message.get("content") if kind in ("assistant", "user") else None
 		if isinstance(blocks, list) and blocks:
 			meta = claude_meta(p, message) if kind == "assistant" else {}
 			for b in blocks:
 				block = b.get("type") if isinstance(b, dict) else None
-				if block == "text" and kind == "assistant":
-					trace.add("text", ts, line, text=b.get("text") or "", meta=meta)
+				text = text_of(b.get(block)) if block in ("text", "thinking") else ""
+				if block in ("text", "thinking") and not text.strip():
+					trace.event(ts, line, f"{kind}/{block} (empty)")  # a thinking block with only its signature
+				elif block == "text" and kind == "assistant":
+					trace.add("text", ts, line, text=text, meta=meta)
 				elif block == "thinking":
-					trace.add("thinking", ts, line, text=b.get("thinking") or "", meta=meta)
+					trace.add("thinking", ts, line, text=text, meta=meta)
 				elif block == "tool_use":
-					trace.add("call", ts, line, id=b.get("id"), tool=str(b.get("name")), input=b.get("input") or {}, meta=meta)
+					trace.add("call", ts, line, id=ident(b.get("id")), tool=text_of(b.get("name")), input=arguments_of(b.get("input")), meta=meta)
 				elif block == "tool_result":
-					trace.finish(b.get("tool_use_id"), ts, line, content_text(b.get("content")), bool(b.get("is_error")))
+					trace.finish(ident(b.get("tool_use_id")), ts, line, content_text(b.get("content")), bool(b.get("is_error")))
 				else:
-					trace.event(ts, line, f"{kind}/{block}")
-		elif kind == "tool_progress" and p.get("parent_tool_use_id") in trace.calls:
-			step = trace.attach(p["parent_tool_use_id"], line)
-			beat = str(p.get("tool_use_id", "")).rpartition("-heartbeat-")
+					trace.event(ts, line, f"{kind}/{text_of(block)}")
+		elif kind == "tool_progress" and ident(p.get("parent_tool_use_id")) in trace.calls:
+			step = trace.attach(ident(p["parent_tool_use_id"]), line)
+			beat = text_of(p.get("tool_use_id")).rpartition("-heartbeat-")
 			label = f"heartbeat-{beat[2]}" if beat[1] else "progress"
-			step["progress"].append((ts, label, f"{p.get('elapsed_time_seconds')}s"))
+			elapsed = finite(p.get("elapsed_time_seconds"))
+			# Heartbeats carry no timestamp of their own: the call's start plus the elapsed time is exact,
+			# where the log line's time is only when the harness wrote the line.
+			start = parse_time(step["ts"])
+			when = (start + timedelta(seconds=elapsed)).isoformat().replace("+00:00", "Z") if start and elapsed is not None else ts
+			step["progress"].append((when, label, f"{p.get('elapsed_time_seconds')}s"))
 		elif kind == "result":
 			parts = [str(p.get("subtype") or p.get("stop_reason") or "finished")]
 			if isinstance(p.get("num_turns"), int):
@@ -177,7 +275,7 @@ def read_claude(lines, trace):
 				parts.append(f"${p['total_cost_usd']:.2f}")
 			trace.add("done", ts, line, text=", ".join(parts), status="fail" if p.get("is_error") else "ok")
 		else:
-			trace.event(ts, line, "/".join(str(x) for x in (kind, p.get("subtype")) if x))
+			trace.event(ts, line, "/".join(text_of(x) for x in (kind, p.get("subtype")) if x))
 
 
 def read_codex(lines, trace):
@@ -185,37 +283,37 @@ def read_codex(lines, trace):
 		if not isinstance(p, dict):
 			log_step(trace, number, ts, p)
 			continue
-		kind, line = str(p.get("type")), (number, p)
-		item = p.get("item") if isinstance(p.get("item"), dict) else {}
-		item_type, item_id = item.get("type"), item.get("id")
+		kind, line = text_of(p.get("type")), (number, p)
+		item = as_dict(p.get("item"))
+		item_type, item_id = item.get("type"), ident(item.get("id"))
 		if kind == "turn.completed":
 			usage = p.get("usage") if isinstance(p.get("usage"), dict) else {}
 			text = ", ".join(f"{k} {v}" for k, v in usage.items())
 			trace.add("done", ts, line, text=f"turn completed{', ' + text if text else ''}", status="ok")
 		elif kind in ("error", "turn.failed"):
 			error = p.get("error") if isinstance(p.get("error"), dict) else {}
-			trace.add("error", ts, line, text=str(p.get("message") or error.get("message") or kind), status="fail")
-		elif not kind.startswith("item."):
+			trace.add("error", ts, line, text=text_of(p.get("message") or error.get("message") or kind), status="fail")
+		elif not kind.startswith("item.") or not item:
 			trace.event(ts, line, kind)
 		elif item_type == "reasoning":
 			if kind == "item.completed":
-				trace.add("thinking", ts, line, text=str(item.get("text") or ""))
+				trace.add("thinking", ts, line, text=text_of(item.get("text")))
 		elif item_type == "agent_message":
 			if kind == "item.completed":
-				trace.add("text", ts, line, text=str(item.get("text") or ""))
+				trace.add("text", ts, line, text=text_of(item.get("text")))
 		elif item_type == "command_execution":
-			match = SHELL_WRAPPER.match(str(item.get("command")))
-			command = match.group(2) if match else str(item.get("command"))
+			command = codex_command(item.get("command"))
 			if item_id not in trace.calls:
 				trace.add("call", ts, line, id=item_id, tool="shell", input={"command": command})
 			if kind == "item.completed":
-				code = item.get("exit_code")
-				trace.finish(item_id, ts, line, str(item.get("aggregated_output") or ""), code not in (0, None), exit=code)
+				code = finite(item.get("exit_code"))
+				code = int(code) if code is not None else None
+				trace.finish(item_id, ts, line, text_of(item.get("aggregated_output")), code not in (0, None), exit=code)
 			elif kind != "item.started":
 				trace.attach(item_id, line)
 		else:
 			# file_change, web_search, todo_list and other items, each shown as one call.
-			tool = "edit" if item_type == "file_change" else str(item_type)
+			tool = "edit" if item_type == "file_change" else text_of(item_type) or "item"
 			details = {k: v for k, v in item.items() if k not in ("id", "type", "status")}
 			if item_id not in trace.calls:
 				trace.add("call", ts, line, id=item_id, tool=tool, input=details)
@@ -232,27 +330,26 @@ def read_dsh(lines, trace):
 		if not isinstance(p, dict):
 			log_step(trace, number, ts, p)
 			continue
-		kind, line = str(p.get("type")), (number, p)
-		text = str(p.get("text") or "")
+		kind, line = text_of(p.get("type")), (number, p)
+		text = text_of(p.get("text"))
 		if kind in ("thinking", "text") and text.strip():
 			trace.add(kind, ts, line, text=text)
 		elif kind == "tool_call":
-			arguments = p.get("input") if isinstance(p.get("input"), dict) else {"arguments": p.get("input")}
-			trace.add("call", ts, line, id=p.get("callId"), tool=str(p.get("tool")), input=arguments)
+			trace.add("call", ts, line, id=ident(p.get("callId")), tool=text_of(p.get("tool")), input=arguments_of(p.get("input")))
 		elif kind == "tool_result":
-			output, error = str(p.get("result") or ""), p.get("error")
+			output, error = text_of(p.get("result")), p.get("error")
 			if isinstance(error, dict):
 				detail = " ".join(str(error[k]) for k in ("name", "code") if error.get(k))
 				detail += f": {error['reason']}" if error.get("reason") else ""
 				output = f"{output}\n{detail}" if output else detail
 			# "completed" only means the tool returned; a shell command in it may still have failed.
-			trace.finish(p.get("callId"), ts, line, output, p.get("status") != "completed" or isinstance(error, dict))
+			trace.finish(ident(p.get("callId")), ts, line, output, p.get("status") != "completed" or isinstance(error, dict))
 		elif kind == "final":
 			trace.add("done", ts, line, text=text or "final", status="ok")
 		elif kind == "error":
-			trace.add("error", ts, line, text=str(p.get("message") or p.get("code") or "error"), status="fail")
+			trace.add("error", ts, line, text=text_of(p.get("message") or p.get("code") or "error"), status="fail")
 		else:
-			label = "/".join(str(x) for x in (kind, p.get("phase")) if x)
+			label = "/".join(text_of(x) for x in (kind, p.get("phase")) if x)
 			trace.event(ts, line, label)
 
 
@@ -263,31 +360,30 @@ def read_zcode(lines, trace):
 		if not isinstance(p, dict):
 			log_step(trace, number, prefix_ts, p)
 			continue
-		kind, line = str(p.get("type")), (number, p)
-		body = p.get("payload") if isinstance(p.get("payload"), dict) else {}
-		part = str(body.get("kind") or "")
-		ts = epoch_ms(p.get("timestamp")) or prefix_ts
-		reply = str(body.get("assistantMessageId") or "")
+		kind, line = text_of(p.get("type")), (number, p)
+		body = as_dict(p.get("payload"))
+		part = text_of(body.get("kind"))
+		ts = event_time(p.get("timestamp"), prefix_ts)
+		reply = ident(body.get("assistantMessageId")) or ""
 		if kind == "model.streaming" and part in ("reasoning_delta", "text_delta"):
 			step = streams.get(reply)
 			step_type = "thinking" if part == "reasoning_delta" else "text"
 			if step is None or step["type"] != step_type:
-				step = streams[reply] = trace.add(step_type, ts, None, meta={"deltas": 0, "lines": f"{number}-{number}"})
-			step["text"] += str(body.get("delta") or "")
+				step = streams[reply] = trace.add(step_type, ts, None, meta={"deltas": 0, "lines": f"{number}-{number}"}, deltas=[])
+			step["text"] += text_of(body.get("delta"))
 			step["meta"]["deltas"] += 1
 			step["meta"]["lines"] = f"{step['meta']['lines'].split('-')[0]}-{number}"
+			step["deltas"].append(line)
 			continue
 		streams.pop(reply, None) if kind == "model.streaming" else streams.clear()
-		call_id = body.get("toolCallId")
+		call_id = ident(body.get("toolCallId"))
 		if kind == "model.streaming" and part == "tool_call":
-			arguments = body.get("input") if isinstance(body.get("input"), dict) else {"arguments": body.get("input")}
-			trace.add("call", ts, line, id=call_id, tool=str(body.get("toolName")), input=arguments)
+			trace.add("call", ts, line, id=call_id, tool=text_of(body.get("toolName")), input=arguments_of(body.get("input")))
 		elif kind == "model.streaming" and part.startswith("tool_input") and call_id in trace.calls:
 			trace.attach(call_id, line)
 		elif kind == "tool.updated" and part in ("result", "error") and call_id in trace.calls:
-			result = body.get("result") if isinstance(body.get("result"), dict) else {}
-			output = result.get("content", "")
-			output = output if isinstance(output, str) else json.dumps(output, ensure_ascii=False)
+			result = as_dict(body.get("result"))
+			output = text_of(result.get("content"))
 			error = body.get("error")
 			if isinstance(error, dict):
 				detail = ": ".join(str(error[k]) for k in ("code", "message") if error.get(k))
@@ -296,12 +392,14 @@ def read_zcode(lines, trace):
 		elif kind == "tool.updated" and call_id in trace.calls:
 			step = trace.attach(call_id, line)
 			if part == "progress":
-				step["progress"].append((ts, "progress", f"{(body.get('elapsedMs') or 0) / 1000:.0f}s, {body.get('outputBytes', 0)} bytes"))
+				elapsed = finite(body.get("elapsedMs"))
+				size = finite(body.get("outputBytes"))
+				step["progress"].append((ts, "progress", f"{'?' if elapsed is None else f'{elapsed / 1000:.0f}'}s, {'?' if size is None else int(size)} bytes"))
 		elif kind == "turn.failed":
 			error = body.get("error") if isinstance(body.get("error"), dict) else {}
-			trace.add("error", ts, line, text=str(error.get("message") or error.get("code") or "turn failed"), status="fail")
+			trace.add("error", ts, line, text=text_of(error.get("message") or error.get("code") or "turn failed"), status="fail")
 		elif kind == "result":
-			trace.add("done", ts, line, text=str(p.get("response") or "result"), status="ok")
+			trace.add("done", ts, line, text=text_of(p.get("response")) or "result", status="ok")
 		else:
 			trace.event(ts, line, "/".join(x for x in (kind, part) if x))
 
@@ -309,7 +407,7 @@ def read_zcode(lines, trace):
 def read_raw(lines, trace):
 	for number, ts, p in lines:
 		if isinstance(p, dict):
-			trace.add("json", ts, (number, p), text=json.dumps(p, ensure_ascii=False))
+			trace.add("json", ts, (number, p), text=text_of(p))
 		else:
 			log_step(trace, number, ts, p)
 
@@ -332,21 +430,28 @@ def steps(lines, fmt):
 
 
 def parse_time(ts):
-	try:
-		return datetime.fromisoformat(ts.replace("Z", "+00:00"))
-	except (AttributeError, ValueError):
+	"""A timestamp as an aware datetime (UTC when it names no zone), or None."""
+	if not isinstance(ts, str):
 		return None
+	try:
+		when = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+	except ValueError:
+		return None
+	return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
 
 
 def clock(ts):
-	return ts[11:19] if ts else "-"
+	return ts[11:19] if parse_time(ts) is not None and len(ts) >= 19 else "-"
 
 
 def duration(step):
 	start, end = parse_time(step["ts"]), parse_time(step["end"])
 	if start is None or end is None:
 		return "-"
-	seconds = max((end - start).total_seconds(), 0.0)
+	try:
+		seconds = max((end - start).total_seconds(), 0.0)
+	except OverflowError:
+		return "-"
 	# Log prefixes carry whole seconds; only agents that log milliseconds get tenths.
 	if seconds < 10 and "." in step["ts"] + step["end"]:
 		return f"{seconds:.1f}s"
@@ -377,7 +482,7 @@ def primary_input(step):
 def context(step):
 	if step["type"] == "call":
 		value = primary_input(step)
-		return value if value is not None else json.dumps(step["input"], ensure_ascii=False)
+		return value if value is not None else text_of(step["input"])
 	return step["text"]
 
 
@@ -451,29 +556,54 @@ def expanded(trace_steps, width):
 			for key, value in step["input"].items():
 				if key in INPUT_KEYS and str(value) == main or (step["tool"] == "edit" and key == "changes"):
 					continue
-				yield from block(f"{key}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}", 1, width, TEXT_LINES)
+				yield from block(f"{key}: {text_of(value)}", 1, width, TEXT_LINES)
 			if step["output"]:
 				yield from head_tail(step["output"], 1, OUTPUT_LINES)
 		else:
 			yield from block(step["text"], 1, width, TEXT_LINES)
 
 
-def fields(value, depth, width, shown, path=""):
+def pairs(value):
+	"""Every leaf field of a JSON value as (dotted path, value), depth first, without recursion."""
+	stack = [("", value, 0)]
+	while stack:
+		path, item, depth = stack.pop()
+		if depth > MAX_DEPTH and isinstance(item, (dict, list)):
+			yield path, f"(nested deeper than {MAX_DEPTH} levels)"
+		elif isinstance(item, dict):
+			stack.extend(reversed([(f"{path}.{k}" if path else str(k), v, depth + 1) for k, v in item.items()]))
+		elif isinstance(item, list) and any(isinstance(v, (dict, list)) for v in item):
+			stack.extend(reversed([(f"{path}[{i}]", v, depth + 1) for i, v in enumerate(item)]))
+		else:
+			yield path, item
+
+
+def leaf_text(value):
+	return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+
+def fields(value, depth, width, shown):
 	"""Every field of a JSON value, one per row; a value printed earlier in the step is marked instead of repeated."""
-	if isinstance(value, dict):
-		for key, item in value.items():
-			yield from fields(item, depth, width, shown, f"{path}.{key}" if path else str(key))
-	elif isinstance(value, list) and any(isinstance(v, (dict, list)) for v in value):
-		for i, item in enumerate(value):
-			yield from fields(item, depth, width, shown, f"{path}[{i}]")
-	elif isinstance(value, str) and len(value) > 40 and value in shown:
-		yield "\t" * depth + f"{path}: (shown above)"
-	elif isinstance(value, str) and "\n" in value:
-		yield "\t" * depth + f"{path}:"
-		yield from block(value, depth + 1, width)
-	else:
-		text = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value
-		yield from block(f"{path}: {text}", depth, width)
+	for path, item in pairs(value):
+		if isinstance(item, str) and len(item) > 40 and item in shown:
+			yield "\t" * depth + f"{path}: (shown above)"
+		elif isinstance(item, str) and "\n" in item:
+			yield "\t" * depth + f"{path}:"
+			yield from block(item, depth + 1, width)
+		else:
+			yield from block(f"{path}: {leaf_text(item)}", depth, width)
+
+
+def delta_rows(deltas, depth, width):
+	"""The stream lines a joined text came from, one row each: the fields that changed since the line before."""
+	earlier = {}
+	for number, payload in deltas:
+		changed = []
+		for path, item in pairs(payload):
+			if earlier.get(path, object()) != item:
+				changed.append(f"{path}={leaf_text(item)}")
+				earlier[path] = item
+		yield from block(f"line {number}  " + "  ".join(changed), depth, width)
 
 
 def verbose(trace_steps, width):
@@ -490,6 +620,8 @@ def verbose(trace_steps, width):
 		yield rule
 		yield headline(step, verbose=True)
 		shown = {step["text"], step["output"] or ""}
+		if step.get("deltas"):
+			shown.discard(step["text"])
 		for key, value in step["meta"].items():
 			yield f"\t{key}: {value}"
 			shown.add(str(value))
@@ -499,7 +631,7 @@ def verbose(trace_steps, width):
 		if step["type"] == "call":
 			yield "\tinput"
 			for key, value in step["input"].items():
-				text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=1)
+				text = text_of(value)
 				yield f"\t\t{key}"
 				yield from block(text, 3, width)
 				shown.add(text)
@@ -513,6 +645,9 @@ def verbose(trace_steps, width):
 				yield from block(step["output"], 2, width)
 		else:
 			yield from block(step["text"], 1, width)
+		if step.get("deltas"):
+			yield f"\tstream ({len(step['deltas'])} lines; each row shows what changed since the row before)"
+			yield from delta_rows(step["deltas"], 2, width)
 		for number, payload in new_lines:
 			yield f"\tline {number}"
 			if isinstance(payload, dict):
@@ -525,6 +660,24 @@ def verbose(trace_steps, width):
 VIEWS = {"compact": compact, "expanded": expanded, "verbose": verbose}
 
 
+def width_arg(text):
+	value = int(text)
+	if value < MIN_WIDTH:
+		raise argparse.ArgumentTypeError(f"must be at least {MIN_WIDTH}")
+	return value
+
+
+def emit(rows):
+	"""Prints the rows; a reader that stops early (| head) ends the output quietly."""
+	try:
+		for row in rows:
+			sys.stdout.write(row + "\n")
+		sys.stdout.flush()
+	except BrokenPipeError:
+		os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+		sys.exit(0)
+
+
 def main(argv=None):
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument("path", help="a trace file such as runner_output.log, or the run directory that holds it")
@@ -532,7 +685,7 @@ def main(argv=None):
 	for mode in VIEWS:
 		group.add_argument(f"--{mode}", action="store_const", dest="mode", const=mode)
 	parser.add_argument("--format", choices=FORMATS, help="the trace format; detected from the run or the trace by default")
-	parser.add_argument("--width", type=int, default=CONTEXT_WIDTH, help=f"characters of context in --compact (default {CONTEXT_WIDTH})")
+	parser.add_argument("--width", type=width_arg, default=CONTEXT_WIDTH, help=f"characters of context in --compact (default {CONTEXT_WIDTH})")
 	args = parser.parse_args(argv)
 	path = Path(args.path).expanduser()
 	fmt = args.format
@@ -543,12 +696,8 @@ def main(argv=None):
 		sys.exit(f"trajectory_view: no trace file at {path}")
 	lines = read_lines(path)
 	trace_steps = steps(lines, fmt or trace_format(lines))
-	width = args.width if args.mode in (None, "compact") else shutil.get_terminal_size((120, 24)).columns
-	try:
-		for row in VIEWS[args.mode or "compact"](trace_steps, width):
-			print(row)
-	except BrokenPipeError:
-		sys.stderr.close()
+	width = args.width if args.mode in (None, "compact") else max(shutil.get_terminal_size((120, 24)).columns, 40)
+	emit(VIEWS[args.mode or "compact"](trace_steps, width))
 
 
 if __name__ == "__main__":
