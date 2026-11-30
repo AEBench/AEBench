@@ -174,7 +174,7 @@ def test_the_hook_stops_the_agent_when_the_broker_is_unreachable(tmp_path: Path)
 	assert result.returncode == 0
 	decision = json.loads(result.stdout)
 	assert decision["continue"] is False
-	assert "workdir snapshot failed" in decision["stopReason"]
+	assert "workspace snapshot failed" in decision["stopReason"]
 
 
 def _agent(tmp_path: Path, tool_hooks: ToolHookFormat | None) -> AgentDefinition:
@@ -188,11 +188,11 @@ def test_the_hook_is_installed_as_a_pre_tool_use_hook_on_every_tool(tmp_path: Pa
 	settings_path = install_workdir_snapshot_hook(
 		_agent(tmp_path, ToolHookFormat.CLAUDE_CODE),
 		hooks_dir,
-		"/run/aebench-hooks",
-		runtime_socket_path="/run/aebench/command.sock",
+		"/run/agent-hooks",
+		runtime_socket_path="/run/cmd/command.sock",
 	)
 
-	assert settings_path == f"/run/aebench-hooks/{TOOL_HOOK_SETTINGS}"
+	assert settings_path == f"/run/agent-hooks/{TOOL_HOOK_SETTINGS}"
 	settings = json.loads((hooks_dir / TOOL_HOOK_SETTINGS).read_text())
 	assert settings["disableAllHooks"] is False
 	[group] = settings["hooks"]["PreToolUse"]
@@ -201,7 +201,7 @@ def test_the_hook_is_installed_as_a_pre_tool_use_hook_on_every_tool(tmp_path: Pa
 	assert hook["type"] == "command"
 	assert hook["onFailure"] == "block"
 	assert hook["command"].startswith(
-		f"python3 /run/aebench-hooks/{WORKDIR_SNAPSHOT_HOOK} /run/aebench/command.sock "
+		f"python3 /run/agent-hooks/{WORKDIR_SNAPSHOT_HOOK} /run/cmd/command.sock "
 	)
 	assert (hooks_dir / WORKDIR_SNAPSHOT_HOOK).read_text() == HOOK.read_text()
 
@@ -211,7 +211,7 @@ def test_an_agent_without_tool_hooks_cannot_install_the_hook(tmp_path: Path) -> 
 		install_workdir_snapshot_hook(
 			_agent(tmp_path, None),
 			tmp_path / "tool-hooks",
-			"/run/aebench-hooks",
+			"/run/agent-hooks",
 			runtime_socket_path="/x",
 		)
 

@@ -3,13 +3,16 @@
 Nothing here is specific to one agent: everything an agent needs is declared in
 its directory (``agent.sh`` and ``agent.toml``, see runtime.agents).
 
-The per-run support directory, mounted at ``$AEBENCH_AGENT_SUPPORT_DIR``:
+The per-run support directory, mounted at ``$AGENT_SUPPORT_DIR`` (RUNTIME_SUPPORT_DIR
+in Docker):
 
-	aebench/    entry script, output timestamper, prompt, secrets (AEBench-owned)
-	agent/      a copy of the agent directory ($AEBENCH_AGENT_DIR)
-	state/      the harness's config and sessions ($AEBENCH_STATE_DIR)
+	support/    entry script, output timestamper, prompt, secrets (AEBench-owned)
+	agent/      agent.sh and the agent's data files ($AGENT_DIR)
+	state/      the harness's config and sessions ($AGENT_STATE_DIR)
 
-It is deleted after the run.
+The agent's container sees these paths, so none of them names the benchmark.
+entry.sh un-exports the AGENT_* variables before it sources agent.sh, so the
+agent CLI and the commands it runs do not inherit them. It is deleted after the run.
 """
 
 from __future__ import annotations
@@ -39,31 +42,36 @@ _DOCKER_HOST_SOCKET_SETUP = (
 	'socket_gid=$(stat -c %g "$socket"); '
 	'socket_group=$(getent group "$socket_gid" | cut -d: -f1 || true); '
 	'if [ -z "$socket_group" ]; then '
-	'socket_group=aebench-docker-host; groupadd --gid "$socket_gid" "$socket_group"; '
+	'socket_group=docker; groupadd --gid "$socket_gid" "$socket_group"; '
 	"fi; "
 	'usermod -aG "$socket_group" agent; '
 	"fi"
 )
 
 _SUPPORT_FILES_DIR = Path(__file__).with_name("agent_support")
-AEBENCH_SUBDIR = "aebench"
+# Where the support directory is mounted in a Docker runtime.
+RUNTIME_SUPPORT_DIR = "/run/agent"
+SUPPORT_SUBDIR = "support"
 AGENT_SUBDIR = "agent"
 STATE_SUBDIR = "state"
 ENTRY_SCRIPT = "entry.sh"
 TIMESTAMP_SCRIPT = "timestamp_lines.py"
 PROMPT_FILE = "prompt.txt"
 SECRETS_FILE = "secrets.sh"
-_COPY_IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".git")
+# agent.toml, install.sh and any notes are used on the host or at image build time.
+_COPY_IGNORE = shutil.ignore_patterns(
+	"__pycache__", "*.pyc", ".git", "agent.toml", "install.sh", "*.md"
+)
 
 # Workdir snapshots: a hook the harness runs before every tool call, and the
 # harness settings that install it. They live in their own directory, mounted
 # read-only into the container (not in the writable support directory), so the
 # agent cannot edit or disable them. agent.sh reads the settings path from
-# $AEBENCH_TOOL_HOOK_SETTINGS, which is set only when the hook is installed.
+# $AGENT_TOOL_HOOK_SETTINGS, which is set only when the hook is installed.
 WORKDIR_SNAPSHOT_HOOK = "workdir_snapshot_hook.py"
 TOOL_HOOK_SETTINGS = "tool_hooks.json"
-TOOL_HOOK_SETTINGS_ENV = "AEBENCH_TOOL_HOOK_SETTINGS"
-RUNTIME_TOOL_HOOKS_DIR = "/run/aebench-hooks"
+TOOL_HOOK_SETTINGS_ENV = "AGENT_TOOL_HOOK_SETTINGS"
+RUNTIME_TOOL_HOOKS_DIR = "/run/agent-hooks"
 # The hook gives up (and stops the agent) before the harness would kill it,
 # which for Claude Code would let the tool run unsnapshotted.
 _HOOK_CLIENT_TIMEOUT_SECONDS = 300
@@ -140,12 +148,12 @@ def prepare_agent_support_dir(
 		secrets = resolve_secrets(agent, environ=environ)
 		files = resolve_files(agent, environ=environ)
 
-		aebench_dir = support_dir / AEBENCH_SUBDIR
-		aebench_dir.mkdir(mode=_PRIVATE_DIRECTORY_MODE)
+		own_dir = support_dir / SUPPORT_SUBDIR
+		own_dir.mkdir(mode=_PRIVATE_DIRECTORY_MODE)
 		for name in (ENTRY_SCRIPT, TIMESTAMP_SCRIPT):
-			shutil.copyfile(_SUPPORT_FILES_DIR / name, aebench_dir / name)
+			shutil.copyfile(_SUPPORT_FILES_DIR / name, own_dir / name)
 		if secrets:
-			_write_private(aebench_dir / SECRETS_FILE, _secrets_script(secrets))
+			_write_private(own_dir / SECRETS_FILE, _secrets_script(secrets))
 
 		shutil.copytree(agent.directory, support_dir / AGENT_SUBDIR, ignore=_COPY_IGNORE)
 
@@ -181,7 +189,7 @@ def run_agent(
 ) -> AgentResult:
 	reasoning_effort = agent.config.reasoning_effort
 	_write_private(
-		host_support_dir / AEBENCH_SUBDIR / PROMPT_FILE, _prompt_for_agent(agent, prompt)
+		host_support_dir / SUPPORT_SUBDIR / PROMPT_FILE, _prompt_for_agent(agent, prompt)
 	)
 	env = _agent_env(
 		agent,
@@ -237,7 +245,7 @@ def check_agent_requirements(agent: AgentDefinition, runtime: BenchRuntime) -> N
 	if not missing:
 		return
 	where = (
-		"the runtime image; rebuild it (docker build -t aebench-agent:latest .)"
+		"the runtime image; rebuild it (docker build -t agent-env:latest .)"
 		if isinstance(runtime, DockerRuntime)
 		else "this machine's PATH"
 	)
@@ -275,7 +283,7 @@ def clear_agent_support_dir(runtime: BenchRuntime, runtime_support_dir: str) -> 
 			"sh",
 			"-c",
 			'test ! -d "$1" || find "$1" -mindepth 1 -delete',
-			"aebench-clear-support",
+			"clear-support",
 			runtime_support_dir,
 		],
 		timeout=_RUNTIME_SETUP_TIMEOUT_SECONDS,
@@ -315,14 +323,14 @@ def _agent_env(
 	env.update(
 		{
 			"HOME": runtime_home,
-			"AEBENCH_AGENT_SUPPORT_DIR": runtime_support_dir,
-			"AEBENCH_AGENT_DIR": f"{runtime_support_dir}/{AGENT_SUBDIR}",
-			"AEBENCH_STATE_DIR": f"{runtime_support_dir}/{STATE_SUBDIR}",
-			"AEBENCH_MODEL": model,
+			"AGENT_SUPPORT_DIR": runtime_support_dir,
+			"AGENT_DIR": f"{runtime_support_dir}/{AGENT_SUBDIR}",
+			"AGENT_STATE_DIR": f"{runtime_support_dir}/{STATE_SUBDIR}",
+			"AGENT_MODEL": model,
 		}
 	)
 	if agent.config.reasoning_effort is not None:
-		env["AEBENCH_REASONING_EFFORT"] = agent.config.reasoning_effort
+		env["AGENT_REASONING_EFFORT"] = agent.config.reasoning_effort
 	return env
 
 
@@ -360,10 +368,10 @@ def _agent_shell_command(runtime: BenchRuntime, *, shell_path: str = "bash") -> 
 		prefix = ["runuser", "--user", "agent", "--preserve-environment", "--", shell_path]
 	else:
 		prefix = [shell_path]
-	support = '"$AEBENCH_AGENT_SUPPORT_DIR"'
+	support = '"$AGENT_SUPPORT_DIR"'
 	pipeline = (
-		f"{shlex.join(prefix)} {support}/{AEBENCH_SUBDIR}/{ENTRY_SCRIPT} </dev/null 2>&1 | "
-		f"python3 {support}/{AEBENCH_SUBDIR}/{TIMESTAMP_SCRIPT}"
+		f"{shlex.join(prefix)} {support}/{SUPPORT_SUBDIR}/{ENTRY_SCRIPT} </dev/null 2>&1 | "
+		f"python3 {support}/{SUPPORT_SUBDIR}/{TIMESTAMP_SCRIPT}"
 	)
 	return [shell_path, "-o", "pipefail", "-c", pipeline]
 

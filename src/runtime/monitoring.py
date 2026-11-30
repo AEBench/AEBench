@@ -88,7 +88,7 @@ _SHIM_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
 # Compiled into the shim (see shim/src/main.rs), so neither the socket path nor
 # the real shell has to appear in the agent's environment: the agent sees the
 # same environment as an unmonitored run, and `env -i bash` is still monitored.
-RUNTIME_SOCKET_DIR = "/run/aebench"
+RUNTIME_SOCKET_DIR = "/run/cmd"
 SHIM_IMAGE_PATH = "/usr/lib/shell-wrapper/shell"
 REAL_SHELL_PATH = "/usr/lib/shell-wrapper/bash.real"
 

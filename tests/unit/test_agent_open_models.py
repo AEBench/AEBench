@@ -55,10 +55,10 @@ def test_open_model_launch(tmp_path: Path, name: str, model: str, cli: str, key:
 	env = dict(
 		os.environ,
 		PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-		AEBENCH_AGENT_DIR=str(agent.directory),
-		AEBENCH_STATE_DIR=str(state),
-		AEBENCH_MODEL=model,
-		AEBENCH_REASONING_EFFORT="high",
+		AGENT_DIR=str(agent.directory),
+		AGENT_STATE_DIR=str(state),
+		AGENT_MODEL=model,
+		AGENT_REASONING_EFFORT="high",
 		PROMPT="do the task",
 	)
 	env[key] = "test-value"
@@ -108,7 +108,7 @@ def test_open_model_launch(tmp_path: Path, name: str, model: str, cli: str, key:
 def test_open_models_reject_other_models(name: str) -> None:
 	result = subprocess.run(
 		["bash", str(load_agent(name).directory / "agent.sh")],
-		env={"AEBENCH_MODEL": "wrong-model"},
+		env={"AGENT_MODEL": "wrong-model"},
 		capture_output=True,
 		text=True,
 	)
