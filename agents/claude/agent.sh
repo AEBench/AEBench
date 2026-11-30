@@ -7,7 +7,7 @@ export CLAUDE_CONFIG_DIR="$AEBENCH_STATE_DIR/.claude"
 
 export BASH_MAX_TIMEOUT_MS="36000000"
 
-# Hooks AEBench installs (workdir snapshots before every tool call), if any.
+# Hooks the runner installs (workdir snapshots before every tool call), if any.
 hook_settings=()
 if [ -n "${AEBENCH_TOOL_HOOK_SETTINGS:-}" ]; then
     hook_settings=(--settings "$AEBENCH_TOOL_HOOK_SETTINGS")
