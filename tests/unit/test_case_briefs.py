@@ -35,6 +35,7 @@ FORBIDDEN = {
 	"do not": r"\bdo not\b",
 	"don't": r"\bdon't\b",
 	"must": r"\bmust\b",
+	"is/are scored, checked or compared": r"\b(?:is|are)(?: not)? (?:scored|checked|compared)\b",
 }
 
 # Exact phrases allowed only in the named field.
@@ -46,10 +47,6 @@ ALLOWED_PHRASES = {
 		"reproduce the reference output tables",
 		"test-oracle behavior",
 	),
-	("eurosys25_depsurf", "allowed_tolerance"): (
-		"Each table must agree with the intermediate data from the same run.",
-	),
-	("eurosys25_wali", "allowed_tolerance"): ("each complete finite result matrix must show",),
 }
 
 
