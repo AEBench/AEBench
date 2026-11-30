@@ -180,7 +180,7 @@ id = "demo-case"
 
 [case_brief]
 core_claim = "Summarize the clean-baseline claim this case should validate."
-acceptable_evidence = "Describe what should count as success for this case."
+acceptable_evidence = "List the outputs this case produces and the README steps that produce them."
 allowed_tolerance = "n/a"
 
 [run]

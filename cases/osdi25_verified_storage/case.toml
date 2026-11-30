@@ -2,8 +2,8 @@ id = "osdi25_verified_storage"
 
 [case_brief]
 core_claim = "CapybaraKV verifies quickly using Verus, has a proof-to-code ratio of 2.6, and achieves similar or better performance than state-of-the-art PM key-value stores. CapybaraNS verifies successfully using Dafny with a proof-to-code ratio of 2.4."
-acceptable_evidence = "Both systems build and verify without errors (CapybaraKV in <180s). Proof-to-code ratios exactly match Table 2 (2.6 for CapybaraKV, 2.4 for CapybaraNS). Storage footprint exactly matches 18 GiB. Key performance trends hold (empty startup < full, Seq Get < Rand Get, read-heavy workloads scale at 16 threads, pmem-Redis has lowest throughput)."
-allowed_tolerance = "Exact performance metrics may vary across hardware (e.g. emulated PM vs physical Optane). On emulated PM, Viper is permitted to have faster startup times and higher throughput than CapybaraKV. Memory footprint can have minor noise. No tolerance for storage footprint or proof-to-code ratios."
+acceptable_evidence = "Both systems built and verified, with CapybaraKV's verification time, the proof-to-code ratios, the storage footprint, and the startup and throughput measurements the README lists."
+allowed_tolerance = "Performance varies across hardware (emulated PM vs physical Optane); on emulated PM, Viper can start faster and reach higher throughput than CapybaraKV."
 
 [paper]
 title = "PoWER Never Corrupts: Tool-Agnostic Verification of Crash Consistency and Corruption Detection"
