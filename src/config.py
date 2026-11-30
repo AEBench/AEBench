@@ -7,6 +7,7 @@ from typing import Mapping
 
 from constants import (
 	DEFAULT_DOCKER_IMAGE,
+	DEFAULT_EPHEMERAL_WORKSPACE_ROOT,
 	DEFAULT_MONITOR_SOCKET_ROOT_DIR,
 	DEFAULT_OUTPUTS_DIR,
 	DEFAULT_PROMPT_PROFILE,
@@ -44,7 +45,7 @@ def resolve_settings(
 	config = project_state.config
 
 	tmp_workspace_root = _resolve_path(
-		env.get("AEBENCH_EPHEMERAL_WORKSPACE_ROOT", "/tmp/aebench-workspaces"),
+		env.get("AEBENCH_EPHEMERAL_WORKSPACE_ROOT", DEFAULT_EPHEMERAL_WORKSPACE_ROOT),
 		base=project_state.root,
 	)
 	default_outputs_dir = _resolve_path(

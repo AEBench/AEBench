@@ -13,6 +13,22 @@ clone or copy source
   -> clean runtime credentials and temporary resources
 ```
 
+## Workspace
+
+Each run gets its own directory, `<root>/<case>-<8 hex digits>`, where `<root>`
+is `$AEBENCH_EPHEMERAL_WORKSPACE_ROOT` (default `/tmp/workspaces`), or
+`$AEBENCH_BTRFS_WORKSPACE_ROOT` with `--workdir-snapshots`. The artifact is
+prepared in `workspace/<case>` inside it, and the support directory, tool hooks
+and snapshots sit beside `workspace`. A case that uses Docker sees the workspace
+at this host path, so neither the default root nor the run directory names the
+benchmark.
+
+A git source is cloned from the host git cache. The clone would point at the
+cache, whose path names the benchmark, so AEBench then sets `origin` to the
+case's upstream URL (without any credentials in it), empties the reflogs (each
+entry says `clone: from <cache>`), and copies in any objects the cache borrows
+through an alternates file. Commits, branches and `origin/*` refs are kept.
+
 ## Agent runtime
 
 `LocalRuntime` executes commands directly in the prepared workspace. The agent
@@ -86,7 +102,7 @@ The trace sits beside the run output directories rather than inside one, so
 before each of the agent's tool calls:
 
 ```text
-workspace = btrfs subvolume <btrfs root>/ae_workspace_<case>_<rand>/workspace
+workspace = btrfs subvolume <btrfs root>/<case>-<rand>/workspace
   -> broker started with --snapshot-subvolume / --snapshot-dir
   -> host asks for snapshot 0 (kind "initial") over the command socket
   -> agent runs; Claude Code's PreToolUse hook (matcher "*") runs

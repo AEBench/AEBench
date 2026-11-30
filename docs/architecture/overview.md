@@ -122,6 +122,6 @@ Some commonly used environment variables:
 | `CODEX_API_KEY` or `OPENAI_API_KEY` | API key for the `codex` harness |
 | `CLAUDE_CODE_OAUTH_TOKEN` | subscription token for the `claude_non_api` harness |
 | `AEBENCH_DEFAULT_TIMEOUT_MS` | per-task timeout in milliseconds |
-| `AEBENCH_EPHEMERAL_WORKSPACE_ROOT` | where to create temp workspaces |
+| `AEBENCH_EPHEMERAL_WORKSPACE_ROOT` | where to create temp workspaces (default `/tmp/workspaces`) |
 | `AEBENCH_PRESERVE_FAILED_WORKSPACE` | keep workspace on failure (`true`/`false`) |
 | `AEBENCH_DEFAULT_DOCKER_IMAGE` | default Docker image for Docker-mode tasks |
