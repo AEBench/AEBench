@@ -32,8 +32,8 @@ from runtime.backend import DockerRuntime, LocalRuntime
 from runtime.monitoring import RUNTIME_SOCKET_DIR
 
 _PIPELINE = (
-	'bash "$AEBENCH_AGENT_SUPPORT_DIR"/aebench/entry.sh </dev/null 2>&1 | '
-	'python3 "$AEBENCH_AGENT_SUPPORT_DIR"/aebench/timestamp_lines.py'
+	'bash "$AGENT_SUPPORT_DIR"/support/entry.sh </dev/null 2>&1 | '
+	'python3 "$AGENT_SUPPORT_DIR"/support/timestamp_lines.py'
 )
 
 
@@ -140,8 +140,8 @@ def test_docker_agent_runs_as_unprivileged_user() -> None:
 	command = _agent_shell_command(DockerRuntime())
 	assert command[:4] == ["bash", "-o", "pipefail", "-c"]
 	assert command[-1].startswith(
-		'runuser --user agent --preserve-environment -- bash "$AEBENCH_AGENT_SUPPORT_DIR"'
-		"/aebench/entry.sh </dev/null 2>&1 | "
+		'runuser --user agent --preserve-environment -- bash "$AGENT_SUPPORT_DIR"'
+		"/support/entry.sh </dev/null 2>&1 | "
 	)
 
 
@@ -189,7 +189,7 @@ def test_runner_passes_harness_contract_and_saves_output(tmp_path: Path) -> None
 		cwd="/repo",
 		runtime_home="/home/agent",
 		host_support_dir=support_dir,
-		runtime_support_dir="/run/aebench-agent",
+		runtime_support_dir="/run/agent",
 		timeout_seconds=600,
 		output_path=output_path,
 	)
@@ -208,17 +208,17 @@ def test_runner_passes_harness_contract_and_saves_output(tmp_path: Path) -> None
 	assert runtime.cwd == "/repo"
 	assert runtime.env == {
 		"HOME": "/home/agent",
-		"AEBENCH_AGENT_SUPPORT_DIR": "/run/aebench-agent",
-		"AEBENCH_AGENT_DIR": "/run/aebench-agent/agent",
-		"AEBENCH_STATE_DIR": "/run/aebench-agent/state",
-		"AEBENCH_MODEL": "model-test",
-		"AEBENCH_REASONING_EFFORT": "high",
+		"AGENT_SUPPORT_DIR": "/run/agent",
+		"AGENT_DIR": "/run/agent/agent",
+		"AGENT_STATE_DIR": "/run/agent/state",
+		"AGENT_MODEL": "model-test",
+		"AGENT_REASONING_EFFORT": "high",
 	}
 	# Secrets and the prompt never travel on the `docker exec` command line.
 	assert "token-secret" not in " ".join(runtime.command + list(runtime.env.values()))
 	assert runtime.stdin_text == ""
-	assert (support_dir / "aebench" / "prompt.txt").read_text(encoding="utf-8") == "do the task"
-	assert (support_dir / "aebench" / "secrets.sh").read_text(encoding="utf-8") == (
+	assert (support_dir / "support" / "prompt.txt").read_text(encoding="utf-8") == "do the task"
+	assert (support_dir / "support" / "secrets.sh").read_text(encoding="utf-8") == (
 		"export API_TOKEN=token-secret\n"
 	)
 	assert result.exit_code == 0
@@ -238,18 +238,18 @@ def test_runner_fails_before_starting_when_the_harness_is_not_installed(
 	assert runtime.command == []
 
 
-def test_support_dir_holds_agent_copy_and_aebench_files(tmp_path: Path) -> None:
+def test_support_dir_holds_agent_copy_and_support_files(tmp_path: Path) -> None:
 	agent = _token_agent(tmp_path)
 	support_dir = prepare_agent_support_dir(
 		agent, tmp_path / "run", environ={"API_TOKEN": "token-secret"}
 	)
 
 	assert support_dir.stat().st_mode & 0o777 == 0o700
-	assert (support_dir / "aebench" / "entry.sh").is_file()
-	assert (support_dir / "aebench" / "timestamp_lines.py").is_file()
+	assert (support_dir / "support" / "entry.sh").is_file()
+	assert (support_dir / "support" / "timestamp_lines.py").is_file()
 	assert (support_dir / "agent" / "agent.sh").read_text(encoding="utf-8") == "true\n"
 	assert (support_dir / "state").is_dir()
-	secrets = support_dir / "aebench" / "secrets.sh"
+	secrets = support_dir / "support" / "secrets.sh"
 	assert secrets.stat().st_mode & 0o777 == 0o600
 
 
@@ -273,7 +273,7 @@ def test_declared_files_are_copied_to_private_state_dir(tmp_path: Path) -> None:
 	target = support_dir / "state" / ".cli" / "auth.json"
 	assert target.read_text(encoding="utf-8") == '{"tokens":{}}'
 	assert target.stat().st_mode & 0o777 == 0o600
-	assert not (support_dir / "aebench" / "secrets.sh").exists()
+	assert not (support_dir / "support" / "secrets.sh").exists()
 
 
 def test_missing_declared_file_does_not_leave_support_dir(tmp_path: Path) -> None:
@@ -302,7 +302,7 @@ def test_docker_agent_environment_does_not_copy_host_runtime(
 		_token_agent(tmp_path),
 		model="model-test",
 		runtime_home="/home/agent",
-		runtime_support_dir="/run/aebench-agent",
+		runtime_support_dir="/run/agent",
 		include_host_runtime=False,
 	)
 	assert "PATH" not in env
@@ -317,11 +317,11 @@ def test_local_agent_runs_through_the_whole_contract(tmp_path: Path) -> None:
 		r"""#!/bin/bash
 printf 'prompt=%s\n' "$PROMPT"
 printf 'secret=%s\n' "$PROBE_TOKEN"
-printf 'model=%s effort=%s\n' "$AEBENCH_MODEL" "$AEBENCH_REASONING_EFFORT"
+printf 'model=%s effort=%s\n' "$AGENT_MODEL" "$AGENT_REASONING_EFFORT"
 printf 'cwd=%s\n' "$(pwd)"
 if read -r line; then echo "stdin=open"; else echo "stdin=empty"; fi
-test -f "$AEBENCH_AGENT_SUPPORT_DIR/aebench/secrets.sh" && echo "secrets-file=present" || echo "secrets-file=removed"
-cat "$AEBENCH_AGENT_DIR/notes.txt"
+test -f "$AGENT_SUPPORT_DIR/support/secrets.sh" && echo "secrets-file=present" || echo "secrets-file=removed"
+cat "$AGENT_DIR/notes.txt"
 echo 'to stderr' >&2
 exit 7
 """,
@@ -488,19 +488,19 @@ def test_local_agent_process_does_not_inherit_unlisted_host_environment(
 def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> None:
 	task = TaskConfig(
 		id="docker-artifact",
-		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="aebench-agent:latest"),
+		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 		artifact_requirements=ArtifactRequirementsConfig(docker=True),
 	)
 	support_dir = tmp_path / "agent-support"
 	support_dir.mkdir()
-	runtime = DockerRuntime(container_name="test-container", resolved_image="aebench-agent:latest")
+	runtime = DockerRuntime(container_name="test-container", resolved_image="agent-env:latest")
 	session = SimpleNamespace(
 		run_spec=task,
 		host_workspace=tmp_path,
 		runtime_workspace=str(tmp_path),
 		host_refs=None,
 		host_agent_support_dir=support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=None,
@@ -511,7 +511,7 @@ def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> 
 
 	command = runtime._docker_run_command(session)  # type: ignore[arg-type]
 	assert f"{tmp_path}:{tmp_path}" in command
-	assert f"{support_dir}:/run/aebench-agent" in command
+	assert f"{support_dir}:/run/agent" in command
 	assert f"{support_dir}:/home/agent" not in command
 	assert command[command.index("-w") + 1] == str(tmp_path)
 	assert "/var/run/docker.sock:/var/run/docker.sock" in command
@@ -520,24 +520,24 @@ def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> 
 def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
 	task = TaskConfig(
 		id="monitored",
-		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="aebench-agent:latest"),
+		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
 	support_dir = tmp_path / "agent-support"
 	support_dir.mkdir()
 	socket_dir = tmp_path / "sockets" / "mon-abcd1234"
 	socket_dir.mkdir(parents=True)
-	runtime = DockerRuntime(container_name="test-container", resolved_image="aebench-agent:latest")
+	runtime = DockerRuntime(container_name="test-container", resolved_image="agent-env:latest")
 	session = SimpleNamespace(
 		run_spec=task,
 		host_workspace=tmp_path,
 		runtime_workspace="/repo",
 		host_refs=None,
 		host_agent_support_dir=support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=socket_dir,
-		runtime_command_socket_dir="/run/aebench",
+		runtime_command_socket_dir="/run/cmd",
 		host_tool_hooks_dir=None,
 		runtime_tool_hooks_dir=None,
 	)
@@ -546,7 +546,7 @@ def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
 
 	# Read-only: connect(2) still works, but the agent -- which has sudo -- cannot
 	# unlink the socket and quietly end its own monitoring.
-	assert f"{socket_dir}:/run/aebench:ro" in command
+	assert f"{socket_dir}:/run/cmd:ro" in command
 	# The socket directory is the only monitoring path the container can see; the
 	# trace itself is never mounted.
 	assert not any("commands.jsonl" in argument for argument in command)
@@ -555,18 +555,18 @@ def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
 def test_docker_run_has_no_socket_mount_without_monitoring(tmp_path: Path) -> None:
 	task = TaskConfig(
 		id="unmonitored",
-		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="aebench-agent:latest"),
+		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
 	support_dir = tmp_path / "agent-support"
 	support_dir.mkdir()
-	runtime = DockerRuntime(container_name="test-container", resolved_image="aebench-agent:latest")
+	runtime = DockerRuntime(container_name="test-container", resolved_image="agent-env:latest")
 	session = SimpleNamespace(
 		run_spec=task,
 		host_workspace=tmp_path,
 		runtime_workspace="/repo",
 		host_refs=None,
 		host_agent_support_dir=support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=None,
@@ -575,38 +575,38 @@ def test_docker_run_has_no_socket_mount_without_monitoring(tmp_path: Path) -> No
 		runtime_tool_hooks_dir=None,
 	)
 
-	assert not any("/run/aebench:" in argument for argument in runtime._docker_run_command(session))  # type: ignore[arg-type]
+	assert not any("/run/cmd:" in argument for argument in runtime._docker_run_command(session))  # type: ignore[arg-type]
 
 
 def test_docker_run_mounts_the_tool_hooks_read_only(tmp_path: Path) -> None:
 	task = TaskConfig(
 		id="snapshotted",
-		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="aebench-agent:latest"),
+		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
 	support_dir = tmp_path / "agent-support"
 	hooks_dir = tmp_path / "tool-hooks"
-	runtime = DockerRuntime(container_name="test-container", resolved_image="aebench-agent:latest")
+	runtime = DockerRuntime(container_name="test-container", resolved_image="agent-env:latest")
 	session = SimpleNamespace(
 		run_spec=task,
 		host_workspace=tmp_path,
 		runtime_workspace="/repo",
 		host_refs=None,
 		host_agent_support_dir=support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=None,
 		runtime_command_socket_dir=None,
 		host_tool_hooks_dir=hooks_dir,
-		runtime_tool_hooks_dir="/run/aebench-hooks",
+		runtime_tool_hooks_dir="/run/agent-hooks",
 	)
 
 	command = runtime._docker_run_command(session)  # type: ignore[arg-type]
 
 	# Read-only, and outside the writable support directory: the agent, which has
 	# sudo, cannot edit or remove the hook that snapshots its workspace.
-	assert f"{hooks_dir}:/run/aebench-hooks:ro" in command
-	assert f"{support_dir}:/run/aebench-agent" in command
+	assert f"{hooks_dir}:/run/agent-hooks:ro" in command
+	assert f"{support_dir}:/run/agent" in command
 
 
 def test_agent_shell_command_can_bypass_the_shim() -> None:
@@ -617,13 +617,13 @@ def test_agent_shell_command_can_bypass_the_shim() -> None:
 	the shim would hold the entire run's output in container RAM -- besides
 	recording AEBench's own two shells as if the agent had run them.
 	"""
-	real_shell = "/usr/lib/aebench/bash.real"
+	real_shell = "/usr/lib/shell-wrapper/bash.real"
 
 	command = _agent_shell_command(DockerRuntime(), shell_path=real_shell)
 
 	assert command[0] == real_shell
 	# Both the outer pipeline shell and the inner one the entry script runs on...
-	assert f'-- {real_shell} "$AEBENCH_AGENT_SUPPORT_DIR"/aebench/entry.sh' in command[-1]
+	assert f'-- {real_shell} "$AGENT_SUPPORT_DIR"/support/entry.sh' in command[-1]
 	assert "-- bash " not in command[-1]
 	# ...which runs agent.sh in the same shell, not on /bin/bash (the shim).
 	entry = (Path(agent_runner.__file__).with_name("agent_support") / "entry.sh").read_text()
@@ -635,7 +635,7 @@ def test_agent_shell_command_defaults_to_plain_bash() -> None:
 	command = _agent_shell_command(DockerRuntime())
 
 	assert command[0] == "bash"
-	assert '-- bash "$AEBENCH_AGENT_SUPPORT_DIR"/aebench/entry.sh' in command[-1]
+	assert '-- bash "$AGENT_SUPPORT_DIR"/support/entry.sh' in command[-1]
 
 
 def test_docker_stop_preserves_container_until_cleanup(
@@ -651,7 +651,7 @@ def test_docker_stop_preserves_container_until_cleanup(
 	runtime = DockerRuntime(
 		container_id="container-id",
 		container_name="container-name",
-		resolved_image="aebench-agent:latest",
+		resolved_image="agent-env:latest",
 	)
 	session = SimpleNamespace(
 		task_id="test",

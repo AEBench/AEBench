@@ -70,7 +70,7 @@ RUN set -e; \
       name="$(basename "$(dirname "$script")")"; \
       echo "Installing agent harness: $name"; \
       mkdir -p "/opt/agents/$name"; \
-      AEBENCH_AGENT_NAME="$name" AEBENCH_AGENT_PREFIX="/opt/agents/$name" \
+      AGENT_NAME="$name" AGENT_PREFIX="/opt/agents/$name" \
         bash -euo pipefail "$script"; \
     done; \
     rm -rf /tmp/agent-installers /var/lib/apt/lists/*
