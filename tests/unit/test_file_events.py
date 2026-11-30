@@ -278,3 +278,17 @@ def test_no_file_events_turns_the_recorder_off() -> None:
 	)
 
 	assert _run_options(args).file_events is False
+
+
+def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
+	# Agents with the host Docker socket can list containers, images and their commands.
+	dockerfile = (Path(file_events.__file__).parent / "ebpf_recorder" / "Dockerfile").read_text(
+		encoding="utf-8"
+	)
+	names = [
+		file_events.IMAGE,
+		file_events.recorder_name(42),
+		*file_events.recorder_command(42, "img:x"),
+	]
+	assert not [name for name in names if "aebench" in name.lower()]
+	assert "/opt/aebench" not in dockerfile
