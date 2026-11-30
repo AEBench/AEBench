@@ -63,7 +63,7 @@ def test_project_agent_runs_without_code_changes(
 		'description = "test agent"\nrequires = ["bash"]\n', encoding="utf-8"
 	)
 	(agent_dir / "agent.sh").write_text(
-		'echo "model=$AEBENCH_MODEL"\n',
+		'echo "model=$AGENT_MODEL"\n',
 		encoding="utf-8",
 	)
 	state = load_project_config(project)
@@ -279,7 +279,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 	case_toml.write_text(
 		case_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
-			'mode = "docker"\nimage = "aebench-agent:latest"\ntimeout_ms',
+			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
 		encoding="utf-8",
 	)
@@ -295,7 +295,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 			events.append("prepare")
 
 		def snapshot(self, _session: Any) -> str:
-			self.saved_image = "aebench-oracle-snapshots:test"
+			self.saved_image = "run-snapshots:test"
 			events.append("snapshot")
 			return self.saved_image
 
@@ -309,7 +309,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 		def runtime_result(self, _session: Any) -> RuntimeInfo:
 			return RuntimeInfo(
 				mode=RuntimeMode.DOCKER,
-				image="aebench-agent:latest",
+				image="agent-env:latest",
 				workspace_mount="/repo",
 				saved_image=self.saved_image,
 				container_stopped="stop" in events,
@@ -358,7 +358,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 			]
 			assert "runtime_session" not in kwargs
 			assert "runtime_backend" not in kwargs
-			assert kwargs["runtime_result"].runtime.saved_image == "aebench-oracle-snapshots:test"
+			assert kwargs["runtime_result"].runtime.saved_image == "run-snapshots:test"
 			assert kwargs["runtime_result"].runtime.container_stopped is True
 			return OracleResult(status=OracleStatus.SUCCESS, score=4)
 
@@ -400,7 +400,7 @@ def test_monitored_case_orders_the_broker_and_shim(
 	case_toml.write_text(
 		case_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
-			'mode = "docker"\nimage = "aebench-agent:latest"\ntimeout_ms',
+			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
 		encoding="utf-8",
 	)
@@ -416,7 +416,7 @@ def test_monitored_case_orders_the_broker_and_shim(
 			events.append("container-start")
 
 		def snapshot(self, _session: Any) -> str:
-			self.saved_image = "aebench-oracle-snapshots:test"
+			self.saved_image = "run-snapshots:test"
 			events.append("snapshot")
 			return self.saved_image
 
@@ -576,7 +576,7 @@ def _docker_case_runner(tmp_path: Path, *cli_args: str) -> _CaseRunner:
 	case_toml.write_text(
 		case_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
-			'mode = "docker"\nimage = "aebench-agent:latest"\ntimeout_ms',
+			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
 		encoding="utf-8",
 	)

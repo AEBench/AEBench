@@ -27,7 +27,7 @@ git clone https://github.com/AEBench/AEBench.git
 cd AEBench
 
 uv sync --dev
-docker build -t aebench-agent:latest .
+docker build -t agent-env:latest .
 ```
 
 Run the CLI through `uv` with `src` on `PYTHONPATH`:

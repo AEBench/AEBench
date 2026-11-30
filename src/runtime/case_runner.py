@@ -40,6 +40,7 @@ from trajectory_audit.service import AuditService
 from utils import safe_name
 
 from .agent_runner import (
+	RUNTIME_SUPPORT_DIR,
 	RUNTIME_TOOL_HOOKS_DIR,
 	check_agent_requirements,
 	clear_agent_support_dir,
@@ -214,7 +215,7 @@ class _CaseRunner:
 			runtime_agent_support_dir = (
 				str(self.agent_support_dir)
 				if self.task.runtime.mode == RuntimeMode.LOCAL
-				else "/run/aebench-agent"
+				else RUNTIME_SUPPORT_DIR
 			)
 			runtime_agent_home = (
 				str(Path.home()) if self.task.runtime.mode == RuntimeMode.LOCAL else "/home/agent"
