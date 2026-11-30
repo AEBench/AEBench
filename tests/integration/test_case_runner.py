@@ -24,6 +24,7 @@ from models import (
 )
 from project_config import load_project_config
 from runtime.case_runner import _CaseRunner, run_case
+from runtime.monitoring import REAL_SHELL_PATH
 
 _FIXTURE = Path(__file__).parent / "mock-case" / "fixture"
 
@@ -531,7 +532,7 @@ def test_monitored_case_orders_the_broker_and_shim(
 		"cleanup",
 	]
 	# AEBench's own shells bypass the shim; the agent's do not.
-	assert captured["shell_path"] == "/usr/lib/aebench/bash.real"
+	assert captured["shell_path"] == REAL_SHELL_PATH
 
 	monitor = result.runtime_result.command_monitor
 	assert monitor is not None
