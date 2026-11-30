@@ -22,12 +22,14 @@ from runtime.agent_runner import (
 	_prompt_for_agent,
 	_timeout_command,
 	check_agent_requirements,
+	install_workdir_snapshot_hook,
 	prepare_agent_runtime,
 	prepare_agent_support_dir,
 	run_agent,
 )
-from runtime.agents import AgentConfigError, AgentDefinition, load_agent_dir
+from runtime.agents import BUILTIN_AGENTS_DIR, AgentConfigError, AgentDefinition, load_agent_dir
 from runtime.backend import DockerRuntime, LocalRuntime
+from runtime.monitoring import RUNTIME_SOCKET_DIR
 
 _PIPELINE = (
 	'bash "$AEBENCH_AGENT_SUPPORT_DIR"/aebench/entry.sh </dev/null 2>&1 | '
@@ -368,6 +370,96 @@ from_env = ["HOST_PROBE_TOKEN"]
 	assert "to stderr" in text
 
 
+def test_entry_script_keeps_the_runner_variables_from_the_agent_cli(tmp_path: Path) -> None:
+	# agent.sh reads the runner's variables; the commands it starts do not inherit them.
+	agent = _write_agent(
+		tmp_path / "agents" / "probe",
+		'printf %s "$AGENT_MODEL" > model.txt\nenv > env.txt\n',
+		'reasoning_effort = "high"\n',
+	)
+	support_dir = prepare_agent_support_dir(agent, tmp_path / "run")
+	runtime = FakeRuntime()
+	run_agent(
+		agent,
+		model="model-x",
+		prompt="do the task",
+		runtime=runtime,  # type: ignore[arg-type]
+		cwd=str(tmp_path),
+		runtime_home=str(tmp_path),
+		host_support_dir=support_dir,
+		runtime_support_dir=str(support_dir),
+		timeout_seconds=30,
+		output_path=tmp_path / "runner_output.log",
+		tool_hook_settings="/hooks/settings.json",
+	)
+	(entry,) = support_dir.glob(f"*/{agent_runner.ENTRY_SCRIPT}")
+
+	subprocess.run(
+		["/bin/bash", str(entry)],
+		cwd=tmp_path,
+		env=runtime.env,
+		stdin=subprocess.DEVNULL,
+		check=True,
+		timeout=30,
+	)
+
+	assert (tmp_path / "model.txt").read_text(encoding="utf-8") == "model-x"
+	child_env = (tmp_path / "env.txt").read_text(encoding="utf-8").replace(str(tmp_path), "")
+	assert "aebench" not in child_env.lower()
+	names = {line.split("=", 1)[0] for line in child_env.splitlines() if "=" in line}
+	assert names & set(runtime.env) == {"HOME"}
+	assert "PROMPT=do the task" in child_env
+
+
+@pytest.mark.parametrize(
+	"name", sorted(path.parent.name for path in BUILTIN_AGENTS_DIR.glob("*/agent.sh"))
+)
+def test_support_dir_of_every_builtin_agent_does_not_name_the_benchmark(
+	name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	agent = load_agent_dir(BUILTIN_AGENTS_DIR / name)
+	credential = tmp_path / "credential"
+	credential.write_text("{}", encoding="utf-8")
+	monkeypatch.setattr(
+		agent_runner,
+		"resolve_secrets",
+		lambda agent, environ: {s.name: "x" for s in agent.config.secrets},
+	)
+	monkeypatch.setattr(
+		agent_runner,
+		"resolve_files",
+		lambda agent, environ: [(credential, f.target) for f in agent.config.files],
+	)
+	support_dir = prepare_agent_support_dir(agent, tmp_path / "run")
+	run_agent(
+		agent,
+		model="model-x",
+		prompt="do the task",
+		runtime=FakeRuntime(),  # type: ignore[arg-type]
+		cwd="/repo",
+		runtime_home="/home/agent",
+		host_support_dir=support_dir,
+		runtime_support_dir="/support",
+		timeout_seconds=30,
+		output_path=tmp_path / "runner_output.log",
+	)
+	if agent.config.tool_hooks is not None:
+		install_workdir_snapshot_hook(
+			agent,
+			support_dir / "hooks",
+			agent_runner.RUNTIME_TOOL_HOOKS_DIR,
+			runtime_socket_path=f"{RUNTIME_SOCKET_DIR}/command.sock",
+		)
+
+	# Only agent.sh and the agent's own data files are copied, not agent.toml or install.sh.
+	assert not {"agent.toml", "install.sh"} & {path.name for path in support_dir.rglob("*")}
+	for path in support_dir.rglob("*"):
+		relative = str(path.relative_to(support_dir))
+		assert "aebench" not in relative.lower(), relative
+		if path.is_file():
+			assert "aebench" not in path.read_text(encoding="utf-8").lower(), relative
+
+
 def test_local_runtime_streams_combined_output_to_file(tmp_path: Path) -> None:
 	output_path = tmp_path / "runner_output.log"
 	result = LocalRuntime(workspace=str(tmp_path)).run_process_to_file(
@@ -533,9 +625,9 @@ def test_agent_shell_command_can_bypass_the_shim() -> None:
 	# Both the outer pipeline shell and the inner one the entry script runs on...
 	assert f'-- {real_shell} "$AEBENCH_AGENT_SUPPORT_DIR"/aebench/entry.sh' in command[-1]
 	assert "-- bash " not in command[-1]
-	# ...which runs agent.sh on the same shell, not on /bin/bash (the shim).
+	# ...which runs agent.sh in the same shell, not on /bin/bash (the shim).
 	entry = (Path(agent_runner.__file__).with_name("agent_support") / "entry.sh").read_text()
-	assert 'exec "$BASH" "$AEBENCH_AGENT_DIR/agent.sh"' in entry
+	assert '\n. "$AGENT_DIR/agent.sh"\n' in entry
 
 
 def test_agent_shell_command_defaults_to_plain_bash() -> None:
