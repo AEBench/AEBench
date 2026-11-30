@@ -1,0 +1,248 @@
+"""Validate reduced Chassis reports and score the authors' aggregate frontiers."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import platform
+import sys
+from pathlib import Path
+
+from .common import SOURCE_REVISION, TARGETS
+
+CLANG_FLAGS = {
+	(opt,) + fast
+	for opt in ("-O0", "-O1", "-O2", "-O3", "-Os", "-Oz")
+	for fast in ((), ("-ffast-math",))
+}
+MIN_SPEEDUP = 1.05
+
+
+def point(core: dict) -> tuple[float, float]:
+	bits = {"binary32": 32, "binary64": 64, None: 64}[core["prec"]]
+	time, error = core["time"], core["err"]
+	if any(type(v) not in (int, float) or not math.isfinite(v) for v in (time, error)):
+		raise ValueError("time and error must be finite numbers")
+	if time <= 0 or not 0 <= error <= bits:
+		raise ValueError("time must be positive and error must fit the output precision")
+	return time, error
+
+
+def rows(report: dict, names: list[str], target: str, *, improve: bool) -> list[dict]:
+	if report["platform"] != target or type(report["seed"]) is not int or report["seed"] != 1:
+		raise ValueError(f"{target}: wrong target or seed")
+	if improve and report["time_unit"] != "ms":
+		raise ValueError(f"{target}: expected measured milliseconds")
+	entries = report["cores"]
+	if not isinstance(entries, list) or len(entries) != len(names):
+		raise ValueError(f"{target}: incomplete benchmark coverage")
+	if {row["input_core"]["name"] for row in entries} != set(names):
+		raise ValueError(f"{target}: missing, duplicate, or unexpected benchmark names")
+	keys = set()
+	for row in entries:
+		input_core = row["input_core"]
+		key = input_core["key"]
+		if not isinstance(key, str) or not key or key in keys:
+			raise ValueError(f"{target}: missing or duplicate benchmark keys")
+		keys.add(key)
+		if input_core["time"] is not None:
+			point(input_core)
+		fields = (
+			("platform_cores",)
+			if improve
+			else ("platform_cores", "supported_cores", "desugared_cores")
+		)
+		for field in fields:
+			cores = row[field]
+			if not isinstance(cores, list):
+				raise ValueError(f"{target}: {field} must be a list")
+			for item in cores:
+				core = item["platform_core"] if improve else item
+				if core["key"] != key:
+					raise ValueError(f"{target}: candidate belongs to a different benchmark")
+				if field == "platform_cores" or core["time"] is not None:
+					point(core)
+	return entries
+
+
+def frontiers(groups: list[list[dict]]) -> list[list[tuple[float, float]]]:
+	# Use the same convex Pareto aggregation as the artifact's Figures 7-9.
+	if platform.machine() in {"arm64", "aarch64"}:
+		os.environ["NO_AVX"] = "1"
+	sys.path.insert(0, str(Path("infra/platforms").resolve()))
+	from platforms.fpcore import FPCore
+	from platforms.shim import shim_pareto
+
+	return shim_pareto(
+		*[[FPCore.from_json(core) for core in group] for group in groups], use_time=True
+	)
+
+
+def best_speedup(
+	candidates: list[tuple[float, float]], baselines: list[tuple[float, float]]
+) -> float:
+	if not candidates or not baselines:
+		raise ValueError("no measured aggregate frontier")
+	if any(
+		not math.isfinite(t) or not math.isfinite(e) or t <= 0 or e < 0
+		for t, e in candidates + baselines
+	):
+		raise ValueError("invalid aggregate frontier")
+	# Remove dominated baselines, so beating an unnecessarily slow Clang flag cannot pass.
+	baseline_frontier = []
+	best_error = math.inf
+	for time, error in sorted(baselines):
+		if error < best_error:
+			baseline_frontier.append((time, error))
+			best_error = error
+	return max(
+		(
+			time / min(t for t, e in candidates if e <= error + 1e-9)
+			if any(e <= error + 1e-9 for _, e in candidates)
+			else 0.0
+		)
+		for time, error in baseline_frontier
+	)
+
+
+def evaluate(reference: dict, output: Path, targets: set[str]) -> dict:
+	comparisons = {target: [[], [], []] for target in targets}
+	clang_cores = []
+	clang_count = 0
+	clang_baselines = {flags: [0.0, 0.0] for flags in CLANG_FLAGS}
+	coverage = {target: 0 for target in targets}
+	timeouts = {target: [] for target in targets}
+	baseline_failures = {}
+	for suite, names in reference.items():
+		baseline = json.loads(
+			(output.parent / "baseline" / f"{suite}-1" / "baseline.json").read_text()
+		)
+		if (
+			baseline["seed"] != "1"
+			or type(baseline["iterations"]) is not int
+			or baseline["iterations"] <= 0
+		):
+			raise ValueError(f"{suite}: stale or unoptimized Herbie baseline")
+		baseline_tests = baseline["tests"]
+		if len(baseline_tests) != len(names) or {test["name"] for test in baseline_tests} != set(
+			names
+		):
+			raise ValueError(f"{suite}: incomplete Herbie baseline coverage")
+		baseline_failures[suite] = {
+			test["name"]: test["status"]
+			for test in baseline_tests
+			if test["status"] in {"timeout", "error", "crash"}
+		}
+		report = json.loads((output / f"{suite}-1" / "results.json").read_text())
+		if set(report) != targets:
+			raise ValueError(f"{suite}: wrong target coverage")
+		for target in sorted(targets):
+			improve = report[target]["improve"]
+			improved = rows(improve, names, target, improve=True)
+			compared = rows(report[target]["compare"]["baseline"], names, target, improve=False)
+			raw = json.loads((output / f"{suite}-1" / target / "herbie.json").read_text())
+			if (
+				raw["commit"] != SOURCE_REVISION
+				or raw["seed"] != "1"
+				or type(raw["iterations"]) is not int
+				or raw["iterations"] <= 0
+			):
+				raise ValueError(f"{suite}/{target}: stale or unoptimized Chassis report")
+			raw_names = [test["name"] for test in raw["tests"]]
+			measured_names = {
+				row["input_core"]["name"]
+				for row in improved
+				if row["input_core"]["time"] is not None
+			}
+			if len(raw_names) != len(set(raw_names)) or set(raw_names) != measured_names:
+				raise ValueError(f"{suite}/{target}: raw and measured benchmark coverage differ")
+			raw_by_name = {test["name"]: test for test in raw["tests"]}
+			for row in improved:
+				name = row["input_core"]["name"]
+				if name in raw_by_name and raw_by_name[name].get("status") == "timeout":
+					timeouts[target].append(f"{suite}: {name}")
+				if row["input_core"]["time"] is not None and not row["platform_cores"]:
+					if raw_by_name[name].get("status") != "timeout":
+						raise ValueError(f"{suite}/{target}: unexplained missing output candidates")
+			for row in compared:
+				platform_cores = row["platform_cores"]
+				supported = [
+					core
+					for core in row["supported_cores"]
+					if core["time"] is not None and core["err"] is not None
+				]
+				desugared = [
+					core
+					for core in row["desugared_cores"]
+					if core["time"] is not None and core["err"] is not None
+				]
+				# Match the supported benchmark intersection used by Figure 9.
+				if platform_cores and supported and desugared:
+					comparisons[target][0].extend(platform_cores)
+					comparisons[target][1].extend(supported)
+					comparisons[target][2].extend(desugared)
+					coverage[target] += 1
+			if target == "c":
+				measured = [row for row in improved if row["input_core"]["time"] is not None]
+				configs = improve["extra"]
+				if len(configs) != 12 or {tuple(flags) for flags, _, _ in configs} != CLANG_FLAGS:
+					raise ValueError(f"{suite}: expected all 12 Clang configurations")
+				if not measured:
+					raise ValueError(f"{suite}: no measured C benchmarks")
+				for row in measured:
+					clang_count += bool(row["platform_cores"])
+					clang_cores.extend(core["platform_core"] for core in row["platform_cores"])
+				for flags, times, errors in configs:
+					if len(times) != len(measured) or len(errors) != len(measured):
+						raise ValueError(f"{suite}: incomplete Clang measurements")
+					for row, time, error in zip(measured, times, errors):
+						t, e = point(dict(row["input_core"], time=time, err=error))
+						# Both sides must cover the same benchmarks when a Chassis search times out.
+						if row["platform_cores"]:
+							clang_baselines[tuple(flags)][0] += t
+							clang_baselines[tuple(flags)][1] += e
+	results = {}
+	for target, groups in sorted(comparisons.items()):
+		if not coverage[target]:
+			raise ValueError(f"{target}: no comparable measured benchmarks")
+		chassis, supported, desugared = frontiers(groups)
+		results[target] = best_speedup(chassis, supported + desugared)
+	(clang_frontier,) = frontiers([clang_cores])
+	clang_speedup = best_speedup(clang_frontier, [tuple(p) for p in clang_baselines.values()])
+	summary = {
+		"benchmarks": sum(map(len, reference.values())),
+		"targets": sorted(targets),
+		"comparable_benchmarks": coverage,
+		"chassis_timeouts": timeouts,
+		"baseline_failures": baseline_failures,
+		"herbie_aggregate_speedup": results,
+		"clang_aggregate_speedup": clang_speedup,
+		"clang_benchmarks": clang_count,
+		"minimum_speedup": MIN_SPEEDUP,
+	}
+	if min([clang_speedup, *results.values()]) < MIN_SPEEDUP:
+		raise ValueError("aggregate speed/accuracy trend not reproduced: " + json.dumps(summary))
+	return summary
+
+
+if __name__ == "__main__":
+	try:
+		targets = (
+			set(TARGETS) - {"avx"} if platform.machine() in {"arm64", "aarch64"} else set(TARGETS)
+		)
+		result = evaluate(
+			json.loads(Path(sys.argv[1]).read_text()), Path("reports/platforms/output"), targets
+		)
+		print(json.dumps(result, sort_keys=True))
+	except (
+		OSError,
+		RuntimeError,
+		ValueError,
+		KeyError,
+		TypeError,
+		OverflowError,
+		IndexError,
+	) as exc:
+		print(f"invalid Chassis evaluation: {exc}", file=sys.stderr)
+		sys.exit(1)

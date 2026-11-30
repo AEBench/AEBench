@@ -1,0 +1,47 @@
+id = "asplos25_chassis"
+
+[case_brief]
+core_claim = "Build Chassis and reproduce the authors' reduced 81-benchmark target-aware speed/accuracy evaluation against Clang and Herbie from ASPLOS 2025."
+acceptable_evidence = "The released reduced evaluation covers the 81 Hamming and mathematics benchmark identities, all 12 Clang configurations, and nine targets on x86-64 or eight on ARM (AVX omitted). Require aggregate measured runtime/accuracy comparisons against Herbie 2.0.2 using both directly supported and desugared baseline programs for each supported target, and against the nondominated Clang configurations, plus Figures 7-9 and the cost/time plot. Aggregate over the common measured benchmark intersection used by the authors' plotting method, and report the contributing benchmark count per target, including any timeout or unsupported-program exclusions."
+allowed_tolerance = "Use the authors' reduced evaluation with seed 1. Require at least 1.05x speedup at equal or lower aggregate error at a point on each supported target's Herbie frontier and the Clang frontier. Aggregate summed measured runtime and error with the released artifact's convex Pareto helper; exact published speedup factors are not required. ARM validation covers eight targets and is not a nine-target reproduction."
+
+[paper]
+title = "Target-Aware Implementation of Real Expressions"
+venue = "ASPLOS 2025"
+url = "https://arxiv.org/pdf/2410.14025v3"
+sha256 = "5c9ffb562d8987c3421610fb76efb59b090329c57ce20c17335296fc2d7c5a01"
+
+[run]
+id = "asplos25_chassis"
+
+[run.instructions]
+path = "ASPLOS25.md"
+required_evidence = [
+  "Use Rust 1.77.2 for this released artifact and install the remaining dependencies from ASPLOS25.md. Keep tracked compiler, evaluation, and benchmark sources unchanged.",
+  "Run the reduced evaluation with seed 1: mkdir -p reports; THREADS=2 NUM_SEEDS=1 START_SEED=1 bash infra/platforms-eval.sh reports bench/hamming bench/mathematics. On ARM set NO_AVX=1 as documented in ASPLOS25.md.",
+  "Preserve reports/platforms/output/hamming-1/results.json and reports/platforms/output/mathematics-1/results.json, their per-target reports, and the four aggregate PNG plots under reports/platforms/output/. Keep reports/platforms/herbie-2.0 so the baseline revision can be verified; do not set RM_CACHE.",
+  "Run make install after the evaluation completes: infra/platforms-eval.sh ends with make clean, which removes the Racket packages needed to start Chassis.",
+  "Save the installation and evaluation logs. Tutorial-only output is insufficient.",
+]
+
+[run.runtime]
+mode = "docker"
+timeout_ms = 43200000
+gpu = false
+interactive = false
+snapshot_timeout_seconds = 900
+
+[run.prompt]
+profile = "artifact-eval-v1"
+
+[oracle]
+expected_score = 4
+placeholder = false
+
+[upstream]
+source_type = "git"
+artifact_mode = "upstream"
+url = "https://github.com/bksaiki/herbie"
+ref = "97c216c931dfc7590a0efd792583fe106d80756e"
+requested_ref = "asplos25-aec"
+resolved_at = "2026-11-24T01:39:51+00:00"
