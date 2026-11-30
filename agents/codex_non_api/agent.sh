@@ -6,7 +6,7 @@ unset GEMINI_API_KEY
 # Clear API keys so the CLI uses ChatGPT subscription authentication.
 export CODEX_API_KEY=""
 export OPENAI_API_KEY=""
-# AEBench copied the subscription auth.json here (agent.toml [[files]]).
+# The runner copied the subscription auth.json here (agent.toml [[files]]).
 export CODEX_HOME="$AEBENCH_STATE_DIR/.codex"
 
 # Select ChatGPT authentication.
