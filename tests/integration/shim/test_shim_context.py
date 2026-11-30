@@ -34,8 +34,8 @@ def _run(
 	env = {
 		"PATH": _clean_path(),
 		"HOME": os.environ.get("HOME", "/tmp"),
-		"AEBENCH_REAL_SHELL": REAL_SHELL,
-		"AEBENCH_COMMAND_SOCKET": str(broker.socket_path),
+		"SHELL_WRAPPER_REAL_SHELL": REAL_SHELL,
+		"SHELL_WRAPPER_SOCKET": str(broker.socket_path),
 	}
 	process = subprocess.run(
 		[str(shim), *args],
@@ -190,8 +190,8 @@ def test_a_subreaper_shim_forwards_a_signal_to_its_command(shim: Path, tmp_path:
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
 		env = {
 			"PATH": _clean_path(),
-			"AEBENCH_REAL_SHELL": REAL_SHELL,
-			"AEBENCH_COMMAND_SOCKET": str(broker.socket_path),
+			"SHELL_WRAPPER_REAL_SHELL": REAL_SHELL,
+			"SHELL_WRAPPER_SOCKET": str(broker.socket_path),
 		}
 		process = subprocess.Popen(
 			[str(shim), "-c", "sleep 5 >/dev/null 2>&1; true"],
@@ -216,8 +216,8 @@ def test_a_signal_after_the_command_exits_keeps_its_exit_status(shim: Path, tmp_
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
 		env = {
 			"PATH": _clean_path(),
-			"AEBENCH_REAL_SHELL": REAL_SHELL,
-			"AEBENCH_COMMAND_SOCKET": str(broker.socket_path),
+			"SHELL_WRAPPER_REAL_SHELL": REAL_SHELL,
+			"SHELL_WRAPPER_SOCKET": str(broker.socket_path),
 		}
 		# The background job holds stdout, so the shim outlives its command.
 		process = subprocess.Popen(
@@ -253,8 +253,8 @@ def test_an_ignored_sigchld_neither_hangs_nor_hides_the_exit_status(
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
 		env = {
 			"PATH": _clean_path(),
-			"AEBENCH_REAL_SHELL": REAL_SHELL,
-			"AEBENCH_COMMAND_SOCKET": str(broker.socket_path),
+			"SHELL_WRAPPER_REAL_SHELL": REAL_SHELL,
+			"SHELL_WRAPPER_SOCKET": str(broker.socket_path),
 		}
 		started = time.monotonic()
 		process = subprocess.run(
