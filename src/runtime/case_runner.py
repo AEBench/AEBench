@@ -188,9 +188,9 @@ class _CaseRunner:
 		try:
 			self.workspace_root = (
 				# A btrfs subvolume, so the broker can snapshot it.
-				create_workspace(self.case.id, self._btrfs_workspace_root(), subvolume=True)
+				create_workspace(self.task, self._btrfs_workspace_root(), subvolume=True)
 				if self.workdir_snapshots
-				else create_workspace(self.case.id, self.context.settings.tmp_workspace_root)
+				else create_workspace(self.task, self.context.settings.tmp_workspace_root)
 			)
 			self.workspace = prepare_workspace(
 				self.task,
