@@ -4,8 +4,17 @@ from __future__ import annotations
 
 import re
 import shlex
-from pathlib import Path
+import subprocess
+from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
 
+import pytest
+
+import constants
+from evaluator.oracles.oracle_checks_runtime import DockerRuntimeCheckExecutor
+from models import RuntimeConfig, TaskConfig
+from runtime import agent_runner, monitoring
+from runtime.backend import DockerRuntime
 from runtime.monitoring import _INSTALL_SHIM, REAL_SHELL_PATH, SHIM_IMAGE_PATH
 
 _DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
@@ -74,13 +83,70 @@ def test_the_shell_shim_paths_do_not_name_the_benchmark() -> None:
 	assert "aebench" not in _INSTALL_SHIM.lower()
 
 
+def test_the_shell_shim_binary_strings_do_not_name_the_benchmark() -> None:
+	# The shim replaces /bin/bash, so `strings /bin/bash` shows every literal in it.
+	shim = _DOCKERFILE.parent / "src/runtime/shim"
+	for source in sorted((shim / "src").glob("*.rs")):
+		code = re.sub(r"^\s*//.*$", "", source.read_text(encoding="utf-8"), flags=re.MULTILINE)
+		for literal in re.findall(r'"(?:[^"\\]|\\.)*"', code):
+			assert "aebench" not in literal.lower(), (source.name, literal)
+			assert "aeshell:" not in literal, (source.name, literal)
+	cargo = (shim / "Cargo.toml").read_text(encoding="utf-8")
+	assert re.search(r"^\[profile\.release\][^[]*^strip = true$", cargo, re.MULTILINE)
+
+
 def test_agent_scripts_copied_into_runs_do_not_name_the_benchmark() -> None:
-	# agent.sh is copied into every run and install.sh into the image build;
-	# environment variable names are a separate question.
+	# agent.sh is copied into every run and install.sh into the image build,
+	# where `docker history` shows the variables the install step sets.
 	agents = _DOCKERFILE.parent / "agents"
 	for script in sorted([*agents.glob("*/agent.sh"), *agents.glob("*/install.sh")]):
-		text = re.sub(r"\bAEBENCH_\w+", "", script.read_text(encoding="utf-8"))
-		assert "aebench" not in text.lower(), script
+		assert "aebench" not in script.read_text(encoding="utf-8").lower(), script
+	assert "aebench" not in _DOCKERFILE.read_text(encoding="utf-8").lower()
+
+
+def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
+	monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+	# An agent with the host Docker socket sees every container and image name.
+	calls: list[list[str]] = []
+
+	def run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+		calls.append(cmd)
+		return subprocess.CompletedProcess(cmd, 0, "container-id\n", "")
+
+	monkeypatch.setattr(subprocess, "run", run)
+	monkeypatch.setattr(DockerRuntime, "_docker_run_command", lambda _self, _session: ["run"])
+	runtime = DockerRuntime(image="image")
+	session = SimpleNamespace(
+		task_id="secret_case",
+		run_spec=TaskConfig(
+			id="secret_case",
+			runtime=RuntimeConfig(mode="docker", include_workspace_in_snapshot=False),
+		),
+	)
+	runtime.prepare(session)  # type: ignore[arg-type]
+	runtime.snapshot(session)  # type: ignore[arg-type]
+	agent_runner.prepare_agent_runtime(runtime)
+	agent_runner.clear_agent_support_dir(runtime, "/run/support")
+	oracle = DockerRuntimeCheckExecutor(
+		image="image", path_mounts=(), default_cwd=tmp_path, runtime_cwd=PurePosixPath("/repo")
+	)
+
+	names = [
+		monitoring.RUNTIME_SOCKET_DIR,
+		agent_runner.RUNTIME_SUPPORT_DIR,
+		agent_runner.RUNTIME_TOOL_HOOKS_DIR,
+		constants.DEFAULT_DOCKER_IMAGE,
+		constants.DEFAULT_MONITOR_SOCKET_ROOT_DIR,
+		str(runtime.container_name),
+		str(runtime.saved_image),
+		oracle._container_name,
+		# docker commit, the socket group setup and the support dir cleanup.
+		*(shlex.join(call) for call in calls),
+	]
+	for name in names:
+		assert "aebench" not in name.lower(), name
+		assert "secret_case" not in name, name
 
 
 def test_the_agent_image_does_not_create_a_readme_for_the_dependency_sync() -> None:
