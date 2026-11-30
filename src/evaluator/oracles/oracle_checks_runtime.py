@@ -694,7 +694,7 @@ class DockerRuntimeCheckExecutor(RuntimeCheckExecutor):
 				path_mounts=self._path_mounts,
 			)
 		)
-		self._container_name = f"aebench-oracle-{int(time.time() * 1000)}"
+		self._container_name = f"check-{int(time.time() * 1000)}"
 		self._container_id: str | None = None
 
 	def resolve_path(

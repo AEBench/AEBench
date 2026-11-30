@@ -51,7 +51,7 @@ def _stopped_container() -> DockerRuntime:
 	return DockerRuntime(
 		container_id="container-id",
 		container_name="container-name",
-		resolved_image="aebench-agent:latest",
+		resolved_image="agent-env:latest",
 		container_stopped=True,
 	)
 
