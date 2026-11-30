@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import stat
@@ -15,15 +16,18 @@ from urllib.request import urlopen
 from git import ensure_git_checkout, touch_git_checkout
 from models import ArchiveSource, GitSource, LocalSource, OverlaySource, TaskConfig
 from project_config import ProjectState, load_project_config
-from utils import safe_name
 
 
-def prepare_workspace(task: TaskConfig, input_file: Path, workspace_root: Path) -> Path:
+def prepare_workspace(task: TaskConfig, input_file: Path, workspace: Path) -> Path:
+	"""Materializes the case's source into `workspace` and returns the artifact's root.
+
+	The artifact fills the workspace directory itself, which is kept (it may be
+	a btrfs subvolume); the root is a subdirectory only for a source's subdir or
+	an archive's single top-level directory.
+	"""
 	input_dir = input_file.resolve().parent
 	project_state = load_project_config(input_dir)
-	workspace_root.mkdir(parents=True, exist_ok=True)
-	target_dir = workspace_root / safe_name(task.id)
-	return _materialize(task.require_source(), input_dir, target_dir, project_state=project_state)
+	return _materialize(task.require_source(), input_dir, workspace, project_state=project_state)
 
 
 def _materialize(
@@ -59,15 +63,15 @@ def _local_source_root(source: LocalSource, input_dir: Path) -> Path:
 
 def _copy_local_source(source: LocalSource, input_dir: Path, target_dir: Path) -> Path:
 	root = _local_source_root(source, input_dir)
-	_replace_dir(target_dir)
-	shutil.copytree(root, target_dir, symlinks=False)
+	_empty_dir(target_dir)
+	shutil.copytree(root, target_dir, symlinks=False, dirs_exist_ok=True)
 	return target_dir
 
 
 def _prepare_git_source(
 	source: GitSource, target_dir: Path, *, project_state: ProjectState | None
 ) -> Path:
-	_replace_dir(target_dir)
+	_empty_dir(target_dir)
 	checkout = ensure_git_checkout(source.url, source.ref, project_state=project_state)
 	_clone_cached_checkout(checkout.repo_store, checkout.resolved_ref, target_dir)
 	_hide_git_cache(target_dir, upstream_url=source.url)
@@ -80,8 +84,8 @@ def _prepare_git_source(
 
 
 def _clone_cached_checkout(repo_store: Path, resolved_ref: str, target_dir: Path) -> None:
-	target_dir.parent.mkdir(parents=True, exist_ok=True)
 	result = subprocess.run(
+		# Into the existing, empty target directory.
 		["git", "clone", "--no-checkout", str(repo_store), str(target_dir)],
 		capture_output=True,
 		text=True,
@@ -98,7 +102,7 @@ def _clone_cached_checkout(repo_store: Path, resolved_ref: str, target_dir: Path
 		check=False,
 	)
 	if checkout.returncode != 0:
-		shutil.rmtree(target_dir, ignore_errors=True)
+		_empty_dir_quietly(target_dir)
 		raise RuntimeError(
 			f"git checkout {resolved_ref} failed: {checkout.stderr or checkout.stdout}"
 		)
@@ -123,7 +127,7 @@ def _hide_git_cache(checkout: Path, *, upstream_url: str) -> None:
 			_git_in(checkout, "repack", "-a", "-d", "-q")
 			alternates.unlink()
 	except BaseException:
-		shutil.rmtree(checkout, ignore_errors=True)
+		_empty_dir_quietly(checkout)
 		raise
 
 
@@ -147,8 +151,7 @@ def _git_in(repo: Path, *args: str) -> None:
 
 
 def _prepare_archive_source(source: ArchiveSource, input_dir: Path, target_dir: Path) -> Path:
-	_replace_dir(target_dir)
-	target_dir.mkdir(parents=True, exist_ok=True)
+	_empty_dir(target_dir)
 	archive_path, local_path = _fetch_archive(source, input_dir)
 	try:
 		if zipfile.is_zipfile(archive_path):
@@ -277,9 +280,18 @@ def _resolve_subdir_under(root: Path, subdir: str | None, label: str) -> Path:
 	return target
 
 
-def _replace_dir(path: Path) -> None:
-	if path.exists() or path.is_symlink():
-		if path.is_dir() and not path.is_symlink():
-			shutil.rmtree(path)
+def _empty_dir(path: Path) -> None:
+	"""Leaves `path` an empty directory, keeping it if it is one (it may be a btrfs subvolume)."""
+	if path.is_symlink() or (path.exists() and not path.is_dir()):
+		path.unlink()
+	path.mkdir(parents=True, exist_ok=True)
+	for entry in path.iterdir():
+		if entry.is_dir() and not entry.is_symlink():
+			shutil.rmtree(entry)
 		else:
-			path.unlink()
+			entry.unlink()
+
+
+def _empty_dir_quietly(path: Path) -> None:
+	with contextlib.suppress(OSError):
+		_empty_dir(path)
