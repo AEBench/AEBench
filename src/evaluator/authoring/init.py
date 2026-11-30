@@ -101,10 +101,9 @@ def create_case_bundle(
 			"case_brief": CasePlan(
 				core_claim=f"Validate the artifact evaluation contract for {options.case_id}.",
 				acceptable_evidence=(
-					f"The case passes when {options.expected_output_path} matches "
-					f"refs/{_EXPECTED_RESULT}."
+					f"{options.expected_output_path} from the steps in the instructions."
 					if options.quick_check
-					else "The case passes when the four oracle phases succeed."
+					else "The outputs of the steps in the instructions."
 				),
 				allowed_tolerance="n/a",
 			),
