@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from collections.abc import Mapping
@@ -605,6 +606,45 @@ def test_delete_image_flag_sets_the_effective_runtime_config(
 	runner.prepare_case()
 
 	assert runner.task.runtime.keep_committed_snapshot is kept
+
+
+def test_a_case_that_uses_docker_sees_a_workspace_path_that_does_not_name_the_case(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monkeypatch.setenv("AEBENCH_EPHEMERAL_WORKSPACE_ROOT", str(tmp_path / "workspaces"))
+	runner = _docker_case_runner(tmp_path, "--allow-host-docker")
+	case_toml = runner.case_dir / "case.toml"
+	case_toml.write_text(
+		case_toml.read_text(encoding="utf-8").replace("docker = false", "docker = true"),
+		encoding="utf-8",
+	)
+
+	class Runtime:
+		def prepare(self, _session: Any) -> None:
+			pass
+
+	monkeypatch.setattr("runtime.case_runner.get_runtime", lambda *_args, **_kwargs: Runtime())
+	monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _runtime: None)
+	monkeypatch.setattr("runtime.case_runner.check_agent_requirements", lambda *_args: None)
+
+	runner.prepare_case()
+
+	assert runner.error is None
+	assert runner.session is not None and runner.agent_support_dir is not None
+	# The agent's working directory is the host path, as the artifact was cloned.
+	workspace = Path(runner.session.runtime_workspace)
+	assert workspace == runner.workspace == runner.workspace_root
+	assert (workspace / "README.md").is_file()
+	run_dir = workspace.parent
+	assert run_dir.parent == tmp_path / "workspaces"
+	assert re.fullmatch(r"[0-9a-f]{8,}", run_dir.name)
+	assert workspace.name == "artifact"
+	# The support directory's host path shows in the container's mounts.
+	assert runner.agent_support_dir.parent == run_dir
+	for path in (workspace, runner.agent_support_dir):
+		relative = str(path.relative_to(tmp_path / "workspaces")).lower()
+		assert "mock" not in relative and "apt" not in relative
+		assert "workspace" not in relative and "aebench" not in relative
 
 
 def test_failed_snapshot_keeps_the_workspace_despite_cleanup(
