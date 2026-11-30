@@ -195,12 +195,12 @@ def test_a_missing_cgroup_is_an_error(tmp_path: Path) -> None:
 
 
 def test_the_recorder_runs_privileged_next_to_the_traced_container() -> None:
-	run = file_events.recorder_command(42, "aebench-ebpf-recorder:x")
+	run = file_events.recorder_command(42, "ebpf-recorder:x")
 
-	assert run[:2] == ["docker", "run"] and run[-2:] == ["aebench-ebpf-recorder:x", "42"]
+	assert run[:2] == ["docker", "run"] and run[-2:] == ["ebpf-recorder:x", "42"]
 	assert "--privileged" in run and "--pid=host" in run and "--rm" in run
 	assert run[run.index("--name") + 1] == file_events.recorder_name(42)
-	assert file_events.recorder_name(42).startswith("aebench-ebpf-")
+	assert file_events.recorder_name(42).startswith("trace-")
 	assert "/sys/kernel/tracing:/sys/kernel/tracing" in run
 	assert file_events.clock_header().startswith("clock\t")
 
@@ -241,19 +241,19 @@ def test_a_missing_image_is_built_from_the_packaged_assets(
 ) -> None:
 	calls = _fake_docker(monkeypatch, present=False)
 
-	file_events.ensure_image("aebench-ebpf-recorder:t", log=tmp_path / "infra.log")
+	file_events.ensure_image("ebpf-recorder:t", log=tmp_path / "infra.log")
 
 	build = calls[1]
 	assert build[:2] == ["docker", "build"]
-	assert build[build.index("-t") + 1] == "aebench-ebpf-recorder:t"
+	assert build[build.index("-t") + 1] == "ebpf-recorder:t"
 	assert build[-1] == str(file_events.ASSETS_DIR)
-	assert "aebench-ebpf-recorder:t" in (tmp_path / "infra.log").read_text(encoding="utf-8")
+	assert "ebpf-recorder:t" in (tmp_path / "infra.log").read_text(encoding="utf-8")
 
 
 def test_a_present_image_is_not_rebuilt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 	calls = _fake_docker(monkeypatch, present=True)
 
-	file_events.ensure_image("aebench-ebpf-recorder:t", log=tmp_path / "infra.log")
+	file_events.ensure_image("ebpf-recorder:t", log=tmp_path / "infra.log")
 
 	assert len(calls) == 1
 
@@ -262,7 +262,7 @@ def test_a_failed_build_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 	_fake_docker(monkeypatch, present=False, built=1)
 
 	with pytest.raises(RuntimeError, match="build"):
-		file_events.ensure_image("aebench-ebpf-recorder:t", log=tmp_path / "infra.log")
+		file_events.ensure_image("ebpf-recorder:t", log=tmp_path / "infra.log")
 
 
 def test_file_events_are_on_by_default() -> None:
@@ -278,3 +278,17 @@ def test_no_file_events_turns_the_recorder_off() -> None:
 	)
 
 	assert _run_options(args).file_events is False
+
+
+def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
+	# Agents with the host Docker socket can list containers, images and their commands.
+	dockerfile = (Path(file_events.__file__).parent / "ebpf_recorder" / "Dockerfile").read_text(
+		encoding="utf-8"
+	)
+	names = [
+		file_events.IMAGE,
+		file_events.recorder_name(42),
+		*file_events.recorder_command(42, "img:x"),
+	]
+	assert not [name for name in names if "aebench" in name.lower()]
+	assert "/opt/aebench" not in dockerfile
