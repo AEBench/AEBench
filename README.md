@@ -192,6 +192,7 @@ Before running a case, users should check its `case.toml` for the following sett
 
 `uv run aebench case run --help` lists every option. [docs/howtos/run_benchmark.md](docs/howtos/run_benchmark.md) describes them in detail, including:
 * `aebench case monitor`, which additionally records every shell command the agent runs;
+* `--workdir-snapshots`, which makes `aebench case monitor` take a btrfs snapshot of the workspace before every tool call the agent makes (Claude Code agents only), so users can inspect the workspace at any step of the run. It needs a btrfs filesystem, set up once with `scripts/setup_btrfs_workspace_root.sh` (see [Workdir snapshots](docs/howtos/run_benchmark.md#workdir-snapshots));
 * the environment variables that change where workspaces, outputs, and sockets live;
 * the user configuration file;
 * options that need host setup beyond Docker.
@@ -282,7 +283,7 @@ AEBench currently runs one case per command. The commands `aebench run`, `aebenc
 
 ### 8.2 Disk usage
 
-By default, every run leaves behind its output directory (under `~/.cache/aebench/case-runs/`), the artifact workspace the agent worked in (under `/tmp/aebench-workspaces/`), and a Docker image of the agent's container after the agent finished. Over several runs, these can fill the disk. To remove the workspace and the image after a run, users can pass `--cleanup-workspace` and `--delete-image`, respectively. Otherwise, we recommend checking `docker images` and the workspace directory between runs.
+By default, every run leaves behind its output directory (under `~/.cache/aebench/case-runs/`), the artifact workspace the agent worked in (under `/tmp/aebench-workspaces/`), and a Docker image of the agent's container after the agent finished. Over several runs, these can fill the disk. To remove the workspace and the image after a run, users can pass `--cleanup-workspace` and `--delete-image`, respectively. Otherwise, we recommend checking `docker images` and the workspace directory between runs. Runs with `--workdir-snapshots` keep their workspace and snapshots under `$AEBENCH_BTRFS_WORKSPACE_ROOT` even with `--cleanup-workspace`; users can remove them with `sudo btrfs subvolume delete`.
 
 ### 8.3 Unregistered cases
 
