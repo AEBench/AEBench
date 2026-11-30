@@ -244,7 +244,7 @@ mounting them.
 ### install.sh
 
 The `Dockerfile` runs every `agents/*/install.sh` as root while it builds the
-runtime image, with `AEBENCH_AGENT_PREFIX=/opt/aebench/agents/<name>`. Pin the
+runtime image, with `AEBENCH_AGENT_PREFIX=/opt/agents/<name>`. Pin the
 CLI's version in the script. Install into the prefix and link the binary into
 `/usr/local/bin` when the CLI brings its own runtime, so the tools artifacts
 see (Node.js 22, Python) stay unchanged. Several agents can share one CLI; only

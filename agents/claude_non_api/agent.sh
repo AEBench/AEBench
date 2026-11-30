@@ -10,7 +10,7 @@ unset CLAUDE_CODE_USE_FOUNDRY
 export CLAUDE_CONFIG_DIR="$AEBENCH_STATE_DIR/.claude"
 
 # Clear the API key so the CLI uses the subscription OAuth token
-# (CLAUDE_CODE_OAUTH_TOKEN, delivered by AEBench from agent.toml [[secrets]]).
+# (CLAUDE_CODE_OAUTH_TOKEN, delivered by the runner from agent.toml [[secrets]]).
 export ANTHROPIC_API_KEY=""
 
 # Disable Claude Code background-task functionality
@@ -23,13 +23,13 @@ export BASH_MAX_TIMEOUT_MS=36000000
 # Limit Bash output returned to Claude (characters)
 export BASH_MAX_OUTPUT_LENGTH=16000
 
-# Hooks AEBench installs (workdir snapshots before every tool call), if any.
+# Hooks the runner installs (workdir snapshots before every tool call), if any.
 hook_settings=()
 if [ -n "${AEBENCH_TOOL_HOOK_SETTINGS:-}" ]; then
     hook_settings=(--settings "$AEBENCH_TOOL_HOOK_SETTINGS")
 fi
 
-# Use the effort level selected by AEBench
+# Use the effort level selected by the runner
 printf '%s' "$PROMPT" | claude --print --verbose --model "$AEBENCH_MODEL" \
     --output-format stream-json --effort "$AEBENCH_REASONING_EFFORT" --thinking-display summarized \
     "${hook_settings[@]}" --dangerously-skip-permissions

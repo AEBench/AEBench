@@ -58,7 +58,7 @@ shell the agent starts. It adds these steps:
 ```text
 start the broker on a per-run unix socket   (before the container exists)
   -> mount the socket directory read-only at /run/aebench
-  -> swap aeshell over /bin/bash, real bash kept at /usr/lib/aebench/bash.real
+  -> swap aeshell over /bin/bash, real bash kept at /usr/lib/shell-wrapper/bash.real
   -> probe the swapped shell as the agent user
   -> ... agent runs ...
   -> stop the broker   (before the container stops)
