@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 ASSETS_DIR = Path(__file__).parent / "ebpf_recorder"
 ASSET_NAMES = ("Dockerfile", "file_events.bt")
-IMAGE = "aebench-ebpf-recorder"
+IMAGE = "ebpf-recorder"
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 
 RAW_BASENAME = "file_events.raw.tsv"
@@ -116,7 +116,7 @@ def clock_header() -> str:
 
 
 def recorder_name(cgroup: int) -> str:
-	return f"aebench-ebpf-{cgroup}"
+	return f"trace-{cgroup}"
 
 
 def recorder_command(cgroup: int, image: str) -> list[str]:
