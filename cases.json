@@ -87,6 +87,9 @@
     },
     "asplos25_unizk": {
       "path": "cases/asplos25_unizk"
+    },
+    "sosp26_sash": {
+      "path": "cases/sosp26_sash"
     }
   }
 }
