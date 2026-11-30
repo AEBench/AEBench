@@ -1,10 +1,12 @@
-"""What the agent image copies from the AEBench checkout."""
+"""What the agent image contains from the AEBench checkout, and the paths it names."""
 
 from __future__ import annotations
 
 import re
 import shlex
 from pathlib import Path
+
+from runtime.monitoring import _INSTALL_SHIM, REAL_SHELL_PATH, SHIM_IMAGE_PATH
 
 _DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
 
@@ -49,15 +51,36 @@ def _image_context_sources() -> list[str]:
 	return [source for inst in instructions for source in _context_sources(inst)]
 
 
-def test_the_agent_image_copies_no_aebench_readme_or_docs() -> None:
-	sources = _image_context_sources()
+def test_the_agent_image_copies_nothing_from_the_aebench_checkout() -> None:
+	# The final stage once copied pyproject.toml and uv.lock for a dependency
+	# sync nothing used; any file from the checkout can name the benchmark.
+	assert _image_context_sources() == []
 
-	assert "pyproject.toml" in sources and "uv.lock" in sources
-	assert not [
-		source
-		for source in sources
-		if source.lower().endswith(".md") or source.rstrip("/") in {"docs", "cases", "README"}
-	]
+
+def test_the_agent_image_has_no_benchmark_named_paths() -> None:
+	instructions = "\n".join(_final_stage(_instructions(_DOCKERFILE.read_text(encoding="utf-8"))))
+
+	assert not re.findall(r"/[\w./-]*(?:aebench|artevalbench)[\w./-]*", instructions, re.IGNORECASE)
+	assert not re.search(r"^WORKDIR\s+/opt/", instructions, re.MULTILINE)
+
+
+def test_the_shell_shim_paths_do_not_name_the_benchmark() -> None:
+	main_rs = (_DOCKERFILE.parent / "src/runtime/shim/src/main.rs").read_text(encoding="utf-8")
+	default = re.search(r'const DEFAULT_REAL_SHELL: &str = "([^"]+)";', main_rs)
+
+	for path in (SHIM_IMAGE_PATH, REAL_SHELL_PATH):
+		assert "aebench" not in path.lower()
+	assert default is not None and default.group(1) == REAL_SHELL_PATH
+	assert "aebench" not in _INSTALL_SHIM.lower()
+
+
+def test_agent_scripts_copied_into_runs_do_not_name_the_benchmark() -> None:
+	# agent.sh is copied into every run and install.sh into the image build;
+	# environment variable names are a separate question.
+	agents = _DOCKERFILE.parent / "agents"
+	for script in sorted([*agents.glob("*/agent.sh"), *agents.glob("*/install.sh")]):
+		text = re.sub(r"\bAEBENCH_\w+", "", script.read_text(encoding="utf-8"))
+		assert "aebench" not in text.lower(), script
 
 
 def test_the_agent_image_does_not_create_a_readme_for_the_dependency_sync() -> None:

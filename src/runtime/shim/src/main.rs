@@ -110,7 +110,7 @@ const ENV_SOCKET: &str = "AEBENCH_COMMAND_SOCKET";
 const ENV_REAL_SHELL: &str = "AEBENCH_REAL_SHELL";
 
 const DEFAULT_SOCKET: &str = "/run/aebench/command.sock";
-const DEFAULT_REAL_SHELL: &str = "/usr/lib/aebench/bash.real";
+const DEFAULT_REAL_SHELL: &str = "/usr/lib/shell-wrapper/bash.real";
 
 /// Set once the child exists so the signal handler can forward to it.
 static CHILD_PID: AtomicI32 = AtomicI32::new(0);
