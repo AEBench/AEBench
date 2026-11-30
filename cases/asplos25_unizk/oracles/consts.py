@@ -70,8 +70,12 @@ METRIC_KEYS = (
     "s_total_mem_req",
 )
 
+# Two reference configurations; each workload's log must match one of them.
+# RESULTS_REF: the smaller configuration listed in the case's README overlay.
+# FULL_RESULTS_REF: the default sizes in examples/, with cycles from the paper.
 RESULTS_REF = "simulation_metrics.ref.json"
-SIMILARITY_THRESHOLD = 0.75
+FULL_RESULTS_REF = "simulation_metrics.full.ref.json"
+REFERENCE_LABELS = {RESULTS_REF: "smaller configuration", FULL_RESULTS_REF: "full size"}
 
 BUILD_MODE_ENV = "AE_UNIZK_BUILD_MODE"
 BUILD_TIMEOUT_SECONDS = 3600.0
