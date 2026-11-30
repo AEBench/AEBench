@@ -76,7 +76,10 @@ RUN set -e; \
     done; \
     rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml uv.lock README.md ./
+# Only what the dependency sync reads: with --no-install-project, uv does not
+# build the project, so pyproject's readme file is not needed. Agents can read
+# this directory, so nothing here may describe the benchmark.
+COPY pyproject.toml uv.lock ./
 
 RUN uv sync --frozen --no-dev --no-install-project
 

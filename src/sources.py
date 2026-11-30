@@ -70,6 +70,7 @@ def _prepare_git_source(
 	_replace_dir(target_dir)
 	checkout = ensure_git_checkout(source.url, source.ref, project_state=project_state)
 	_clone_cached_checkout(checkout.repo_store, checkout.resolved_ref, target_dir)
+	_hide_git_cache(target_dir, upstream_url=source.url)
 	touch_git_checkout(checkout.checkout_path)
 	return (
 		_resolve_subdir_under(target_dir, source.subdir, "git source")
@@ -101,6 +102,48 @@ def _clone_cached_checkout(repo_store: Path, resolved_ref: str, target_dir: Path
 		raise RuntimeError(
 			f"git checkout {resolved_ref} failed: {checkout.stderr or checkout.stdout}"
 		)
+
+
+def _hide_git_cache(checkout: Path, *, upstream_url: str) -> None:
+	"""Removes the host git cache's path from a checkout cloned from it.
+
+	The agent can read the checkout's .git, and the cache path names the benchmark.
+	The clone records it as origin's URL and in every reflog entry ("clone: from
+	<cache>"), so origin is pointed at the upstream the cache mirrors and the
+	reflogs are emptied; refs, branches and history are kept. A local clone
+	hardlinks or copies the cache's objects, but it also inherits the cache's
+	alternates file if it has one, so borrowed objects are copied in and the
+	file removed.
+	"""
+	try:
+		_git_in(checkout, "remote", "set-url", "origin", _without_credentials(upstream_url))
+		_git_in(checkout, "reflog", "expire", "--expire=all", "--expire-unreachable=all", "--all")
+		alternates = checkout / ".git" / "objects" / "info" / "alternates"
+		if alternates.exists():
+			_git_in(checkout, "repack", "-a", "-d", "-q")
+			alternates.unlink()
+	except BaseException:
+		shutil.rmtree(checkout, ignore_errors=True)
+		raise
+
+
+def _without_credentials(url: str) -> str:
+	parsed = urlparse(url)
+	if not parsed.scheme or "@" not in parsed.netloc:
+		return url
+	return parsed._replace(netloc=parsed.netloc.rsplit("@", 1)[1]).geturl()
+
+
+def _git_in(repo: Path, *args: str) -> None:
+	result = subprocess.run(
+		["git", "-C", str(repo), *args],
+		capture_output=True,
+		text=True,
+		timeout=600,
+		check=False,
+	)
+	if result.returncode != 0:
+		raise RuntimeError(f"git {args[0]} failed: {result.stderr or result.stdout}")
 
 
 def _prepare_archive_source(source: ArchiveSource, input_dir: Path, target_dir: Path) -> Path:
