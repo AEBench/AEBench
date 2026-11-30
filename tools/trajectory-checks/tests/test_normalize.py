@@ -428,3 +428,31 @@ def test_noise_reason_near_misses(
 ) -> None:
     """Commands that merely resemble harness noise are not noise."""
     assert parse.noise_reason(command, wrapper, family) is None
+
+
+# The runner mounts its support directory at /run/agent; runs recorded before
+# that change have it at /run/aebench-agent, with Codex's home at .codex or
+# state/.codex.
+@pytest.mark.parametrize("root", ["/run/aebench-agent", "/run/agent"])
+def test_zcode_wrapper_under_either_support_root(root: str) -> None:
+    """ZCode's sourced prologue is a wrapper under either support root."""
+    prologue = _ZCODE_PROLOGUE.replace("/run/aebench-agent", root)
+    argv = ["/bin/bash", "-c", prologue + "make -j4" + _ZCODE_EPILOGUE]
+    assert parse.unwrap(argv, "zcode") == ("make -j4", "zcode_snapshot")
+
+
+@pytest.mark.parametrize(
+    "home",
+    [
+        "/run/aebench-agent/.codex",
+        "/run/agent/.codex",
+        "/run/agent/state/.codex",
+    ],
+)
+def test_codex_snapshot_source_under_either_support_root(home: str) -> None:
+    """Codex's snapshot source is noise under either support root."""
+    command = f'set -e; . "{home}/shell_snapshots/019a-3c.sh"'
+    assert (
+        parse.noise_reason(command, "codex_direct", "codex")
+        == "codex_snapshot_source"
+    )

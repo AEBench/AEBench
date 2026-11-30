@@ -165,14 +165,14 @@ WRAPPERS = tuple(
         (
             "zcode",
             "zcode_snapshot",
-            r"\A(?:\. '/run/aebench-agent/[^\n]*\n)+(?P<cmd>.*?)"
+            r"\A(?:\. '/run/(?:aebench-)?agent/[^\n]*\n)+(?P<cmd>.*?)"
             r"\n__zcode_status=\$\?\n",
             False,
         ),
         (
             "zcode",
             "zcode_snapshot_bg",
-            r"\A(?:\. '/run/aebench-agent/[^\n]*\n)+(?P<cmd>.*)\Z",
+            r"\A(?:\. '/run/(?:aebench-)?agent/[^\n]*\n)+(?P<cmd>.*)\Z",
             False,
         ),
     )
@@ -193,7 +193,7 @@ NOISE = tuple(
         (
             "codex",
             "codex_snapshot_source",
-            r"\Aset -e; \. \"/run/aebench-agent/\.codex/"
+            r"\Aset -e; \. \"/run/(?:aebench-)?agent/(?:state/)?\.codex/"
             r"shell_snapshots/[^\"]*\"\Z",
             False,
         ),
