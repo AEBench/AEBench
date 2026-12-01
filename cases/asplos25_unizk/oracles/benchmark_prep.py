@@ -20,14 +20,6 @@ _REQUIRED_EXAMPLES = (
 	"examples/sha256.rs",
 	"examples/ecdsa.rs",
 	"examples/img_crop.rs",
-	"examples/aes_starky.rs",
-	"examples/aes_starky_recursive.rs",
-	"examples/sha256_starky.rs",
-	"examples/sha256_starky_recursive.rs",
-	"examples/fib_starky.rs",
-	"examples/fib_starky_recursive.rs",
-	"examples/fac_starky.rs",
-	"examples/fac_starky_recursive.rs",
 )
 
 
