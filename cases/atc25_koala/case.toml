@@ -3,7 +3,7 @@ id = "atc25_koala"
 [case_brief]
 core_claim = "Build the Koala benchmark Docker image and reproduce the suite's output-correctness claim: on --min inputs, each of the 11 GPU-free / offline-at-runtime benchmarks validates its outputs against the pre-committed known-good hashes and is reported [pass]."
 acceptable_evidence = "All 11 benchmarks (analytics, bio, ci-cd, covid, file-mod, ml, nlp, oneliners, unixfun, weather, web-search) report [pass]: every validate.sh status line has status 0 (ci-cd via its test-suite pass/fail), with the expected number of status lines per benchmark."
-allowed_tolerance = "Dynamic metrics (CPU time, memory, IO, wall-clock; Table 1 cols 8-13, Fig 6) are hardware-dependent and ignored. Only deterministic output-correctness (hash equality / test-suite pass) is scored. The web-search validator picks random query terms but only checks query success, so its verdict is deterministic."
+allowed_tolerance = "CPU time, memory, IO and wall-clock time (Table 1 columns 8-13, Figure 6) depend on the hardware. Output correctness (hash equality, or the test suite passing for ci-cd) does not. The web-search validator picks random query terms but only checks that each query succeeds, so its result does not vary between runs."
 
 [run]
 id = "atc25_koala"
