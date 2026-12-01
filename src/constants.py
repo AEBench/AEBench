@@ -13,10 +13,13 @@ class OraclePhaseName(str, Enum):
 
 
 DEFAULT_TIMEOUT_MS: int = 345_600_000
-DEFAULT_DOCKER_IMAGE: str = "aebench-agent:latest"
+DEFAULT_DOCKER_IMAGE: str = "agent-env:latest"
 DEFAULT_PROMPT_PROFILE: str = "artifact-eval-v1"
 DEFAULT_OUTPUTS_DIR: str = "./outputs"
-DEFAULT_MONITOR_SOCKET_ROOT_DIR: str = "/tmp/aebench-sockets"
+# Agents can see workspace paths (a docker-using case mounts the workspace at its
+# host path), so the default root must not name the benchmark.
+DEFAULT_EPHEMERAL_WORKSPACE_ROOT: str = "/tmp/workspaces"
+DEFAULT_MONITOR_SOCKET_ROOT_DIR: str = "/tmp/run-sockets"
 
 CASE_MANIFEST_FILENAME: str = "case.toml"
 ORACLE_RESULT_FILENAME: str = "oracle_result.json"

@@ -65,7 +65,7 @@ required_evidence = [
 
 [run.runtime]
 mode = "docker"
-image = "aebench-agent:latest"
+image = "agent-env:latest"
 timeout_ms = 345600000
 gpu = false
 interactive = false

@@ -8,7 +8,7 @@
 # snapshots slow.
 #
 #   sudo scripts/setup_btrfs_workspace_root.sh <image> <size> <mount-point> [owner]
-#   sudo scripts/setup_btrfs_workspace_root.sh /data/aebench-btrfs.img 100G /mnt/aebench-btrfs ark
+#   sudo scripts/setup_btrfs_workspace_root.sh /data/btrfs-workspaces.img 100G /mnt/btrfs ark
 #
 # Then point AEBench at it:
 #   export AEBENCH_BTRFS_WORKSPACE_ROOT=<mount-point>/workspaces

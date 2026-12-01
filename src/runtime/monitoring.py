@@ -55,9 +55,9 @@ _SHIM_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
 # Compiled into the shim (see shim/src/main.rs), so neither the socket path nor
 # the real shell has to appear in the agent's environment: the agent sees the
 # same environment as an unmonitored run, and `env -i bash` is still monitored.
-RUNTIME_SOCKET_DIR = "/run/aebench"
-SHIM_IMAGE_PATH = "/usr/lib/aebench/aeshell"
-REAL_SHELL_PATH = "/usr/lib/aebench/bash.real"
+RUNTIME_SOCKET_DIR = "/run/cmd"
+SHIM_IMAGE_PATH = "/usr/lib/shell-wrapper/shell"
+REAL_SHELL_PATH = "/usr/lib/shell-wrapper/bash.real"
 
 # sun_path is 108 bytes including the terminator, and a longer path is
 # truncated rather than rejected, so it is checked before binding.
@@ -95,9 +95,9 @@ _INSTALL_SHIM = (
 	'if [ -z "$target" ]; then echo "cannot resolve /bin/bash" >&2; exit 3; fi; '
 	'mkdir -p "$(dirname "$real")"; '
 	'if [ ! -e "$real" ]; then cp -p "$target" "$real"; fi; '
-	'cp -p "$shim" "$target.aebench-new"; '
-	'chmod 0755 "$target.aebench-new"; '
-	'mv -f "$target.aebench-new" "$target"'
+	'cp -p "$shim" "$target.new"; '
+	'chmod 0755 "$target.new"; '
+	'mv -f "$target.new" "$target"'
 )
 
 

@@ -174,27 +174,36 @@ For the smallest working example, see `agents/claude/`.
 
 ### agent.sh
 
-AEBench copies the agent directory into the run and runs `agent.sh` with bash,
-as the unprivileged `agent` user inside the workspace, with stdin from
+AEBench copies the agent directory into the run, without `agent.toml`,
+`install.sh` and Markdown files, and sources `agent.sh` from a bash entry
+script, as the unprivileged `agent` user inside the workspace, with stdin from
 `/dev/null`. Whatever it prints becomes `runner_output.log`; its exit code is
 the agent's exit code (0 means success).
 
 | Variable | Value |
 | --- | --- |
 | `PROMPT` | the complete AEBench prompt |
-| `AEBENCH_MODEL` | the `--model` value |
-| `AEBENCH_REASONING_EFFORT` | `reasoning_effort` from `agent.toml`, if set |
-| `AEBENCH_AGENT_DIR` | the run's copy of the agent directory, for templates and helpers |
-| `AEBENCH_STATE_DIR` | where the CLI keeps its config, sessions and caches; deleted after the run |
+| `AGENT_MODEL` | the `--model` value |
+| `AGENT_REASONING_EFFORT` | `reasoning_effort` from `agent.toml`, if set |
+| `AGENT_DIR` | the run's copy of the agent directory, for templates and helpers |
+| `AGENT_STATE_DIR` | where the CLI keeps its config, sessions and caches; deleted after the run |
+| `AGENT_TOOL_HOOK_SETTINGS` | the tool hook settings file, when `tool_hooks` hooks are installed |
 | `HOME` | `/home/agent` in Docker; your own home directory for `mode = "local"` cases |
 | declared secrets | each `[[secrets]]` entry, as an ordinary environment variable |
+
+The `AGENT_*` variables are shell variables, not exported ones: `agent.sh` can
+read them, but the CLI and the commands it runs do not inherit them. Pass a
+value on explicitly (for example `--model "$AGENT_MODEL"`, or
+`export MYCLI_HOME="$AGENT_STATE_DIR/.mycli"`). Secret names may not start with
+`AGENT_` or `AEBENCH_`. Agents can read everything in the run, so nothing
+copied into it (`agent.sh`, data files) should name the benchmark.
 
 Rules for the script:
 
 - Start the CLI in its non-interactive mode with every permission prompt
   disabled; the container is the sandbox. Turn off the CLI's own sandbox if it
   has one.
-- Point the CLI's config directory at `$AEBENCH_STATE_DIR` (for example
+- Point the CLI's config directory at `$AGENT_STATE_DIR` (for example
   `CLAUDE_CONFIG_DIR`, `CODEX_HOME`). For `mode = "local"` cases, `HOME` is your
   real home directory, so this keeps the run from reading or changing your own
   CLI configuration.
@@ -225,7 +234,7 @@ from_env = ["MYCLI_API_KEY", "OTHER_NAME"]  # host variables, first non-empty wi
 from_file_env = "MYCLI_KEY_FILE"         # or a host variable naming a file holding it
 hint = "set MYCLI_API_KEY"               # shown when it is missing
 
-# A host file copied into $AEBENCH_STATE_DIR before the run (mode 600).
+# A host file copied into $AGENT_STATE_DIR before the run (mode 600).
 [[files]]
 target = ".mycli/auth.json"
 sources = ["${MYCLI_AUTH_FILE}", "~/.mycli/auth.json"]  # first one whose variables are set
@@ -244,7 +253,7 @@ mounting them.
 ### install.sh
 
 The `Dockerfile` runs every `agents/*/install.sh` as root while it builds the
-runtime image, with `AEBENCH_AGENT_PREFIX=/opt/aebench/agents/<name>`. Pin the
+runtime image, with `AGENT_PREFIX=/opt/agents/<name>`. Pin the
 CLI's version in the script. Install into the prefix and link the binary into
 `/usr/local/bin` when the CLI brings its own runtime, so the tools artifacts
 see (Node.js 22, Python) stay unchanged. Several agents can share one CLI; only
@@ -253,7 +262,7 @@ one of them needs the install script (`claude_non_api` uses `claude`'s).
 Rebuild the image after adding or changing an `install.sh`:
 
 ```bash
-docker build -t aebench-agent:latest .
+docker build -t agent-env:latest .
 ```
 
 Changes to `agent.sh` or `agent.toml` do not need a rebuild.
@@ -281,4 +290,4 @@ Put them in an `agents/` directory next to your project's `aebench.toml`. An
 agent name may appear only once across that directory and this repository's
 `agents/`. Their
 `install.sh` is not run by this repository's `Dockerfile`; build an image from
-`aebench-agent:latest` that runs it, and tag that image `aebench-agent:latest`.
+`agent-env:latest` that runs it, and tag that image `agent-env:latest`.
