@@ -1,9 +1,9 @@
 id = "asplos25_unizk"
 
 [case_brief]
-core_claim = "Build UniZK's RamSim-based simulator (thirdparty/ramsim -> ramulator2), run the Plonky2 and Starky simulation workloads, and reproduce the cycle-accurate accelerator metrics."
-acceptable_evidence = "Built ramulator2 binary, staged configs/examples/scripts, and simulation .log files whose memory_system_cycles / read / write / s_total_mem_req metrics match the oracle's reference trends (Pearson >= 0.75)."
-allowed_tolerance = "Cycle-accurate totals are deterministic for a fixed workload scale. Absolute values may differ if a different circuit scale is used; metric vectors must preserve the reference trend strongly enough to achieve Pearson correlation >= 0.75."
+core_claim = "Build UniZK's RamSim-based simulator (thirdparty/ramsim -> ramulator2), run the Plonky2 simulation workloads, and reproduce the cycle-accurate accelerator metrics."
+acceptable_evidence = "The built ramulator2 binary, the staged configs, examples and scripts, and the simulation .log files from the Plonky2 test script, with the Plonky2 examples at their default sizes or at the smaller configuration in the README (factorial and fibonacci 1 << 12, mvm 64 x 64, sha256 message size 128)."
+allowed_tolerance = "Cycle counts are deterministic for a fixed workload size. At the default sizes the trace files can need on the order of 1 TB of disk; the smaller configuration fits on machines with less memory and disk."
 
 [paper]
 title = "UniZK: Accelerating Zero-Knowledge Proof with Unified Hardware and Flexible Kernel Mapping"
@@ -40,4 +40,7 @@ url = "https://github.com/tsinghua-ideal/UniZK.git"
 ref = "9c94b5588b1ab1a5b8c58f3cc37f7117b88887f0"
 requested_ref = "main"
 resolved_at = "2026-07-26T20:00:00.000000+00:00"
-notes = "Prereqs: Ubuntu 22.04, rust nightly (pin nightly-2025-05-01), g++ 11.4, cmake 3.22. Build RamSim then run run_plonky2_test.sh / run_starky_test.sh."
+artifact_mode = "overlay"
+# artifact/README.md is the upstream README at this ref plus a "Smaller configuration" section.
+overlay_artifact = true
+notes = "Prereqs: Ubuntu 22.04, rust nightly (pin nightly-2025-05-01), g++ 11.4, cmake 3.22. Build RamSim then run run_plonky2_test.sh."

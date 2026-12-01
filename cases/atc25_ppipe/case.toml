@@ -2,8 +2,8 @@ id = "atc25_ppipe"
 
 [case_brief]
 core_claim = "Build the PPipe MILP scheduler, run planning for the benchmark video analytics workloads, and reproduce the throughput characteristics of the generated execution plans."
-acceptable_evidence = "The oracle accepts plan JSON files for each benchmark workload whose per-plan throughput values correlate with the oracle's reference plans at the required Pearson similarity threshold."
-allowed_tolerance = "Results may vary across environments but must preserve the reference trend."
+acceptable_evidence = "Plan JSON files from PPipe's MILP planner for each benchmark workload, with their throughput values."
+allowed_tolerance = "Planning time depends on the solver and its license."
 
 [paper]
 title = "PPipe: Efficient Video Analytics Serving on Heterogeneous GPU Clusters via Pool-Based Pipeline Parallelism"

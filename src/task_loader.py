@@ -23,7 +23,7 @@ def compose_task_text(instructions: str, case_brief: CasePlan) -> str:
 		"## Case Brief\n\n"
 		f"- Core Claim: {case_brief.core_claim}\n"
 		f"- Acceptable Evidence: {case_brief.acceptable_evidence}\n"
-		f"- Allowed Tolerance: {case_brief.allowed_tolerance}\n\n"
+		f"- Expected variation: {case_brief.allowed_tolerance}\n\n"
 		f"{instructions.strip()}"
 	)
 
