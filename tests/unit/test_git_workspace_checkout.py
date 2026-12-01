@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from models import GitSource, RuntimeConfig, RuntimeMode, TaskConfig
+from runtime.workspace import create_workspace
 from sources import prepare_workspace
 
 
@@ -168,3 +169,21 @@ def test_origin_keeps_no_credentials_from_the_upstream_url(
 		"https://example.com/demo.git"
 	)
 	assert _files_mentioning(checkout / ".git", b"secret-token") == []
+
+
+def test_the_checkout_is_the_workspace_itself(project: _Project) -> None:
+	"""The workspace directory may be a btrfs subvolume, so it is filled, not replaced."""
+	task = TaskConfig(
+		id="demo",
+		source=GitSource(url=str(project.upstream)),
+		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER),
+	)
+	workspace = create_workspace(task, project.workspaces)
+	inode = workspace.stat().st_ino
+
+	checkout = prepare_workspace(task, project.case_toml, workspace)
+
+	assert checkout == workspace and workspace.name == "upstream"
+	assert workspace.stat().st_ino == inode
+	assert _git("rev-parse", "--show-toplevel", cwd=checkout) == str(workspace.resolve())
+	assert (checkout / "run.sh").read_text(encoding="utf-8") == "echo two\n"

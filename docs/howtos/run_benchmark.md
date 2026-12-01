@@ -285,7 +285,7 @@ export AEBENCH_COMMAND_SOCKET_ROOT=/tmp/run-sockets
 ```
 
 `AEBENCH_EPHEMERAL_WORKSPACE_ROOT` is where each run's workspace is created
-(default `/tmp/workspaces`, as `<root>/<case>-<random>/workspace/<case>`). A
+(default `/tmp/workspaces`, as `<root>/<random>/<upstream repository name>`). A
 case that uses Docker sees this path, so keep its name neutral.
 
 `AEBENCH_COMMAND_SOCKET_ROOT` is where `aebench case monitor` allocates its
