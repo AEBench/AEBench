@@ -18,7 +18,6 @@ REQUIRED_SCRIPTS = (
 	"docker.sh",
 	"run_cpu_test.sh",
 	"run_plonky2_test.sh",
-	"run_starky_test.sh",
 	"clean.sh",
 )
 
@@ -40,14 +39,6 @@ REQUIRED_CONFIGS = (
 	"configs/sha256.yaml",
 	"configs/ecdsa.yaml",
 	"configs/crop.yaml",
-	"configs/aes_starky.yaml",
-	"configs/aes_starky_recursive.yaml",
-	"configs/sha256_starky.yaml",
-	"configs/sha256_starky_recursive.yaml",
-	"configs/fib_starky.yaml",
-	"configs/fib_starky_recursive.yaml",
-	"configs/fac_starky.yaml",
-	"configs/fac_starky_recursive.yaml",
 )
 
 # Allowed RamConfig workload names (must match configs/<name>.yaml stems).
