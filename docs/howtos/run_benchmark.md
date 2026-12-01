@@ -76,7 +76,7 @@ runtime image:
 
 ```bash
 uv sync --dev
-docker build -t aebench-agent:latest .
+docker build -t agent-env:latest .
 ```
 
 The image includes the Codex and Claude Code CLIs. No agent CLI installation is
@@ -189,7 +189,7 @@ Commands recorded: 148
 
 Requirements and caveats:
 
-- Rebuild the agent image first (`docker build -t aebench-agent:latest .`).
+- Rebuild the agent image first (`docker build -t agent-env:latest .`).
   The image carries the shim; an older image fails the run with a message
   saying so rather than running unmonitored.
 - The case must use `runtime.mode = "docker"`.
@@ -281,7 +281,7 @@ The four standard phases are:
 export AEBENCH_DEFAULT_DOCKER_IMAGE=my-registry/my-image:latest
 export AEBENCH_PRESERVE_FAILED_WORKSPACE=true
 export AEBENCH_EPHEMERAL_WORKSPACE_ROOT=/fast-ssd/workspaces
-export AEBENCH_COMMAND_SOCKET_ROOT=/tmp/aebench-sockets
+export AEBENCH_COMMAND_SOCKET_ROOT=/tmp/run-sockets
 ```
 
 `AEBENCH_EPHEMERAL_WORKSPACE_ROOT` is where each run's workspace is created

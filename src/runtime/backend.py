@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from constants import DEFAULT_ORACLE_CHECK_TIMEOUT
 from models import RuntimeInfo, RuntimeMode
-from utils import safe_name
 
 if TYPE_CHECKING:
 	from .session import RunSession
@@ -177,7 +176,9 @@ class DockerRuntime:
 		self.container_removed = False
 		self.container_stopped = False
 		self.saved_image = None
-		self.container_name = f"aebench-{safe_name(session.task_id)}-{uuid.uuid4().hex[:8]}"
+		# An agent with the host Docker socket sees this name, so it names neither the
+		# benchmark nor the case.
+		self.container_name = f"run-{uuid.uuid4().hex[:12]}"
 
 		cmd = self._docker_run_command(session)
 
@@ -297,7 +298,8 @@ class DockerRuntime:
 		if self.container_id is None:
 			return self.saved_image
 
-		tag = f"aebench-oracle-snapshots:{safe_name(session.task_id)}-{uuid.uuid4().hex[:8]}"
+		# Visible to agents with the host Docker socket, like the container name.
+		tag = f"run-snapshots:{uuid.uuid4().hex[:12]}"
 		# Cleared only on success: a timeout raises out of subprocess.run below.
 		self.snapshot_failed = True
 		result = subprocess.run(

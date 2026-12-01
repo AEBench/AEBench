@@ -2,8 +2,8 @@ id = "osdi24_eet"
 
 [case_brief]
 core_claim = "Build the EET executable and the evaluated database systems natively (without Docker), run EET against each database, and reproduce the expected bug counts."
-acceptable_evidence = "The oracle accepts the built EET binary, the evaluated database systems built at the paper's versions, and one directory per detected bug under <db>_test/bugs for each database."
-allowed_tolerance = "Bug counts must match the oracle's expected totals exactly for the evaluated benchmarks."
+acceptable_evidence = "The built EET binary, the evaluated database systems built at the paper's versions, and the bug directories EET writes under <db>_test/bugs for each evaluated database."
+allowed_tolerance = "Bug-finding runs are randomized, so the bugs found can vary between runs."
 
 [paper]
 url = "https://www.usenix.org/system/files/osdi24-jiang.pdf"

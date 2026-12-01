@@ -7,7 +7,7 @@ unset GEMINI_API_KEY
 export CODEX_API_KEY=""
 export OPENAI_API_KEY=""
 # The runner copied the subscription auth.json here (agent.toml [[files]]).
-export CODEX_HOME="$AEBENCH_STATE_DIR/.codex"
+export CODEX_HOME="$AGENT_STATE_DIR/.codex"
 
 # Select ChatGPT authentication.
 if ! grep -q "forced_login_method" "$CODEX_HOME/config.toml" 2>/dev/null; then
@@ -15,6 +15,6 @@ if ! grep -q "forced_login_method" "$CODEX_HOME/config.toml" 2>/dev/null; then
 fi
 
 printf '%s' "$PROMPT" | codex --search exec --json \
-    -c "model_reasoning_effort=\"$AEBENCH_REASONING_EFFORT\"" \
+    -c "model_reasoning_effort=\"$AGENT_REASONING_EFFORT\"" \
     -c model_reasoning_summary=detailed \
-    --skip-git-repo-check --yolo --model "$AEBENCH_MODEL"
+    --skip-git-repo-check --yolo --model "$AGENT_MODEL"

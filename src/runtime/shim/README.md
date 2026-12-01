@@ -26,12 +26,17 @@ Read from the environment once at startup:
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `AEBENCH_COMMAND_SOCKET` | Broker socket. Unreachable means run unmonitored. | `/run/aebench/command.sock` |
-| `AEBENCH_REAL_SHELL` | The real shell to exec. | `/usr/lib/shell-wrapper/bash.real` |
+| `SHELL_WRAPPER_SOCKET` | Broker socket. Unreachable means run unmonitored. | `/run/cmd/command.sock` |
+| `SHELL_WRAPPER_REAL_SHELL` | The real shell to exec. | `/usr/lib/shell-wrapper/bash.real` |
 
 The defaults exist so a stripped environment still finds a properly installed
 broker, though a deliberate `env -i` sends the shim to the default socket rather
 than the run's own.
+
+Neither the variable names, the defaults nor the shim's own error messages
+(prefixed `shell-wrapper:`) name the benchmark: the shim is `/bin/bash` in the
+agent's container, so `strings /bin/bash` shows them all. The release build is
+stripped for the same reason.
 
 The shim keeps no state and sets nothing in the child's environment. It reports
 argv, cwd, its pid, and the *names* of its environment variables — nothing
