@@ -138,7 +138,7 @@ class _Fakes:
 		monkeypatch.setattr("runtime.case_runner.get_runtime", lambda *_a, **_k: self.runtime)
 		monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _r: None)
 		monkeypatch.setattr("runtime.case_runner.BrokerProcess", FakeBroker)
-		monkeypatch.setattr("runtime.case_runner.FileEventsRecorder", FakeRecorder)
+		monkeypatch.setattr("runtime.monitors.ebpf.monitor.FileEventsRecorder", FakeRecorder)
 		monkeypatch.setattr("runtime.case_runner.install_shim", lambda _r: None)
 		monkeypatch.setattr("runtime.case_runner.check_system_files", lambda *_a: None)
 		monkeypatch.setattr(
