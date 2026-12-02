@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 import ebpf_events_view  # noqa: E402
 
-HEADER = "    #  TIME          TYPE   PID      PATH"
+HEADER = "    #  TIME          TYPE   PID      PROGRAM     PATH"
 WALL = 1795168800_000_000_000  # 2026-11-20T10:00:00Z, when the recorder started
 MONO = 7_000_000_000  # the monotonic clock then
 # (container pid, host pid, process start ns): node started before the recorder.
@@ -65,15 +65,28 @@ def test_compact_is_the_default_and_lists_events_in_time_order(run):
 		== run(RAW, "--compact")
 		== [
 			HEADER,
-			"    1  10:00:00.200  write  7        /repo/notes.md",
-			"    2  10:00:00.500  exec   40       /bin/bash",
-			"    3  10:00:00.600  read   40       /repo/Makefile",
-			"    4  10:00:01.100  exec   41       /usr/bin/make",
-			"    5  10:00:01.250  write  41       /repo/build/a.o",
-			"    6  10:00:02.000  read   41       /repo/src/a.c",
-			"    7  10:00:03.000  write  40       /tmp/out\\ttab.txt",
+			"    1  10:00:00.200  write  7        -           /repo/notes.md",
+			"    2  10:00:00.500  exec   40       bash        /bin/bash",
+			"    3  10:00:00.600  read   40       bash        /repo/Makefile",
+			"    4  10:00:01.100  exec   41       make        /usr/bin/make",
+			"    5  10:00:01.250  write  41       make        /repo/build/a.o",
+			"    6  10:00:02.000  read   41       make        /repo/src/a.c",
+			"    7  10:00:03.000  write  40       bash        /tmp/out\\ttab.txt",
 			"7 events; mode filtered, map cap 500000; 0 lost",
 		]
+	)
+
+
+def test_each_event_shows_the_program_its_process_last_ran(run):
+	chain = opened("open_exec", 4.0, BASH, "/usr/local/bin/python3.12-dbg") + opened(
+		"open_read", 4.1, BASH, "/repo/x.py"
+	)
+	out = run(RAW + chain)
+	assert [row[37:49] for row in out[8:10]] == ["python3...  ", "python3...  "]
+	assert out[3][37:49] == "bash        "
+	assert (
+		"pid 40 /usr/local/bin/python3.12-dbg  10:00:00 -> 10:00:04  1 write  2 execs  2 reads"
+		in run(RAW + chain, "--expanded")
 	)
 
 
@@ -104,7 +117,7 @@ def test_expanded_groups_events_by_process_and_folds_reads(run):
 		"\twrites (1)",
 		"\t\t#1  10:00:00.200  /repo/notes.md",
 	]
-	make = out.index("pid 41  10:00:01 -> 10:00:02  1 write  1 exec  13 reads")
+	make = out.index("pid 41 /usr/bin/make  10:00:01 -> 10:00:02  1 write  1 exec  13 reads")
 	assert out[make + 1 : make + 5] == [
 		"\twrites (1)",
 		"\t\t#5  10:00:01.250  /repo/build/a.o",
@@ -167,7 +180,7 @@ def test_malformed_lines_do_not_crash_any_view(run):
 	for mode in ("--compact", "--expanded", "--verbose"):
 		assert run(raw, mode)
 	out = run(raw)
-	assert out[1] == "    1  -             read   40       /x"
+	assert out[1] == "    1  -             read   40       -           /x"
 	assert (
 		out[-1]
 		== "1 events; no mode line; no lost line, so the record may be cut short; 6 lines that are no event"
