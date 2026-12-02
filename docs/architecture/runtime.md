@@ -34,6 +34,31 @@ when the limit expires and `KILL` 30 seconds later. AEBench combines stdout and
 stderr, adds a UTC timestamp to each line, and writes the result to
 `runner_output.log`.
 
+## Monitors
+
+A monitor records what the agent does during a run into the run's monitor
+directory, and never reads another monitor's files. Each one subclasses
+`Monitor` (`src/runtime/monitors/base.py`). The case runner chooses the active
+monitors from the run's options (`_select_monitors`): command monitoring turns
+on the aeshell monitor (`monitors/aeshell/shell_monitor.py`, with workdir
+snapshots if asked for), then the eBPF file-events monitor
+(`monitors/ebpf/monitor.py`, its mode set by `--file-events`). It drives them in that
+order, one step at a time:
+
+| Step | When | On failure |
+| --- | --- | --- |
+| `prepare()` | before the container exists; returns an `AgentSetup` (mounts, the agent's shell, tool hook settings) | fails the run |
+| `start(runtime)` | once the container exists, before any monitor verifies | fails the run |
+| `verify(runtime)` | after every monitor started, before the agent runs | fails the run |
+| `stop()`, then `report(info)` | after the agent exits; `report` adds the monitor's summary to `CommandMonitorInfo` | never raises; returns the errors that make the run incomplete |
+| `abort()` | the run failed or was interrupted before `stop()` | recorded as the run's error |
+
+The eBPF monitor never fails the run: it records why in its `FileEventsInfo`
+status instead. To add a monitor, subclass `Monitor`, add what it needs in the
+container to `AgentSetup` (two monitors may not set the same field), select it
+in `_select_monitors`, document its record in [records.md](records.md), and
+add its summary to `CommandMonitorInfo` in `report()`.
+
 ## Command monitoring
 
 `aebench case monitor` runs the same pipeline and additionally records every
@@ -80,6 +105,9 @@ or the probe fails, the run errors out rather than continuing unmonitored.
   status, duration, and the names (never the values) of environment variables
 - `stream/<command-id>/{stdout,stderr}.log`: what each command wrote
 - `broker.log`: the broker's own output
+- `trace_meta.json`, and `workdir_snapshots.jsonl` with workdir snapshots
+
+[records.md](records.md) documents the fields of each record.
 
 The trace sits beside the run output directories rather than inside one, so
 `RunResult.command_monitor` carries the token that links a run to its trace.
