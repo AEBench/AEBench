@@ -51,7 +51,7 @@ from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secre
 from .backend import BenchRuntime, get_runtime
 from .cases import task_from_case
 from .monitors.aeshell.recorder import WorkdirSnapshotTarget
-from .monitors.aeshell.shell_monitor import AeshellMonitor, snapshot_hook_setup
+from .monitors.aeshell.shell_monitor import AeshellMonitor
 from .monitors.base import AgentSetup, Monitor
 from .monitors.ebpf.monitor import FileEventsMonitor
 from .oracle_runner import DirectOracleRunner
@@ -154,6 +154,10 @@ class _CaseRunner:
 				"run would mean replacing the shell on this machine"
 			)
 		if self.workdir_snapshots:
+			if not self.monitor_commands:
+				# The hook asks the aeshell broker for each snapshot. Unreachable from
+				# the CLI, which offers --workdir-snapshots on case monitor alone.
+				raise ValueError("workdir snapshots require command monitoring (case monitor)")
 			if self.agent_definition.config.tool_hooks is None:
 				raise ValueError(
 					f"agent {self.agent_definition.name!r} has no tool hooks (tool_hooks in "
@@ -584,13 +588,6 @@ class _CaseRunner:
 		self.monitor = next((m for m in self.monitors if isinstance(m, AeshellMonitor)), None)
 		for monitor in self.monitors:
 			self.agent_setup = self.agent_setup.combine(monitor.prepare())
-		if self.workdir_snapshots and self.monitor is None:
-			# Only RunOptions built outside the CLI get here. As before, the hook is
-			# installed with no broker to answer it.
-			hooks_dir = cast(Path, self.workspace_root).parent / TOOL_HOOKS_DIRNAME
-			self.agent_setup = self.agent_setup.combine(
-				snapshot_hook_setup(self.agent_definition, hooks_dir)
-			)
 
 	def _finish_monitoring(self) -> None:
 		"""Stops every monitor after the agent ran and collects its summary; never raises."""
