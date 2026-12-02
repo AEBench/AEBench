@@ -59,9 +59,6 @@ from .monitoring import (
 	RUNTIME_SOCKET_DIR,
 	BrokerProcess,
 	WorkdirSnapshotTarget,
-	capture_final_workspace,
-	check_system_files,
-	check_tracked_files,
 	install_shim,
 	verify_monitoring,
 )
@@ -84,6 +81,7 @@ from .workspace import (
 	cleanup_workspace,
 	create_workspace,
 )
+from .workspace_capture import capture_final_workspace, check_system_files, check_tracked_files
 
 logger = logging.getLogger(__name__)
 
