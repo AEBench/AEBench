@@ -8,7 +8,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from runtime.monitoring import (
+from runtime.workspace_capture import (
 	TRACKED_FILES_BASENAME,
 	TRACKED_FILES_DIFF_BASENAME,
 	check_tracked_files,
