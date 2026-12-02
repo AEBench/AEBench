@@ -44,6 +44,19 @@ EVENTS = "".join(
 	]
 )
 RAW = START + EVENTS + line("lost", 0)
+SUB = (42, 31042, 9_300_000_000)  # a subshell of bash: it forks and runs no program
+
+
+def forked(dt, parent, child):
+	return line("fork", ns(dt), parent[1], parent[0], parent[2], child[1], child[0], child[2])
+
+
+FORKS = (
+	forked(0.4, NODE, BASH)
+	+ forked(1.0, BASH, MAKE)
+	+ forked(2.4, BASH, SUB)
+	+ opened("open_write", 2.5, SUB, "/repo/log.txt")
+)
 
 
 @pytest.fixture
@@ -72,7 +85,7 @@ def test_compact_is_the_default_and_lists_events_in_time_order(run):
 			"    5  10:00:01.250  write  41       make        /repo/build/a.o",
 			"    6  10:00:02.000  read   41       make        /repo/src/a.c",
 			"    7  10:00:03.000  write  40       bash        /tmp/out\\ttab.txt",
-			"7 events; mode filtered, map cap 500000; 0 lost",
+			"7 file events, 0 forks; mode filtered, map cap 500000; 0 lost",
 		]
 	)
 
@@ -85,9 +98,43 @@ def test_each_event_shows_the_program_its_process_last_ran(run):
 	assert [row[37:49] for row in out[8:10]] == ["python3...  ", "python3...  "]
 	assert out[3][37:49] == "bash        "
 	assert (
-		"pid 40 /usr/local/bin/python3.12-dbg  10:00:00 -> 10:00:04  1 write  2 execs  2 reads"
+		"pid 40 /usr/local/bin/python3.12-dbg  10:00:00 -> 10:00:04  1 write  2 execs  2 reads  0 forks"
 		in run(RAW + chain, "--expanded")
 	)
+
+
+def test_forks_are_listed_and_name_each_process_parent(run):
+	out = run(RAW + FORKS)
+	assert out[2] == "    2  10:00:00.400  fork   7        -           pid 40"
+	assert out[5] == "    5  10:00:01.000  fork   40       bash        pid 41"
+	# A subshell runs its parent's program.
+	assert out[10] == "   10  10:00:02.500  write  42       bash        /repo/log.txt"
+	assert out[-1] == "8 file events, 3 forks; mode filtered, map cap 500000; 0 lost"
+	out = run(RAW + FORKS, "--expanded")
+	assert (
+		"pid 40 /bin/bash, child of pid 7  10:00:00 -> 10:00:03  1 write  1 exec  1 read  2 forks"
+		in out
+	)
+	assert (
+		"pid 41 /usr/bin/make, child of pid 40 /bin/bash  10:00:01 -> 10:00:02  1 write  1 exec  1 read  0 forks"
+		in out
+	)
+	forks = out.index("\tforks (2)")
+	assert out[forks + 1 : forks + 3] == [
+		"\t\t#5  10:00:01.000  pid 41",
+		"\t\t#9  10:00:02.400  pid 42",
+	]
+	out = run(RAW + FORKS, "--verbose")
+	fork = out.index("\t#5  line 12  fork")
+	assert out[fork + 1 : fork + 8] == [
+		f"\t\tns: {ns(1.0)}  (10:00:01.000)",
+		"\t\tparent host pid: 31040",
+		"\t\tparent container pid: 40",
+		"\t\tparent start ns: 7400000000",
+		"\t\tchild host pid: 31041",
+		"\t\tchild container pid: 41",
+		"\t\tchild start ns: 7900000000",
+	]
 
 
 def test_the_footer_says_the_mode_a_full_map_and_lost_or_missing_counts(run):
@@ -102,9 +149,12 @@ def test_the_footer_says_the_mode_a_full_map_and_lost_or_missing_counts(run):
 	assert out[1].endswith("  /a/very/l...")
 	assert (
 		out[-1]
-		== "1 events; mode all, map cap 500000; the map filled, so later repeats were printed again; 3 lost, so the trace is incomplete"
+		== "1 file events, 0 forks; mode all, map cap 500000; the map filled, so later repeats were printed again; 3 lost, so the trace is incomplete"
 	)
-	assert run(EVENTS)[-1] == "7 events; no mode line; no lost line, so the record may be cut short"
+	assert (
+		run(EVENTS)[-1]
+		== "7 file events, 0 forks; no mode line; no lost line, so the record may be cut short"
+	)
 
 
 def test_expanded_groups_events_by_process_and_folds_reads(run):
@@ -113,11 +163,13 @@ def test_expanded_groups_events_by_process_and_folds_reads(run):
 	)
 	out = run(RAW + reads, "--expanded")
 	assert out[:3] == [
-		"pid 7  10:00:00 -> 10:00:00  1 write  0 execs  0 reads",
+		"pid 7  10:00:00 -> 10:00:00  1 write  0 execs  0 reads  0 forks",
 		"\twrites (1)",
 		"\t\t#1  10:00:00.200  /repo/notes.md",
 	]
-	make = out.index("pid 41 /usr/bin/make  10:00:01 -> 10:00:02  1 write  1 exec  13 reads")
+	make = out.index(
+		"pid 41 /usr/bin/make  10:00:01 -> 10:00:02  1 write  1 exec  13 reads  0 forks"
+	)
 	assert out[make + 1 : make + 5] == [
 		"\twrites (1)",
 		"\t\t#5  10:00:01.250  /repo/build/a.o",
@@ -125,7 +177,7 @@ def test_expanded_groups_events_by_process_and_folds_reads(run):
 		"\t\t#4  10:00:01.100  /usr/bin/make",
 	]
 	assert "\treads (13)" in out[make:] and "\t\t... 3 more reads" in out[make:]
-	assert out[-1] == "19 events; mode filtered, map cap 500000; 0 lost"
+	assert out[-1] == "19 file events, 0 forks; mode filtered, map cap 500000; 0 lost"
 
 
 def test_verbose_prints_every_field_of_every_line(run):
@@ -150,7 +202,10 @@ def test_verbose_prints_every_field_of_every_line(run):
 	assert "\t\tpath: /tmp/out\\ttab.txt" in out
 	assert ["--- line 10  lost", "\tcount: 0"] == out[out.index("--- line 10  lost") :][:2]
 	assert "--- line 11  not an event" in out and "\tnot a record" in out
-	assert out[-1] == "7 events; mode filtered, map cap 500000; 0 lost; 1 lines that are no event"
+	assert (
+		out[-1]
+		== "7 file events, 0 forks; mode filtered, map cap 500000; 0 lost; 1 lines that are no event"
+	)
 
 
 def test_a_monitor_folder_or_the_run_folder_next_to_it_finds_the_record(run, tmp_path):
@@ -183,7 +238,7 @@ def test_malformed_lines_do_not_crash_any_view(run):
 	assert out[1] == "    1  -             read   40       -           /x"
 	assert (
 		out[-1]
-		== "1 events; no mode line; no lost line, so the record may be cut short; 6 lines that are no event"
+		== "1 file events, 0 forks; no mode line; no lost line, so the record may be cut short; 6 lines that are no event"
 	)
 
 
