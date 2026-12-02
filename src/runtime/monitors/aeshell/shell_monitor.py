@@ -7,7 +7,6 @@ this monitor's broker for each snapshot.
 from __future__ import annotations
 
 import logging
-from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -28,6 +27,21 @@ from .recorder import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def snapshot_hook_setup(agent: AgentDefinition, tool_hooks_dir: Path) -> AgentSetup:
+	"""Installs the agent's workdir snapshot hook, which asks the broker's socket."""
+	# Written before the container starts, which mounts it read-only. Kept out
+	# of the support directory, which the container mounts writable.
+	settings = install_workdir_snapshot_hook(
+		agent,
+		tool_hooks_dir,
+		RUNTIME_TOOL_HOOKS_DIR,
+		runtime_socket_path=f"{RUNTIME_SOCKET_DIR}/{COMMAND_SOCKET_BASENAME}",
+	)
+	return AgentSetup(
+		tool_hooks_mount=(tool_hooks_dir, RUNTIME_TOOL_HOOKS_DIR), tool_hook_settings=settings
+	)
 
 
 class AeshellMonitor(Monitor):
@@ -52,6 +66,7 @@ class AeshellMonitor(Monitor):
 			socket_root=socket_root,
 			workdir_snapshots=workdir_snapshots,
 		)
+		self.workdir_snapshots = workdir_snapshots
 		self.agent = agent
 		self.tool_hooks_dir = tool_hooks_dir
 		self.info: CommandMonitorInfo | None = None
@@ -74,22 +89,10 @@ class AeshellMonitor(Monitor):
 			# AEBench's own shells bypass the shim; the agent's do not.
 			shell_path=REAL_SHELL_PATH,
 		)
-		if self.broker.workdir_snapshots is None:
+		if self.workdir_snapshots is None:
 			return setup
 		assert self.agent is not None and self.tool_hooks_dir is not None
-		# Written before the container starts, which mounts it read-only. Kept out
-		# of the support directory, which the container mounts writable.
-		settings = install_workdir_snapshot_hook(
-			self.agent,
-			self.tool_hooks_dir,
-			RUNTIME_TOOL_HOOKS_DIR,
-			runtime_socket_path=f"{RUNTIME_SOCKET_DIR}/{COMMAND_SOCKET_BASENAME}",
-		)
-		return replace(
-			setup,
-			tool_hooks_mount=(self.tool_hooks_dir, RUNTIME_TOOL_HOOKS_DIR),
-			tool_hook_settings=settings,
-		)
+		return setup.combine(snapshot_hook_setup(self.agent, self.tool_hooks_dir))
 
 	def start(self, runtime: BenchRuntime) -> None:
 		install_shim(runtime)
@@ -99,7 +102,7 @@ class AeshellMonitor(Monitor):
 		# socket mount, or permission setup could otherwise go unnoticed,
 		# leaving the run with an empty trace.
 		verify_monitoring(runtime, self.broker)
-		if self.broker.workdir_snapshots is not None:
+		if self.workdir_snapshots is not None:
 			# Snapshot 0: the workspace before the agent touches it. Also proves
 			# the broker can snapshot before any agent time is spent.
 			self.broker.request_workdir_snapshot("initial")
