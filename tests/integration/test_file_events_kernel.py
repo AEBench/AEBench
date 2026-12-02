@@ -73,6 +73,8 @@ def test_filtered_drops_host_helpers_pseudo_files_and_library_reads(tmp_path: Pa
 	assert not [r for r in opens if r[0] == "open_read" and r[5] == "/etc/ld.so.cache"]
 	assert len([r for r in opens if r[5] == "/etc/hostname"]) == 50
 	assert len([r for r in rows if r[0] == "fork"]) >= 50
+	# A host-side helper (container pid 0) forking another is not the container's.
+	assert not [r for r in rows if r[0] == "fork" and r[6] == "0"]
 	assert rows[0][0] == "clock" and rows[1] == ["mode", "filtered", str(MAP_CAP)]
 	assert rows[-1] == ["lost", "0"]
 	# Keep both write opens at the old path and the reopen at the new path.
@@ -89,13 +91,15 @@ def test_filtered_drops_host_helpers_pseudo_files_and_library_reads(tmp_path: Pa
 
 
 def test_all_keeps_pseudo_files_and_library_reads(tmp_path: Path) -> None:
-	opens = _opens(_record(tmp_path, "all"))
+	rows = _record(tmp_path, "all")
+	opens = _opens(rows)
 
 	assert [r for r in opens if r[5].startswith("/proc/")]
 	assert [r for r in opens if r[0] == "open_read" and r[5].startswith(_LIBRARY_READS)]
 	assert len([r for r in opens if r[5] == "/etc/hostname"]) == 50
 	# Two redirections, two opens: overlayfs's own open of the file beneath is not one.
 	assert len([r for r in opens if r[0] == "open_write" and r[5] == "/tmp/probe"]) == 2
+	assert [r for r in rows if r[0] == "fork" and r[6] == "0"]
 
 
 def test_repeats_print_again_once_the_seen_map_is_full(tmp_path: Path) -> None:
