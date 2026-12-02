@@ -4,6 +4,7 @@ and that the recorder image and command are built from the packaged assets."""
 import json
 import shutil
 import subprocess
+import sys
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,11 @@ import pytest
 from cli import _build_parser, _run_options
 from models import RunOptions
 from runtime import file_events
+
+if sys.version_info >= (3, 11):
+	import tomllib
+else:  # pragma: no cover
+	import tomli as tomllib
 
 TICK = file_events.NS_PER_TICK
 
@@ -334,3 +340,16 @@ def test_only_the_recorder_image_installs_bpftrace() -> None:
 	recorder_image = (file_events.ASSETS_DIR / "Dockerfile").read_text(encoding="utf-8")
 	assert "bpftrace" not in agent_image
 	assert "bpftrace" in recorder_image
+
+
+def test_the_recorder_files_ship_as_runtime_package_data() -> None:
+	# The runner builds the recorder image from these files, so an installed
+	# AEBench needs them next to the recorder module.
+	root = Path(__file__).resolve().parents[2]
+	ebpf = root / "src" / "runtime" / "monitors" / "ebpf"
+	pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+	package_data = pyproject["tool"]["setuptools"]["package-data"]["runtime"]
+	assert file_events.ASSETS_DIR.resolve() == ebpf
+	assert (ebpf / "__init__.py").is_file() and (ebpf.parent / "__init__.py").is_file()
+	for name in file_events.ASSET_NAMES:
+		assert (ebpf / name).is_file() and f"monitors/ebpf/{name}" in package_data
