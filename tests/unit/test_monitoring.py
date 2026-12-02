@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import signal
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import pytest
 from models import WorkdirSnapshotsInfo
 from runtime.agent_runner import TOOL_HOOK_SETTINGS
 from runtime.agents import AgentConfig, AgentDefinition, ToolHookFormat
+from runtime.monitors.aeshell import broker as broker_script
 from runtime.monitors.aeshell import recorder
 from runtime.monitors.aeshell import shell_monitor as aeshell_monitor
 from runtime.monitors.aeshell.recorder import (
@@ -250,6 +252,31 @@ def test_the_aeshell_monitor_ships_from_the_monitors_package() -> None:
 	builder = dockerfile.split(" AS shim-builder", 1)[1].split("\nFROM ", 1)[0]
 	assert "COPY src/runtime/monitors/aeshell/shim ./" in builder
 	assert not (root / "src" / "runtime" / "monitoring.py").exists()
+
+
+def _records_section(name: str) -> str:
+	root = Path(__file__).resolve().parents[2]
+	records = (root / "docs" / "architecture" / "records.md").read_text(encoding="utf-8")
+	sections = {part.split("\n", 1)[0]: part for part in records.split("\n## ")}
+	return sections.get(name, "")
+
+
+def test_every_command_trace_field_is_documented() -> None:
+	# Readers of the command trace rely on docs/architecture/records.md.
+	source = Path(broker_script.__file__).read_text(encoding="utf-8")
+	fields = set(broker_script.START_FIELDS) | set(re.findall(r'record\["([a-z_]+)"\]', source))
+	fields |= {"event", "shim_clock", "monitor_errors", "timing", "file_snapshot"}
+	commands = _records_section("commands.jsonl")
+
+	assert {"orphans", "child_pid", "monitors", "return_code"} <= fields
+	assert not [field for field in sorted(fields) if f"`{field}`" not in commands]
+
+	snapshots = _records_section("workdir_snapshots.jsonl")
+	hook_fields = ("tool_use_id", "tool_name", "session_id", "agent_id", "agent_type")
+	keys = ("seq", "kind", "snapshot", "ok", "error", "requested_at", "taken_at", "duration_ms")
+	assert not [key for key in (*keys, *hook_fields) if f"`{key}`" not in snapshots]
+	meta = _records_section("trace_meta.json")
+	assert "`run_token`" in meta and "`start_events`" in meta
 
 
 class _FakeBroker:
