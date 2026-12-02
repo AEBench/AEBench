@@ -33,7 +33,7 @@ writes. Overlayfs's own open of the file beneath an overlay is not recorded.
 
 | | `all` | `filtered` (default) |
 | --- | --- | --- |
-| Opens and execs of the container's host-side helpers (container pid 0, e.g. `runc`) | kept | dropped |
+| Opens, execs and forks of the container's host-side helpers (container pid 0, e.g. `runc`) | kept | dropped |
 | Opens under `/proc/`, `/sys/`, and `/dev/` except `/dev/shm/` | kept | dropped |
 | Reads under `/usr/lib/`, `/usr/lib64/`, `/lib/`, `/lib64/`, `/usr/share/locale/`, and of `/etc/ld.so.cache` | kept | dropped |
 | A process's repeated opens of a file for reading | each printed | first printed, the rest counted in a `repeat` row |

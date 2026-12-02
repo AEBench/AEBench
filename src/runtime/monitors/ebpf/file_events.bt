@@ -5,7 +5,8 @@
 // filtered (the default) drops, for opens and execs: the container's host-side
 // helpers (container pid 0, e.g. runc for docker exec), pseudo-files (/proc,
 // /sys, /dev except /dev/shm), and reads of system libraries, the loader cache
-// and locale data. Writes and execs elsewhere, and forks, are always kept.
+// and locale data, and forks whose child is such a helper. Writes and execs
+// elsewhere, and the container's own forks, are always kept.
 // filtered also prints only a process's first read open of a file, keyed by
 // (container pid, process start, device, inode).
 // Once <map cap> keys are kept, new keys are not remembered, so their repeats
@@ -87,9 +88,13 @@ fentry:wake_up_new_task /cgroup == $1 && args.p->pid == args.p->tgid/
 {
 	$parent = curtask->group_leader;
 	$child = args.p;
-	printf("fork\t%llu\t%d\t%d\t%llu\t%d\t%d\t%llu\n",
-		nsecs, pid, $parent->thread_pid->numbers[1].nr, $parent->start_boottime,
-		$child->tgid, $child->thread_pid->numbers[1].nr, $child->start_boottime);
+	$childns = $child->thread_pid->numbers[1].nr;
+	// A host-side helper starting another (both container pid 0) is not the container's.
+	if (str($2) == "all" || $childns != 0) {
+		printf("fork\t%llu\t%d\t%d\t%llu\t%d\t%d\t%llu\n",
+			nsecs, pid, $parent->thread_pid->numbers[1].nr, $parent->start_boottime,
+			$child->tgid, $childns, $child->start_boottime);
+	}
 }
 
 // Summary rows, then clear the maps: bpftrace would otherwise print them.
