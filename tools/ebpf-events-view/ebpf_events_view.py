@@ -195,7 +195,7 @@ def compact(meta, events, other, width):
 def repeated(e):
 	"""The repeat row of a printed open, if its process opened the file again."""
 	r = e["repeat"]
-	return f"  (+{r['repeats']} repeats, last {clock(r['last'])})" if r else ""
+	return f"  (+{plural(r['repeats'], 'repeat')}, last {clock(r['last'])})" if r else ""
 
 
 def plural(count, word):
