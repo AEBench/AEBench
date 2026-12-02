@@ -11,8 +11,8 @@ from typing import Mapping
 
 import pytest
 
-from runtime import monitoring
-from runtime.monitoring import (
+from runtime.monitors.aeshell import recorder
+from runtime.monitors.aeshell.recorder import (
 	BROKER_SCRIPT,
 	MAX_SOCKET_PATH_BYTES,
 	PROBE_SENTINEL,
@@ -110,7 +110,7 @@ def test_a_start_that_fails_to_spawn_leaves_nothing_behind(
 	def refuse(*_args: object, **_kwargs: object) -> None:
 		raise OSError("fork failed")
 
-	monkeypatch.setattr(monitoring.subprocess, "Popen", refuse)
+	monkeypatch.setattr(recorder.subprocess, "Popen", refuse)
 	with tempfile.TemporaryDirectory(prefix="aebench-test-", dir="/tmp") as socket_root:
 		broker = BrokerProcess(
 			trace_dir=tmp_path / "trace",
@@ -141,7 +141,7 @@ class FakeProcess:
 
 	def wait(self, timeout: float | None = None) -> int:
 		if self.hangs and not self.killed:
-			raise subprocess.TimeoutExpired("monitor.py", timeout or 0)
+			raise subprocess.TimeoutExpired("broker.py", timeout or 0)
 		self.waited = True
 		return -9 if self.killed else self.status
 
@@ -203,7 +203,7 @@ def test_verify_probes_as_the_agent_user(tmp_path: Path) -> None:
 def test_verify_fails_when_the_shim_never_reaches_the_broker(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monkeypatch.setattr(monitoring, "_PROBE_RECORD_TIMEOUT_SECONDS", 0.2)
+	monkeypatch.setattr(recorder, "_PROBE_RECORD_TIMEOUT_SECONDS", 0.2)
 	broker = BrokerProcess(trace_dir=tmp_path, workspace_dir=tmp_path, socket_root=tmp_path)
 	# A working shell, but nothing arrives: a wrong mount or unreachable socket.
 	runtime = FakeRuntime(stdout=f"{PROBE_SENTINEL}\n")
@@ -253,5 +253,5 @@ def test_the_runtime_doc_names_the_broker_s_snapshot_frame_numbers() -> None:
 		encoding="utf-8"
 	)
 
-	assert f"frame {monitoring.WORKDIR_SNAPSHOT_FRAME} WORKDIR_SNAPSHOT " in doc
-	assert f"frame {monitoring.WORKDIR_SNAPSHOT_DONE_FRAME} WORKDIR_SNAPSHOT_DONE " in doc
+	assert f"frame {recorder.WORKDIR_SNAPSHOT_FRAME} WORKDIR_SNAPSHOT " in doc
+	assert f"frame {recorder.WORKDIR_SNAPSHOT_DONE_FRAME} WORKDIR_SNAPSHOT_DONE " in doc
