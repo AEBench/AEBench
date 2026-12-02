@@ -26,7 +26,13 @@ TYPES = {"open_read": "read", "open_write": "write", "open_exec": "exec"}
 READ = "read"
 PATH_WIDTH = 80
 MIN_WIDTH = 4
-COLUMNS = (("#", 5, ">"), ("TIME", 12, "<"), ("TYPE", 5, "<"), ("PID", 7, "<"))
+COLUMNS = (
+	("#", 5, ">"),
+	("TIME", 12, "<"),
+	("TYPE", 5, "<"),
+	("PID", 7, "<"),
+	("PROGRAM", 10, "<"),
+)
 GROUP_ORDER = ("write", "exec", "read")
 READ_ROWS = 10
 RULE_WIDTH = 79
@@ -79,8 +85,12 @@ def load(path):
 			meta.append((number, kind, f))
 	clock = next((f for _, kind, f in meta if kind == "clock"), None)
 	events.sort(key=lambda e: (e["f"]["ns"], e["line"]))
+	running = {}  # the program each process last ran, by then
 	for i, e in enumerate(events, 1):
 		e["n"] = i
+		if e["type"] == "exec":
+			running[e["key"]] = e["what"]
+		e["program"] = running.get(e["key"])
 		e["t"] = (clock["wall ns"] + e["f"]["ns"] - clock["monotonic ns"]) / 1e9 if clock else None
 	return meta, events, other
 
@@ -148,7 +158,8 @@ def summary(meta, events, other):
 def compact(meta, events, other, width):
 	yield "  ".join(f"{name:{align}{size}}" for name, size, align in COLUMNS) + "  PATH"
 	for e in events:
-		cells = (e["n"], clock(e["t"]), e["type"], e["key"][0])
+		program = cut(flat(e["program"].rsplit("/", 1)[-1]), 10) if e["program"] else "-"
+		cells = (e["n"], clock(e["t"]), e["type"], e["key"][0], program)
 		row = "  ".join(
 			f"{str(v):{align}{size}}" for v, (_, size, align) in zip(cells, COLUMNS, strict=True)
 		)
@@ -164,7 +175,8 @@ def headline(key, group):
 	times = [e["t"] for e in group if e["t"] is not None]
 	span = f"{clock(min(times), False)} -> {clock(max(times), False)}" if times else "-"
 	tally = "  ".join(plural(sum(e["type"] == k for e in group), k) for k in GROUP_ORDER)
-	return f"pid {key[0]}  {span}  {tally}"
+	program = f" {flat(group[-1]['program'])}" if group[-1]["program"] else ""
+	return f"pid {key[0]}{program}  {span}  {tally}"
 
 
 def expanded(meta, events, other, width):
