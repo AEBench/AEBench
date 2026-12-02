@@ -137,6 +137,36 @@ def test_forks_are_listed_and_name_each_process_parent(run):
 	]
 
 
+def test_repeats_are_shown_next_to_the_open_they_follow(run):
+	# make read a.c three more times; a repeat of no printed open (its open was lost) is no event.
+	repeats = line("repeat", ns(2.0), 41, MAKE[2], 3, ns(4.5)) + line(
+		"repeat", ns(9), 41, MAKE[2], 2, ns(9.5)
+	)
+	raw = START + EVENTS + repeats + line("lost", 1)
+	out = run(raw)
+	assert (
+		out[6]
+		== "    6  10:00:02.000  read   41       make        /repo/src/a.c  (+3 repeats, last 10:00:04.500)"
+	)
+	assert (
+		out[-1]
+		== "7 file events, 0 forks; mode filtered, map cap 500000; 1 lost, so the trace is incomplete; 1 lines that are no event"
+	)
+	assert "\t\t#6  10:00:02.000  /repo/src/a.c  (+3 repeats, last 10:00:04.500)" in run(
+		raw, "--expanded"
+	)
+	out = run(raw, "--verbose")
+	read = out.index("\t#6  line 9  open_read")
+	assert out[read + 6 : read + 8] == [
+		"\t\trepeats: 3  (line 10)",
+		f"\t\tlast ns: {ns(4.5)}  (10:00:04.500)",
+	]
+	assert (
+		out[out.index("--- line 11  not an event") + 1]
+		== f"\trepeat\\t{ns(9)}\\t41\\t7900000000\\t2\\t{ns(9.5)}"
+	)
+
+
 def test_the_footer_says_the_mode_a_full_map_and_lost_or_missing_counts(run):
 	out = run(
 		START.replace("filtered", "all")
