@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 from cli import _build_parser, _run_options
-from runtime.agents import AgentConfig, AgentDefinition
+from runtime.agent_runner import RUNTIME_TOOL_HOOKS_DIR, TOOL_HOOK_SETTINGS
+from runtime.agents import AgentConfig, AgentDefinition, ToolHookFormat
 from runtime.case_runner import _CaseRunner
 from runtime.monitors import base
 from runtime.monitors.aeshell.shell_monitor import AeshellMonitor
@@ -133,3 +134,26 @@ def test_workdir_snapshots_are_a_feature_of_the_aeshell_monitor(tmp_path: Path) 
 	assert aeshell.tool_hooks_dir == tmp_path / "ae_workspace_demo" / TOOL_HOOKS_DIRNAME
 	assert aeshell.agent is runner.agent_definition
 	assert aeshell.broker._socket_root == Path("/tmp/s")
+
+
+def test_workdir_snapshots_without_command_monitoring_still_install_the_hook(
+	tmp_path: Path,
+) -> None:
+	# Only RunOptions built outside the CLI ask for this. As before the monitors, the
+	# hook is installed with no broker to answer it, so no monitor is turned on.
+	runner = _runner(tmp_path, "run")
+	runner.workdir_snapshots = True
+	runner.workspace_root.mkdir(parents=True)
+	runner.agent_definition = AgentDefinition(
+		name="claude", directory=tmp_path, config=AgentConfig(tool_hooks=ToolHookFormat.CLAUDE_CODE)
+	)
+
+	runner._prepare_monitors()
+
+	assert runner.monitors == [] and runner.monitor is None
+	setup = runner.agent_setup
+	hooks_dir = tmp_path / "ae_workspace_demo" / TOOL_HOOKS_DIRNAME
+	assert setup.tool_hooks_mount == (hooks_dir, RUNTIME_TOOL_HOOKS_DIR)
+	assert setup.tool_hook_settings == f"{RUNTIME_TOOL_HOOKS_DIR}/{TOOL_HOOK_SETTINGS}"
+	assert (hooks_dir / TOOL_HOOK_SETTINGS).is_file()
+	assert setup.socket_mount is None and setup.shell_path is None
