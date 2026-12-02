@@ -9,7 +9,7 @@ from unittest.mock import patch
 import tiktoken
 
 from cli import _build_parser
-from runtime.monitoring import REAL_SHELL_PATH
+from runtime.monitors.aeshell.recorder import REAL_SHELL_PATH
 from trajectory_audit.judge import SYSTEM_PROMPT, OpenAIResponsesJudge
 from trajectory_audit.models import AuditStatus, JudgeVerdict
 from trajectory_audit.sanitize import MAX_TASK_CONTEXT_CHARS, batch_trace, normalize_trace

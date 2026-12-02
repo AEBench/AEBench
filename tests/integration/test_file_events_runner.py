@@ -39,7 +39,7 @@ def _docker_context(tmp_path: Path) -> tuple[AppState, Path]:
 	case_toml.write_text(
 		case_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
-			'mode = "docker"\nimage = "aebench-agent:latest"\ntimeout_ms',
+			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
 		encoding="utf-8",
 	)
@@ -109,8 +109,9 @@ class _Fakes:
 				return None
 
 		class FakeRecorder:
-			def __init__(self, raw_path: Path, **_kwargs: Any) -> None:
+			def __init__(self, raw_path: Path, **kwargs: Any) -> None:
 				self.raw_path = raw_path
+				self.mode = kwargs.get("mode")
 				fakes.recorders.append(self)
 
 			def start(self, container: str) -> None:
@@ -124,14 +125,9 @@ class _Fakes:
 			def stop(self) -> None:
 				events.append("recorder-stop")
 
-			def link(self, commands_path: Path) -> FileEventsInfo:
-				events.append(f"recorder-link:{commands_path.name}")
-				return FileEventsInfo(
-					status="recorded",
-					raw_path=str(self.raw_path),
-					path=str(self.raw_path.parent / "file_events.jsonl"),
-					events=5,
-				)
+			def summary(self) -> FileEventsInfo:
+				events.append("recorder-summary")
+				return FileEventsInfo(status="recorded", raw_path=str(self.raw_path), events=5)
 
 		class StubOracleRunner:
 			def execute(self, _case_root: Path, **_kwargs: Any) -> OracleResult:
@@ -141,12 +137,12 @@ class _Fakes:
 		self.runtime = FakeDockerRuntime()
 		monkeypatch.setattr("runtime.case_runner.get_runtime", lambda *_a, **_k: self.runtime)
 		monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _r: None)
-		monkeypatch.setattr("runtime.case_runner.BrokerProcess", FakeBroker)
-		monkeypatch.setattr("runtime.case_runner.FileEventsRecorder", FakeRecorder)
-		monkeypatch.setattr("runtime.case_runner.install_shim", lambda _r: None)
+		monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.BrokerProcess", FakeBroker)
+		monkeypatch.setattr("runtime.monitors.ebpf.monitor.FileEventsRecorder", FakeRecorder)
+		monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.install_shim", lambda _r: None)
 		monkeypatch.setattr("runtime.case_runner.check_system_files", lambda *_a: None)
 		monkeypatch.setattr(
-			"runtime.case_runner.verify_monitoring",
+			"runtime.monitors.aeshell.shell_monitor.verify_monitoring",
 			lambda _runtime, _broker: events.append("shim-probe"),
 		)
 		monkeypatch.setattr("runtime.case_runner.DirectOracleRunner", StubOracleRunner)
@@ -190,16 +186,18 @@ def test_a_monitored_run_records_file_events_by_default(
 	# Started on the agent's container once it exists, before the probe shell runs.
 	assert fakes.before("container-start", "recorder-start:c0ffee")
 	assert fakes.before("recorder-start:c0ffee", "shim-probe")
-	# Stopped and linked once the broker has written all of commands.jsonl.
-	assert fakes.before("broker-stop", "recorder-stop")
-	assert fakes.before("recorder-stop", "recorder-link:commands.jsonl")
-	assert fakes.before("recorder-link:commands.jsonl", "container-stop")
+	# Stopped, then summarized from its own raw file; never linked to commands.jsonl.
+	assert fakes.before("recorder-stop", "recorder-summary")
+	assert fakes.before("recorder-summary", "container-stop")
+	assert not [event for event in fakes.events if "link" in event]
+	assert "path" not in FileEventsInfo.model_fields
 	assert fakes.events.count("recorder-stop") == 1
 
 	monitor = result.runtime_result.command_monitor
 	assert monitor is not None and monitor.file_events is not None
 	assert monitor.file_events.status == "recorded"
 	assert monitor.file_events.events == 5
+	assert fakes.recorders[0].mode == "filtered"
 	raw = Path(fakes.recorders[0].raw_path)
 	assert raw.name == "file_events.raw.tsv"
 	assert raw.parent == Path(monitor.trace_path).parent
@@ -233,14 +231,13 @@ def test_the_recorder_is_stopped_when_setup_fails(
 	def broken_probe(_runtime: Any, _broker: Any) -> None:
 		raise RuntimeError("the shim never reached the broker")
 
-	monkeypatch.setattr("runtime.case_runner.verify_monitoring", broken_probe)
+	monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.verify_monitoring", broken_probe)
 
 	result = _run(tmp_path)
 
 	assert result.status == CaseStatus.ERROR
 	assert "agent" not in fakes.events
-	assert fakes.before("broker-stop", "recorder-stop")
-	assert fakes.before("recorder-stop", "recorder-link:commands.jsonl")
+	assert fakes.before("recorder-stop", "recorder-summary")
 
 
 def test_the_recorder_is_stopped_when_the_run_is_interrupted(
@@ -256,12 +253,12 @@ def test_the_recorder_is_stopped_when_the_run_is_interrupted(
 	assert fakes.before("broker-stop", "recorder-stop")
 
 
-def test_no_file_events_never_starts_the_recorder(
+def test_file_events_off_never_starts_the_recorder(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 	fakes = _Fakes(monkeypatch)
 
-	result = _run(tmp_path, file_events=False)
+	result = _run(tmp_path, file_events="off")
 
 	assert result.status == CaseStatus.SUCCESS
 	assert fakes.recorders == []

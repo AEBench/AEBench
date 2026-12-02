@@ -58,6 +58,31 @@ when the limit expires and `KILL` 30 seconds later. AEBench combines stdout and
 stderr, adds a UTC timestamp to each line, and writes the result to
 `runner_output.log`.
 
+## Monitors
+
+A monitor records what the agent does during a run into the run's monitor
+directory, and never reads another monitor's files. Each one subclasses
+`Monitor` (`src/runtime/monitors/base.py`). The case runner chooses the active
+monitors from the run's options (`_select_monitors`): command monitoring turns
+on the aeshell monitor (`monitors/aeshell/shell_monitor.py`, with workdir
+snapshots if asked for), then the eBPF file-events monitor
+(`monitors/ebpf/monitor.py`, its mode set by `--file-events`). It drives them in that
+order, one step at a time:
+
+| Step | When | On failure |
+| --- | --- | --- |
+| `prepare()` | before the container exists; returns an `AgentSetup` (mounts, the agent's shell, tool hook settings) | fails the run |
+| `start(runtime)` | once the container exists, before any monitor verifies | fails the run |
+| `verify(runtime)` | after every monitor started, before the agent runs | fails the run |
+| `stop()`, then `report(info)` | after the agent exits; `report` adds the monitor's summary to `CommandMonitorInfo` | never raises; returns the errors that make the run incomplete |
+| `abort()` | the run failed or was interrupted before `stop()` | recorded as the run's error |
+
+The eBPF monitor never fails the run: it records why in its `FileEventsInfo`
+status instead. To add a monitor, subclass `Monitor`, add what it needs in the
+container to `AgentSetup` (two monitors may not set the same field), select it
+in `_select_monitors`, document its record in [records.md](records.md), and
+add its summary to `CommandMonitorInfo` in `report()`.
+
 ## Command monitoring
 
 `aebench case monitor` runs the same pipeline and additionally records every
@@ -71,6 +96,10 @@ start the broker on a per-run unix socket   (before the container exists)
   -> ... agent runs ...
   -> stop the broker   (before the container stops)
 ```
+
+This is the aeshell monitor, in `src/runtime/monitors/aeshell/`: `recorder.py`
+runs on the host and starts the broker (`broker.py`), and `shim/` is the
+`aeshell` crate that the agent image builds.
 
 The shim ships in the image but dormant, so `aebench case run` is unaffected
 and both commands use the same image. The broker runs on the host: only the
@@ -100,6 +129,9 @@ or the probe fails, the run errors out rather than continuing unmonitored.
   status, duration, and the names (never the values) of environment variables
 - `stream/<command-id>/{stdout,stderr}.log`: what each command wrote
 - `broker.log`: the broker's own output
+- `trace_meta.json`, and `workdir_snapshots.jsonl` with workdir snapshots
+
+[records.md](records.md) documents the fields of each record.
 
 The trace sits beside the run output directories rather than inside one, so
 `RunResult.command_monitor` carries the token that links a run to its trace.
@@ -115,12 +147,18 @@ workspace = btrfs subvolume <btrfs root>/<rand>/<repository>
   -> host asks for snapshot 0 (kind "initial") over the command socket
   -> agent runs; Claude Code's PreToolUse hook (matcher "*") runs
      agent_support/workdir_snapshot_hook.py before every tool call
-       -> frame 5 WORKDIR_SNAPSHOT {kind: "tool", tool_use_id, tool_name, session_id,
+       -> frame 6 WORKDIR_SNAPSHOT {kind: "tool", tool_use_id, tool_name, session_id,
                                     agent_id, agent_type}  (agent_* only in subagents)
-       <- frame 6 WORKDIR_SNAPSHOT_DONE {ok, seq, snapshot, error}
+       <- frame 7 WORKDIR_SNAPSHOT_DONE {ok, seq, snapshot, error}
   -> BrokerProcess.stop() sends SIGTERM; the broker takes the final snapshot
      (kind "final"), then exits (status 3 if it failed; SIGKILL after 330s)
 ```
+
+Workdir snapshots are a feature of the aeshell monitor: Claude Code's
+PreToolUse hook asks the aeshell broker for each snapshot over the command
+socket. Each snapshot is therefore tied to the tool call that follows it, and
+comparing it with the next one shows that call's side effects, including those
+of the commands it ran.
 
 - The snapshot request shares the shim's socket; the broker dispatches each
   connection on its first frame. The hook sends the tool call's metadata only,
@@ -161,9 +199,9 @@ Read the trace as a record of shell invocations, not of every command:
   the original bash back itself, or delete the preserved copy -- which would
   leave the snapshot without a working shell. Nothing currently checks for
   this.
-- **The file-effects monitor walks the workspace** before and after every
-  command. On a large artifact tree it reports `skipped` after spending its
-  budget, so treat its absence as normal.
+- **The broker's file-snapshot probe walks the workspace** before and after
+  every command. On a large artifact tree it reports `skipped` after spending
+  its budget, so treat its absence as normal.
 
 ## Oracle scoring
 

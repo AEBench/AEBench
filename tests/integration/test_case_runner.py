@@ -25,7 +25,7 @@ from models import (
 )
 from project_config import load_project_config
 from runtime.case_runner import _CaseRunner, run_case
-from runtime.monitoring import REAL_SHELL_PATH
+from runtime.monitors.aeshell.recorder import REAL_SHELL_PATH
 
 _FIXTURE = Path(__file__).parent / "mock-case" / "fixture"
 
@@ -468,12 +468,13 @@ def test_monitored_case_orders_the_broker_and_shim(
 	runtime = FakeDockerRuntime()
 	monkeypatch.setattr("runtime.case_runner.get_runtime", lambda *_a, **_k: runtime)
 	monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _r: None)
-	monkeypatch.setattr("runtime.case_runner.BrokerProcess", FakeBroker)
+	monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.BrokerProcess", FakeBroker)
 	monkeypatch.setattr(
-		"runtime.case_runner.install_shim", lambda _r: events.append("shim-install")
+		"runtime.monitors.aeshell.shell_monitor.install_shim",
+		lambda _r: events.append("shim-install"),
 	)
 	monkeypatch.setattr(
-		"runtime.case_runner.verify_monitoring",
+		"runtime.monitors.aeshell.shell_monitor.verify_monitoring",
 		lambda _runtime, _broker: events.append("shim-probe"),
 	)
 	monkeypatch.setattr(
@@ -576,6 +577,28 @@ def test_monitoring_requires_docker(tmp_path: Path) -> None:
 				agent_type="mock_agent",
 				model_name="gpt-test",
 				monitor_commands=True,
+				allow_unsafe_local=True,
+			),
+			save_path=tmp_path / "output",
+		)
+
+
+def test_workdir_snapshots_require_command_monitoring(tmp_path: Path) -> None:
+	# The snapshot hook asks the aeshell broker, which only a monitored run starts;
+	# the CLI offers --workdir-snapshots on case monitor alone.
+	project = tmp_path / "project"
+	shutil.copytree(_FIXTURE, project)
+	state = load_project_config(project)
+	context = AppState(project_state=state, settings=resolve_settings(state))
+
+	with pytest.raises(ValueError, match="workdir snapshots require command monitoring"):
+		run_case(
+			context,
+			project / "bundles" / "mock_apt_case",
+			options=RunOptions(
+				agent_type="mock_agent",
+				model_name="gpt-test",
+				workdir_snapshots=True,
 				allow_unsafe_local=True,
 			),
 			save_path=tmp_path / "output",

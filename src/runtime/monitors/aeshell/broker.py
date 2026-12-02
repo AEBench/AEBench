@@ -157,41 +157,42 @@ class StreamSink:
 
 
 class CommandContext:
-	"""What a monitor is given about one command."""
+	"""What a probe is given about one command."""
 
 	def __init__(self, record: Record, output_dir: str, run_id: str) -> None:
 		self.record = record
 		self.output_dir = output_dir
 		self.run_id = run_id
-		# Each monitor stores a different shape (CommandTiming or FileSnapshot) here and only ever reads back its own entry.
+		# Each probe stores a different shape (CommandTiming or FileSnapshot) here and only ever reads back its own entry.
 		self.state: dict[str, Any] = {}
 
 
-class Monitor:
-	"""Base class for per-command monitoring. Override is possible"""
+class CommandProbe:
+	"""Base class for what is observed around each command. Override is possible"""
 
-	name = "monitor"
+	name = "probe"
 
 	def before_command(self, ctx: CommandContext) -> None:
 		"""Runs before the command starts, so pre-command state can be read."""
 
 	def after_command(self, ctx: CommandContext) -> Record | None:
 		"""Runs once the command is over. Whatever it returns lands on the
-		record under this monitor's name."""
+		record's "monitors" under this probe's name."""
 		return None
 
 
-MONITORS: list[Monitor] = []
+PROBES: list[CommandProbe] = []
 
 
-def register(monitor: Monitor) -> None:
-	MONITORS.append(monitor)
+def register(probe: CommandProbe) -> None:
+	PROBES.append(probe)
 
 
-def note_monitor_error(record: Record, name: str, phase: str, exc: BaseException) -> None:
-	"""A broken monitor is recorded, never raised. The command's record is still written in full.
-	A broken monitor can never cost a record.
+def note_probe_error(record: Record, name: str, phase: str, exc: BaseException) -> None:
+	"""A broken probe is recorded, never raised. The command's record is still written in full.
+	A broken probe can never cost a record.
 	"""
+	# "monitor_errors" and "monitors" are trace-format keys and keep their names.
 	errors = record.setdefault("monitor_errors", [])
 	assert isinstance(errors, list)
 
@@ -199,30 +200,30 @@ def note_monitor_error(record: Record, name: str, phase: str, exc: BaseException
 
 
 def run_before_command(ctx: CommandContext) -> None:
-	"""Runs every monitor's pre-command phase, in registration order."""
-	for monitor in MONITORS:
+	"""Runs every probe's pre-command phase, in registration order."""
+	for probe in PROBES:
 		try:
-			monitor.before_command(ctx)
+			probe.before_command(ctx)
 		except BaseException as exc:
-			note_monitor_error(ctx.record, monitor.name, "before_command", exc)
+			note_probe_error(ctx.record, probe.name, "before_command", exc)
 
 
 def run_after_command(ctx: CommandContext) -> None:
-	"""Runs every monitor's post-command phase, in reverse registration order."""
-	for monitor in reversed(MONITORS):
+	"""Runs every probe's post-command phase, in reverse registration order."""
+	for probe in reversed(PROBES):
 		try:
-			output = monitor.after_command(ctx)
+			output = probe.after_command(ctx)
 		except BaseException as exc:
-			note_monitor_error(ctx.record, monitor.name, "after_command", exc)
+			note_probe_error(ctx.record, probe.name, "after_command", exc)
 			continue
 
 		if output is not None:
 			observations = ctx.record.setdefault("monitors", {})
 			assert isinstance(observations, dict)
-			observations[monitor.name] = output
+			observations[probe.name] = output
 
 
-class CommandTiming(Monitor):
+class CommandTiming(CommandProbe):
 	"""How long each command took from release to end, on a monotonic clock.
 
 	Registered first, so it brackets the snapshots. The broker stamps the
@@ -256,7 +257,7 @@ class CommandTiming(Monitor):
 		}
 
 
-class FileSnapshot(Monitor):
+class FileSnapshot(CommandProbe):
 	"""Track changes made by a command to specified files or the entire workspace."""
 
 	name = "file_snapshot"
@@ -794,20 +795,20 @@ class OpenCommand:
 			record["stdout"] = self.stdout.summary(self.ctx.output_dir)
 			record["stderr"] = self.stderr.summary(self.ctx.output_dir)
 
-		# A thread may still be filling the original's monitors.
-		monitors: Record = {}
-		for monitor in MONITORS:
-			if monitor.name != "timing":
-				monitors[monitor.name] = {"skipped": "broker_shutdown"}
+		# A thread may still be filling the original's probe outputs.
+		observations: Record = {}
+		for probe in PROBES:
+			if probe.name != "timing":
+				observations[probe.name] = {"skipped": "broker_shutdown"}
 				continue
 			try:
-				timing = monitor.after_command(self.ctx)
+				timing = probe.after_command(self.ctx)
 			except Exception as exc:
-				note_monitor_error(record, monitor.name, "after_command", exc)
+				note_probe_error(record, probe.name, "after_command", exc)
 				continue
 			if timing is not None:
-				monitors[monitor.name] = timing
-		record["monitors"] = monitors
+				observations[probe.name] = timing
+		record["monitors"] = observations
 		self.write(record)
 
 
@@ -898,7 +899,7 @@ async def process_connection(
 			record[key] = command_info.get(key)
 		PROCESS_TREE.link(record, command_info.get("ancestry"))
 
-		# pre-command state record; off the loop, since monitors touch no broker state
+		# pre-command state record; off the loop, since probes touch no broker state
 		await asyncio.to_thread(run_before_command, context)
 
 		decision = {
@@ -1077,7 +1078,7 @@ async def serve(
 
 
 def main(argv: list[str] | None = None) -> int:
-	parser = argparse.ArgumentParser(prog="monitor.py")
+	parser = argparse.ArgumentParser(prog="broker.py")
 	parser.add_argument("output_dir")
 	parser.add_argument("workspace_dir")
 	parser.add_argument("socket_path", nargs="?", default=SOCKET_PATH)

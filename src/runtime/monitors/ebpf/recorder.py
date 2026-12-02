@@ -1,58 +1,45 @@
 """Records the file, exec and fork events of a run's container with eBPF.
 
-The recorder is bpftrace running ebpf_recorder/file_events.bt in its own
+The recorder is bpftrace running file_events.bt in its own
 privileged container next to the agent's (never inside it), filtered to the
-agent container's cgroup. Its raw lines are then linked to the commands of
-commands.jsonl, giving file_events.jsonl.
-
-A process is (container pid, start in clock ticks). Each event goes to the
-nearest command that owns its process or an ancestor at fork time: the
-shim, its bash.real child, or an orphan it adopted.
+agent container's cgroup. Its raw lines are the run's record; linking them to
+the commands of commands.jsonl is left to the trajectory analysis.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import signal
 import subprocess
 import threading
 import time
-from collections.abc import Iterable, Iterator
-from itertools import chain
+from collections.abc import Iterable
 from pathlib import Path
-from typing import IO, Any
+from typing import IO
 
 from models import FileEventsInfo
 
 logger = logging.getLogger(__name__)
 
-ASSETS_DIR = Path(__file__).parent / "ebpf_recorder"
+ASSETS_DIR = Path(__file__).parent
 ASSET_NAMES = ("Dockerfile", "file_events.bt")
 IMAGE = "ebpf-recorder"
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 
 RAW_BASENAME = "file_events.raw.tsv"
 LOG_BASENAME = "file_events.recorder.log"
-EVENTS_BASENAME = "file_events.jsonl"
 
 ATTACH_TIMEOUT_SECONDS = 60.0
 STOP_TIMEOUT_SECONDS = 30.0
 BUILD_TIMEOUT_SECONDS = 1800.0
 DOCKER_TIMEOUT_SECONDS = 60.0
+# Distinct (process, file, mode) keys the filtered recorder remembers; beyond it,
+# repeats are printed again. Below the script's max_map_keys.
+MAP_CAP = 500_000
 
-# The kernel's /proc/<pid>/stat start time is start_boottime in USER_HZ ticks.
-NS_PER_TICK = 10_000_000
-# Raw kinds, and the event_type each is written as; the reader of file_events.jsonl
-# counts close_write (and moves) as writes and every other type as a read.
-EVENT_TYPES = {"open_write": "close_write", "open_read": "access", "open_exec": "open_exec"}
-FILE_KINDS = tuple(EVENT_TYPES)
-SKIPPED_PREFIXES = ("/proc/", "/sys/", "/dev/")
-
-Process = tuple[int, int]
-# A line of commands.jsonl, or of file_events.jsonl.
-Record = dict[str, Any]
+# Raw line kinds of a file open or a program run; the other kinds are fork and clock.
+FILE_KINDS = ("open_write", "open_read", "open_exec")
 
 
 def image_tag(assets_dir: Path = ASSETS_DIR) -> str:
@@ -111,21 +98,32 @@ def cgroup_id(full_id: str, root: Path = CGROUP_ROOT) -> int:
 	raise FileNotFoundError(f"no cgroup v2 directory for container {full_id} under {root}")
 
 
-def clock_header() -> str:
-	return f"clock\t{time.time_ns()}\t{time.monotonic_ns()}\n"
+def header_lines(mode: str, map_cap: int) -> str:
+	"""The raw record's first lines: wall and monotonic ns at start, then how it filters."""
+	return f"clock\t{time.time_ns()}\t{time.monotonic_ns()}\nmode\t{mode}\t{map_cap}\n"
+
+
+def lost_line(log_path: Path) -> str:
+	"""The raw record's last line: the events bpftrace reported lost on stderr."""
+	try:
+		lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+	except OSError:
+		lines = []
+	lost = sum(int(line.split()[1]) for line in lines if line.startswith("Lost "))
+	return f"lost\t{lost}\n"
 
 
 def recorder_name(cgroup: int) -> str:
 	return f"trace-{cgroup}"
 
 
-def recorder_command(cgroup: int, image: str) -> list[str]:
+def recorder_command(cgroup: int, image: str, mode: str, map_cap: int) -> list[str]:
 	"""docker run of the recorder; tracefs is mounted for the tracepoints."""
 	return [
 		*("docker", "run", "--rm", "--name", recorder_name(cgroup)),
 		*("--privileged", "--pid=host"),
 		*("-v", "/sys/kernel/tracing:/sys/kernel/tracing"),
-		*(image, str(cgroup)),
+		*(image, str(cgroup), mode, str(map_cap)),
 	]
 
 
@@ -139,8 +137,13 @@ class FileEventsRecorder:
 		log_path: Path | None = None,
 		build_log: Path | None = None,
 		assets_dir: Path = ASSETS_DIR,
+		mode: str = "filtered",
+		map_cap: int = MAP_CAP,
 	) -> None:
 		self.raw_path = raw_path
+		# "filtered" or "all", passed to the bpftrace script; "off" never starts a recorder.
+		self.mode = mode
+		self.map_cap = map_cap
 		self.log_path = log_path or raw_path.with_name(LOG_BASENAME)
 		self.build_log = build_log or self.log_path
 		self.assets_dir = assets_dir
@@ -158,10 +161,10 @@ class FileEventsRecorder:
 		self.name = recorder_name(cgroup)
 		self.raw_path.parent.mkdir(parents=True, exist_ok=True)
 		self._raw = self.raw_path.open("w", encoding="utf-8")
-		self._raw.write(clock_header())
+		self._raw.write(header_lines(self.mode, self.map_cap))
 		self._raw.flush()
 		self._process = subprocess.Popen(
-			recorder_command(cgroup, tag),
+			recorder_command(cgroup, tag, self.mode, self.map_cap),
 			stdin=subprocess.DEVNULL,
 			stdout=self._raw,
 			stderr=subprocess.PIPE,
@@ -243,70 +246,22 @@ class FileEventsRecorder:
 				self._reader.join(timeout=5)
 			if self._raw is not None:
 				self._raw.close()
+				with self.raw_path.open("a", encoding="utf-8") as raw:
+					raw.write(lost_line(self.log_path))
 			self._process = None
 			self.name = None
 
-	def link(self, commands_path: Path) -> FileEventsInfo:
-		"""Writes file_events.jsonl next to the raw file."""
-		return link_files(
-			self.raw_path,
-			commands_path,
-			self.raw_path.with_name(EVENTS_BASENAME),
-			extra=[self.log_path],
-		)
+	def summary(self) -> FileEventsInfo:
+		"""What the stopped recorder wrote, counted from its raw file and log."""
+		return summarize(self.raw_path)
 
 
-def link_files(
-	raw_path: Path, commands_path: Path, out_path: Path, *, extra: Iterable[Path] = ()
-) -> FileEventsInfo:
-	"""Links a raw file (and lines of `extra`, e.g. bpftrace's lost-event reports)."""
-	records: list[Record] = []
-	if commands_path.is_file():
-		with commands_path.open(encoding="utf-8") as handle:
-			records = [json.loads(line) for line in handle if line.strip()]
-	handles = [raw_path.open(encoding="utf-8", errors="replace")]
-	handles += [p.open(encoding="utf-8", errors="replace") for p in extra if p.is_file()]
-	header: Record = {}
-	count = 0
-	try:
-		with out_path.open("w", encoding="utf-8") as out:
-			for row in link(chain(*handles), records):
-				if "recorder" in row:
-					header = row
-				else:
-					count += 1
-				out.write(json.dumps(row) + "\n")
-	finally:
-		for handle in handles:
-			handle.close()
-	return FileEventsInfo(
-		status="recorded",
-		raw_path=str(raw_path),
-		path=str(out_path),
-		events=count,
-		lost=int(header.get("lost", 0)),
-	)
-
-
-def process(nspid: str, start_ns: str) -> Process:
-	return int(nspid), int(start_ns) // NS_PER_TICK
-
-
-def owners(records: Iterable[Record]) -> dict[Process, str]:
-	"""Each process a command record names, mapped to its command_id."""
-	found: dict[Process, str] = {}
-	for record in records:
-		if record.get("event") == "start" or "command_id" not in record:
-			continue
-		cid = record["command_id"]
-		pairs = [(record.get("pid"), record.get("start_ticks"))]
-		pairs.append((record.get("child_pid"), record.get("child_start_ticks")))
-		pairs += [(o.get("pid"), o.get("start_ticks")) for o in record.get("orphans") or ()]
-		for pid, ticks in pairs:
-			if pid is not None and ticks is not None:
-				# A shim's own processes win over another command's orphan list.
-				found.setdefault((int(pid), int(ticks)), cid)
-	return found
+def summarize(raw_path: Path) -> FileEventsInfo:
+	"""File and exec events of a raw file, and the events it records as lost."""
+	with raw_path.open(encoding="utf-8", errors="replace") as handle:
+		_, events, lost = parse(handle)
+	files = sum(1 for fields in events if fields[0] != "fork")
+	return FileEventsInfo(status="recorded", raw_path=str(raw_path), events=files, lost=lost)
 
 
 def parse(lines: Iterable[str]) -> tuple[tuple[int, int] | None, list[list[str]], int]:
@@ -327,50 +282,6 @@ def parse(lines: Iterable[str]) -> tuple[tuple[int, int] | None, list[list[str]]
 		elif kind == "clock":
 			fields = line.split("\t")
 			clock = int(fields[1]), int(fields[2])
-		elif line.startswith("Lost "):
-			# bpftrace's own report of events the kernel buffer dropped.
-			lost += int(line.split()[1])
+		elif kind == "lost":
+			lost += int(line.split("\t")[1])
 	return clock, events, lost
-
-
-def link(raw: Iterable[str], records: Iterable[Record]) -> Iterator[Record]:
-	"""A header line, then one row per (command, path, event type)."""
-	clock, events, lost = parse(raw)
-	owner = owners(records)
-	parent: dict[Process, Process] = {}
-	for fields in events:
-		if fields[0] == "fork":
-			parent[process(fields[6], fields[7])] = process(fields[3], fields[4])
-
-	def command_of(proc: Process) -> str | None:
-		seen = set()
-		while proc not in seen:
-			if proc in owner:
-				return owner[proc]
-			seen.add(proc)
-			if proc not in parent:
-				return None
-			proc = parent[proc]
-		return None
-
-	yield {"recorder": "bpftrace", "lost": lost, "events": len(events)}
-	kept = set()
-	for kind, mono, host_pid, nspid, start, path in (f for f in events if f[0] != "fork"):
-		# Container pid 0: a host-side helper in the cgroup, such as runc for docker exec.
-		if nspid == "0" or not path.startswith("/") or path.startswith(SKIPPED_PREFIXES):
-			continue
-		proc = process(nspid, start)
-		cid = command_of(proc)
-		key = (cid or proc, path, kind)
-		if key in kept:
-			continue
-		kept.add(key)
-		t = None if clock is None else (clock[0] + int(mono) - clock[1]) / 1e9
-		yield {
-			"t": t,
-			"event_type": EVENT_TYPES[kind],
-			"path": path,
-			"command_id": cid,
-			"pid": proc[0],
-			"host_pid": int(host_pid),
-		}

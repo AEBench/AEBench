@@ -236,6 +236,20 @@ Workdir snapshots: 214 taken (212 before tool calls, 0 failed, final ok) in /mnt
   `sudo btrfs subvolume delete <snapshots>/* <workspace>`.
 
 
+### File events
+
+`aebench case monitor` also records the container's file opens, program runs
+and process forks with eBPF, from a recorder container next to the agent's
+(never inside it). The events land in `file_events.raw.tsv` in the monitor
+directory, and the run prints how many were recorded and lost.
+
+- `--file-events filtered` (default) drops pseudo-files, system-library reads and
+  a process's repeated opens of a file in the kernel; `all` keeps every event;
+  `off` records none.
+- The recorder needs privileged containers and builds its own image on first use.
+  If it cannot start, the run continues without file events.
+- The record's format and what each mode drops: `docs/architecture/records.md`.
+
 ## 7. Unavailable Runner Commands
 
 The CLI accepts these commands but reports that they are unavailable:

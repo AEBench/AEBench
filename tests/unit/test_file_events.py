@@ -1,178 +1,26 @@
 """Tests that recorded file events are parsed and linked to the command that caused them,
 and that the recorder image and command are built from the packaged assets."""
 
-import json
+import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from cli import _build_parser, _run_options
-from models import RunOptions
-from runtime import file_events
+from models import CommandMonitorInfo, FileEventsInfo, RunOptions
+from runtime.monitors.base import AgentSetup
+from runtime.monitors.ebpf import monitor as file_events_monitor
+from runtime.monitors.ebpf import recorder as file_events
 
-TICK = file_events.NS_PER_TICK
-
-
-def ns(ticks: int) -> int:
-	# Any ns inside the tick, as the kernel's division drops the remainder.
-	return ticks * TICK + 1234
-
-
-def opened(kind: str, nspid: int, ticks: int, path: str, mono: int = 2_000_000_000) -> str:
-	return f"{kind}\t{mono}\t{nspid + 9000}\t{nspid}\t{ns(ticks)}\t{path}\n"
-
-
-def fork(parent: tuple[int, int], child: tuple[int, int]) -> str:
-	return f"fork\t1\t{parent[0] + 9000}\t{parent[0]}\t{ns(parent[1])}\t{child[0] + 9000}\t{child[0]}\t{ns(child[1])}\n"
-
-
-# The einsum_ir pattern: c1 starts a background benchmark that writes a log
-# outside the workspace; later c2 copies that log into the workspace.
-RECORDS = [
-	{"event": "start", "command_id": "c1", "pid": 40, "start_ticks": 5000},
-	{
-		"event": "end",
-		"command_id": "c1",
-		"pid": 40,
-		"start_ticks": 5000,
-		"child_pid": 41,
-		"child_start_ticks": 5001,
-		"orphans": [{"pid": 52, "start_ticks": 5010, "comm": "bash"}],
-	},
-	{
-		"event": "end",
-		"command_id": "c2",
-		"pid": 90,
-		"start_ticks": 9000,
-		"child_pid": 91,
-		"child_start_ticks": 9001,
-		"orphans": None,
-	},
-]
-RAW = [
-	"clock\t1000000000000\t1000000000\n",
-	"Attaching 3 probes...\n",
-	fork((41, 5001), (52, 5010)),
-	fork((52, 5010), (60, 5020)),
-	opened("open_write", 60, 5020, "/home/agent/benchroot/logs/tt/run.log"),
-	fork((91, 9001), (95, 9100)),
-	opened("open_read", 95, 9100, "/home/agent/benchroot/logs/tt/run.log"),
-	opened("open_write", 95, 9100, "/repo/evaluation/logs/tt.log"),
-]
-
-
-def rows(raw: list[str], records: list[dict] = RECORDS) -> list[dict]:
-	return list(file_events.link(raw, records))
-
-
-def test_events_go_to_the_command_that_started_their_process() -> None:
-	header, *events = rows(RAW)
-
-	assert header == {"recorder": "bpftrace", "lost": 0, "events": 6}
-	assert [(e["event_type"], e["path"], e["command_id"]) for e in events] == [
-		("close_write", "/home/agent/benchroot/logs/tt/run.log", "c1"),
-		("access", "/home/agent/benchroot/logs/tt/run.log", "c2"),
-		("close_write", "/repo/evaluation/logs/tt.log", "c2"),
-	]
-	assert events[0]["pid"] == 60 and events[0]["host_pid"] == 9060
-
-
-def test_the_nearest_command_wins_for_a_nested_shell() -> None:
-	# c3 is a shell that c2's bash.real started; its own files belong to c3.
-	records = [*RECORDS, {"event": "end", "command_id": "c3", "pid": 95, "start_ticks": 9100}]
-	raw = [*RAW, fork((95, 9100), (97, 9101)), opened("open_write", 97, 9101, "/repo/out.csv")]
-
-	by_path = {(e["path"], e["event_type"]): e["command_id"] for e in rows(raw, records)[1:]}
-
-	assert by_path[("/repo/evaluation/logs/tt.log", "close_write")] == "c3"
-	assert by_path[("/repo/out.csv", "close_write")] == "c3"
-
-
-def test_a_reused_pid_with_another_start_time_is_another_process() -> None:
-	raw = [opened("open_write", 41, 7777, "/repo/late.txt")]
-
-	(_, event) = rows(raw)
-
-	assert event["command_id"] is None and event["pid"] == 41
-
-
-def test_a_process_no_command_owns_stays_unattributed() -> None:
-	# The agent CLI itself, e.g. Claude's Write tool.
-	(_, event) = rows([opened("open_write", 7, 100, "/repo/notes.md")])
-
-	assert event["command_id"] is None
-
-
-def test_duplicates_pseudo_files_and_pipes_are_dropped() -> None:
-	raw = [
-		*RAW,
-		opened("open_write", 95, 9100, "/repo/evaluation/logs/tt.log"),
-		opened("open_read", 95, 9100, "/proc/self/stat"),
-		opened("open_write", 95, 9100, "pipe:[123]"),
-	]
-
-	assert len(rows(raw)) == len(rows(RAW))
-
-
-def test_host_side_helpers_in_the_cgroup_are_dropped() -> None:
-	# runc sets up docker exec in the container's cgroup, outside its pid namespace.
-	assert rows([opened("open_write", 0, 100, "/run/containerd/x/log.json")]) == [
-		{"recorder": "bpftrace", "lost": 0, "events": 1}
-	]
-
-
-def test_a_path_with_a_tab_and_a_quote_is_kept_whole() -> None:
-	path = '/repo/a\tb "c".txt'
-	(_, event) = rows([opened("open_write", 95, 9100, path)], RECORDS)
-
-	assert event["path"] == path
-	assert json.loads(json.dumps(event))["path"] == path
-
-
-def test_lost_events_are_counted() -> None:
-	header = rows([*RAW, "Lost 12 events\n", "Lost 3 events\n"])[0]
-
-	assert header["lost"] == 15
-
-
-def test_times_are_wall_clock_seconds() -> None:
-	# Recorded 1 s (monotonic) after the clock line, whose wall clock is 1000 s.
-	(_, event, *_) = rows(RAW)
-
-	assert event["t"] == 1001.0
-
-
-def test_linking_files_writes_the_trace_and_counts_events(tmp_path: Path) -> None:
-	raw = tmp_path / file_events.RAW_BASENAME
-	raw.write_text("".join(RAW), encoding="utf-8")
-	log = tmp_path / file_events.LOG_BASENAME
-	# bpftrace reports lost events on stderr, which goes to the recorder log.
-	log.write_text("Attached 3 probes\nLost 4 events\n", encoding="utf-8")
-	commands = tmp_path / "commands.jsonl"
-	commands.write_text("".join(json.dumps(r) + "\n" for r in RECORDS), encoding="utf-8")
-	out = tmp_path / file_events.EVENTS_BASENAME
-
-	info = file_events.link_files(raw, commands, out, extra=[log])
-
-	lines = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
-	assert lines[0]["recorder"] == "bpftrace"
-	assert info.status == "recorded"
-	assert info.events == len(lines) - 1 == 3
-	assert info.lost == 4
-	assert info.path == str(out) and info.raw_path == str(raw)
-
-
-def test_linking_without_commands_still_writes_the_events(tmp_path: Path) -> None:
-	raw = tmp_path / file_events.RAW_BASENAME
-	raw.write_text("".join(RAW), encoding="utf-8")
-	out = tmp_path / file_events.EVENTS_BASENAME
-
-	info = file_events.link_files(raw, tmp_path / "missing.jsonl", out)
-
-	assert info.events == 3
+if sys.version_info >= (3, 11):
+	import tomllib
+else:  # pragma: no cover
+	import tomli as tomllib
 
 
 def test_the_cgroup_id_is_the_inode_of_the_container_scope(tmp_path: Path) -> None:
@@ -195,14 +43,16 @@ def test_a_missing_cgroup_is_an_error(tmp_path: Path) -> None:
 
 
 def test_the_recorder_runs_privileged_next_to_the_traced_container() -> None:
-	run = file_events.recorder_command(42, "ebpf-recorder:x")
+	run = file_events.recorder_command(42, "ebpf-recorder:x", "all", 7)
 
-	assert run[:2] == ["docker", "run"] and run[-2:] == ["ebpf-recorder:x", "42"]
+	assert run[:2] == ["docker", "run"] and run[-4:] == ["ebpf-recorder:x", "42", "all", "7"]
 	assert "--privileged" in run and "--pid=host" in run and "--rm" in run
 	assert run[run.index("--name") + 1] == file_events.recorder_name(42)
 	assert file_events.recorder_name(42).startswith("trace-")
 	assert "/sys/kernel/tracing:/sys/kernel/tracing" in run
-	assert file_events.clock_header().startswith("clock\t")
+	clock, mode = file_events.header_lines("filtered", 7).splitlines()
+	assert clock.startswith("clock\t") and len(clock.split("\t")) == 3
+	assert mode == "mode\tfiltered\t7"
 
 
 def test_the_assets_are_shipped_next_to_the_module() -> None:
@@ -265,30 +115,199 @@ def test_a_failed_build_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 		file_events.ensure_image("ebpf-recorder:t", log=tmp_path / "infra.log")
 
 
-def test_file_events_are_on_by_default() -> None:
-	assert RunOptions().file_events is True
-	args = _build_parser().parse_args(["case", "monitor", "c", "--agent", "a", "--model", "m"])
-
-	assert _run_options(args).file_events is True
+_MONITOR = ["case", "monitor", "c", "--agent", "a", "--model", "m"]
 
 
-def test_no_file_events_turns_the_recorder_off() -> None:
-	args = _build_parser().parse_args(
-		["case", "monitor", "c", "--agent", "a", "--model", "m", "--no-file-events"]
-	)
+def test_file_events_are_filtered_by_default() -> None:
+	assert RunOptions().file_events == "filtered"
+	assert _run_options(_build_parser().parse_args(_MONITOR)).file_events == "filtered"
 
-	assert _run_options(args).file_events is False
+
+@pytest.mark.parametrize("mode", ["filtered", "all", "off"])
+def test_the_file_events_mode_comes_from_the_flag(mode: str) -> None:
+	args = _build_parser().parse_args([*_MONITOR, "--file-events", mode])
+
+	assert _run_options(args).file_events == mode
+
+
+def test_an_unknown_file_events_mode_is_rejected() -> None:
+	with pytest.raises(SystemExit):
+		_build_parser().parse_args([*_MONITOR, "--file-events", "verbose"])
 
 
 def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 	# Agents with the host Docker socket can list containers, images and their commands.
-	dockerfile = (Path(file_events.__file__).parent / "ebpf_recorder" / "Dockerfile").read_text(
-		encoding="utf-8"
-	)
+	dockerfile = (file_events.ASSETS_DIR / "Dockerfile").read_text(encoding="utf-8")
 	names = [
 		file_events.IMAGE,
 		file_events.recorder_name(42),
-		*file_events.recorder_command(42, "img:x"),
+		*file_events.recorder_command(42, "img:x", "filtered", file_events.MAP_CAP),
 	]
 	assert not [name for name in names if "aebench" in name.lower()]
 	assert "/opt/aebench" not in dockerfile
+
+
+def test_only_the_recorder_image_installs_bpftrace() -> None:
+	# The recorder runs next to the agent's container; a tracer inside the agent
+	# image is unused and tells the agent it may be traced.
+	root = Path(__file__).resolve().parents[2]
+	agent_image = (root / "Dockerfile").read_text(encoding="utf-8")
+	recorder_image = (file_events.ASSETS_DIR / "Dockerfile").read_text(encoding="utf-8")
+	assert "bpftrace" not in agent_image
+	assert "bpftrace" in recorder_image
+
+
+def test_the_recorder_files_ship_as_runtime_package_data() -> None:
+	# The runner builds the recorder image from these files, so an installed
+	# AEBench needs them next to the recorder module.
+	root = Path(__file__).resolve().parents[2]
+	ebpf = root / "src" / "runtime" / "monitors" / "ebpf"
+	pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+	package_data = pyproject["tool"]["setuptools"]["package-data"]["runtime"]
+	assert file_events.ASSETS_DIR.resolve() == ebpf
+	assert (ebpf / "__init__.py").is_file() and (ebpf.parent / "__init__.py").is_file()
+	for name in file_events.ASSET_NAMES:
+		assert (ebpf / name).is_file() and f"monitors/ebpf/{name}" in package_data
+
+
+def test_a_summary_counts_file_events_and_lost_events_without_linking(tmp_path: Path) -> None:
+	raw = tmp_path / file_events.RAW_BASENAME
+	raw.write_text(
+		"clock\t1000\t10\n"
+		"open_write\t11\t900\t7\t500\t/repo/out.txt\n"
+		"open_read\t12\t900\t7\t500\t/repo/in.txt\n"
+		"fork\t13\t900\t7\t500\t901\t8\t600\n"
+		"open_exec\t14\t901\t8\t600\t/usr/bin/make\n"
+		"repeat\t11\t7\t500\t3\t20\n"
+		"capped\t500000\n"
+		"lost\t4\n",
+		encoding="utf-8",
+	)
+
+	info = file_events.summarize(raw)
+
+	assert (info.status, info.events, info.lost, info.raw_path) == ("recorded", 3, 4, str(raw))
+	assert not (tmp_path / "file_events.jsonl").exists()
+
+
+def test_the_lost_line_sums_every_lost_report_in_the_log(tmp_path: Path) -> None:
+	log = tmp_path / file_events.LOG_BASENAME
+	log.write_text("Attached 3 probes\nLost 4 events\nLost 2 events\n", encoding="utf-8")
+
+	assert file_events.lost_line(log) == "lost\t6\n"
+	assert file_events.lost_line(tmp_path / "missing.log") == "lost\t0\n"
+
+
+def test_every_raw_line_kind_is_documented() -> None:
+	# Readers of file_events.raw.tsv rely on docs/architecture/records.md.
+	root = Path(__file__).resolve().parents[2]
+	script = (file_events.ASSETS_DIR / "file_events.bt").read_text(encoding="utf-8")
+	kinds = set(re.findall(r'printf\("([a-z_]+)\\t', script)) | {"open_read", "open_write"}
+	kinds |= {"clock", "mode", "lost"}
+	records = (root / "docs" / "architecture" / "records.md").read_text(encoding="utf-8")
+
+	assert {"open_exec", "fork", "repeat", "capped"} <= kinds
+	assert not [kind for kind in sorted(kinds) if f"| `{kind}` |" not in records]
+
+
+class _FakeRecorder:
+	"""Stands in for FileEventsRecorder, logging what the monitor asks of it."""
+
+	def __init__(self, raw_path: Path, *, fail: str | None = None, **kwargs: Any) -> None:
+		self.raw_path = raw_path
+		self.kwargs = kwargs
+		self.fail = fail
+		self.calls: list[str] = []
+
+	def start(self, container: str) -> None:
+		self.calls.append(f"start:{container}")
+		if self.fail == "start":
+			raise RuntimeError("privileged containers are not allowed")
+
+	def saw_exec(self) -> bool:
+		self.calls.append("saw_exec")
+		return True
+
+	def stop(self) -> None:
+		self.calls.append("stop")
+		if self.fail == "stop":
+			raise RuntimeError("bpftrace hung")
+
+	def summary(self) -> FileEventsInfo:
+		self.calls.append("summary")
+		return FileEventsInfo(status="recorded", raw_path=str(self.raw_path), events=5)
+
+
+def _file_events_monitor(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, mode: str = "filtered", fail: str = ""
+) -> tuple[Any, list[_FakeRecorder]]:
+	recorders: list[_FakeRecorder] = []
+
+	def recorder(raw_path: Path, **kwargs: Any) -> _FakeRecorder:
+		recorders.append(_FakeRecorder(raw_path, fail=fail or None, **kwargs))
+		return recorders[-1]
+
+	monkeypatch.setattr(file_events_monitor, "FileEventsRecorder", recorder)
+	monitor = file_events_monitor.FileEventsMonitor(
+		tmp_path / "trace", mode=mode, build_log=tmp_path / "infra.log"
+	)
+	return monitor, recorders
+
+
+_INFO = CommandMonitorInfo(run_token="t0", trace_path="/trace/commands.jsonl")
+
+
+def test_the_file_events_monitor_records_the_container_into_the_trace_dir(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monitor, recorders = _file_events_monitor(tmp_path, monkeypatch, mode="all")
+
+	assert monitor.prepare() == AgentSetup()
+	monitor.start(SimpleNamespace(container_id="c0ffee"))
+	monitor.verify(SimpleNamespace(container_id="c0ffee"))
+	assert monitor.stop() == []
+	monitor.abort()
+
+	(recorder,) = recorders
+	assert recorder.raw_path == tmp_path / "trace" / file_events.RAW_BASENAME
+	assert recorder.kwargs["log_path"] == tmp_path / "trace" / file_events.LOG_BASENAME
+	assert recorder.kwargs["build_log"] == tmp_path / "infra.log"
+	assert recorder.kwargs["mode"] == "all"
+	# Stopped once, then summarized; abort after stop does nothing.
+	assert recorder.calls == ["start:c0ffee", "saw_exec", "stop", "summary"]
+	reported = monitor.report(_INFO)
+	assert reported is not None and reported.file_events is not None
+	assert reported.file_events.events == 5 and reported.run_token == "t0"
+	assert monitor.report(None) is None
+
+
+@pytest.mark.parametrize(
+	("mode", "container", "fail", "status", "reason"),
+	[
+		("off", "c0ffee", "", "disabled", None),
+		("filtered", None, "", "unavailable", "the runtime has no Docker container"),
+		("filtered", "c0ffee", "start", "unavailable", "RuntimeError: privileged"),
+		("filtered", "c0ffee", "stop", "failed", "RuntimeError: bpftrace hung"),
+	],
+)
+def test_the_file_events_monitor_never_fails_the_run(
+	tmp_path: Path,
+	monkeypatch: pytest.MonkeyPatch,
+	mode: str,
+	container: str | None,
+	fail: str,
+	status: str,
+	reason: str | None,
+) -> None:
+	monitor, recorders = _file_events_monitor(tmp_path, monkeypatch, mode=mode, fail=fail)
+
+	monitor.start(SimpleNamespace(container_id=container))
+	monitor.verify(SimpleNamespace(container_id=container))
+	assert monitor.stop() == []
+
+	info = monitor.report(_INFO).file_events
+	assert info is not None and info.status == status
+	assert (info.reason or "").startswith(reason or "")
+	# A recorder that was created, even one that failed to start, is stopped once.
+	assert [recorder.calls.count("stop") for recorder in recorders] == [1] * len(recorders)
+	assert len(recorders) == (0 if mode == "off" or container is None else 1)

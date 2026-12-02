@@ -318,15 +318,17 @@ class RuntimeInfo(_Model):
 	workspace_in_snapshot: bool = False
 
 
+FILE_EVENTS_MODES = ("filtered", "all", "off")
+FileEventsMode = Literal["filtered", "all", "off"]
+
+
 class FileEventsInfo(_Model):
 	"""The eBPF recorder of the container's file, exec and fork events."""
 
-	# disabled: --no-file-events; unavailable: it could not start; failed: it broke later.
+	# disabled: --file-events off; unavailable: it could not start; failed: it broke later.
 	status: Literal["recorded", "unavailable", "failed", "disabled"]
 	reason: str | None = None
 	raw_path: str | None = None
-	# file_events.jsonl: the events linked to the commands of commands.jsonl.
-	path: str | None = None
 	events: int = 0
 	lost: int = 0
 
@@ -448,7 +450,7 @@ class RunOptions(_Model):
 	# Snapshot the workspace (btrfs) before every agent tool call; case monitor only.
 	workdir_snapshots: bool = False
 	# Record file events with eBPF in monitored Docker runs.
-	file_events: bool = True
+	file_events: FileEventsMode = "filtered"
 	trajectory_audit: bool = False
 	oracle_fail_fast: bool = False
 
