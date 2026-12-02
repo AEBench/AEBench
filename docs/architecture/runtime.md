@@ -123,9 +123,9 @@ workspace = btrfs subvolume <btrfs root>/ae_workspace_<case>_<rand>/workspace
   -> host asks for snapshot 0 (kind "initial") over the command socket
   -> agent runs; Claude Code's PreToolUse hook (matcher "*") runs
      agent_support/workdir_snapshot_hook.py before every tool call
-       -> frame 5 WORKDIR_SNAPSHOT {kind: "tool", tool_use_id, tool_name, session_id,
+       -> frame 6 WORKDIR_SNAPSHOT {kind: "tool", tool_use_id, tool_name, session_id,
                                     agent_id, agent_type}  (agent_* only in subagents)
-       <- frame 6 WORKDIR_SNAPSHOT_DONE {ok, seq, snapshot, error}
+       <- frame 7 WORKDIR_SNAPSHOT_DONE {ok, seq, snapshot, error}
   -> BrokerProcess.stop() sends SIGTERM; the broker takes the final snapshot
      (kind "final"), then exits (status 3 if it failed; SIGKILL after 330s)
 ```
