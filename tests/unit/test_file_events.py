@@ -292,3 +292,13 @@ def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 	]
 	assert not [name for name in names if "aebench" in name.lower()]
 	assert "/opt/aebench" not in dockerfile
+
+
+def test_only_the_recorder_image_installs_bpftrace() -> None:
+	# The recorder runs next to the agent's container; a tracer inside the agent
+	# image is unused and tells the agent it may be traced.
+	root = Path(file_events.__file__).parents[2]
+	agent_image = (root / "Dockerfile").read_text(encoding="utf-8")
+	recorder_image = (file_events.ASSETS_DIR / "Dockerfile").read_text(encoding="utf-8")
+	assert "bpftrace" not in agent_image
+	assert "bpftrace" in recorder_image
