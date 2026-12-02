@@ -14,8 +14,10 @@
 
 // A file is opened, for writing (f_mode has FMODE_WRITE) or only for reading.
 // Opens, not closes: files still open when a process exits never reach filp_close.
-// FMODE_BACKING (0x2000000): overlayfs's own open of the file beneath, a duplicate.
-fentry:security_file_open /cgroup == $1 && !(args.file->f_mode & 0x2000000)/
+// Overlayfs's own open of the file beneath is a duplicate. Such backing files
+// carry FMODE_NOACCOUNT (1 << 29, the same since Linux 5.x); FMODE_BACKING,
+// which they also carry, has changed value between versions (1 << 24 in 7.0).
+fentry:security_file_open /cgroup == $1 && !(args.file->f_mode & 0x20000000)/
 {
 	$f = args.file;
 	$task = curtask->group_leader;
