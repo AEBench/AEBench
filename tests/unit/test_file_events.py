@@ -155,15 +155,13 @@ def test_times_are_wall_clock_seconds() -> None:
 
 def test_linking_files_writes_the_trace_and_counts_events(tmp_path: Path) -> None:
 	raw = tmp_path / file_events.RAW_BASENAME
-	raw.write_text("".join(RAW), encoding="utf-8")
-	log = tmp_path / file_events.LOG_BASENAME
-	# bpftrace reports lost events on stderr, which goes to the recorder log.
-	log.write_text("Attached 3 probes\nLost 4 events\n", encoding="utf-8")
+	# The recorder ends the raw record with the events bpftrace reported lost.
+	raw.write_text("".join(RAW) + "lost\t4\n", encoding="utf-8")
 	commands = tmp_path / "commands.jsonl"
 	commands.write_text("".join(json.dumps(r) + "\n" for r in RECORDS), encoding="utf-8")
 	out = tmp_path / file_events.EVENTS_BASENAME
 
-	info = file_events.link_files(raw, commands, out, extra=[log])
+	info = file_events.link_files(raw, commands, out)
 
 	lines = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
 	assert lines[0]["recorder"] == "bpftrace"
@@ -210,7 +208,9 @@ def test_the_recorder_runs_privileged_next_to_the_traced_container() -> None:
 	assert run[run.index("--name") + 1] == file_events.recorder_name(42)
 	assert file_events.recorder_name(42).startswith("trace-")
 	assert "/sys/kernel/tracing:/sys/kernel/tracing" in run
-	assert file_events.clock_header().startswith("clock\t")
+	clock, mode = file_events.header_lines("filtered", 7).splitlines()
+	assert clock.startswith("clock\t") and len(clock.split("\t")) == 3
+	assert mode == "mode\tfiltered\t7"
 
 
 def test_the_assets_are_shipped_next_to_the_module() -> None:
@@ -369,3 +369,11 @@ def test_repeat_and_capped_rows_are_not_events() -> None:
 	)
 
 	assert [event[0] for event in events] == ["open_write"]
+
+
+def test_the_lost_line_sums_every_lost_report_in_the_log(tmp_path: Path) -> None:
+	log = tmp_path / file_events.LOG_BASENAME
+	log.write_text("Attached 3 probes\nLost 4 events\nLost 2 events\n", encoding="utf-8")
+
+	assert file_events.lost_line(log) == "lost\t6\n"
+	assert file_events.lost_line(tmp_path / "missing.log") == "lost\t0\n"
