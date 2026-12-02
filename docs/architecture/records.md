@@ -4,6 +4,72 @@ The monitors write these records during a run. They are the contract between a
 monitor and the tools that read its output: a monitor may be replaced, but the
 record it writes keeps this format.
 
+## commands.jsonl
+
+Written by the aeshell broker (`src/runtime/monitors/aeshell/broker.py`) into
+the run's monitor directory, `<case-runs-dir>/<case>/monitor/<run-token>/`. One
+JSON object per line, appended as things happen, so lines of concurrent
+commands interleave. Each shell the agent starts gets a `start` line when its
+child is running (with the fields marked "start") and an `end` line once it is
+over (with every field). A shell that never started its child has only an `end`
+line. The shim reports most fields; `shim/src/main.rs` documents its messages.
+
+| Field | Lines | Meaning |
+| --- | --- | --- |
+| `event` | start, end | `start` or `end`. |
+| `run_id` | start, end | The run token, the monitor directory's name. |
+| `command_id` | start, end | The broker's id for this shell. |
+| `argv`, `cwd`, `stdio` | start, end | The shell's argv, working directory, and where fds 0, 1 and 2 point. |
+| `env_keys` | end | Environment variable names, never values. |
+| `pid`, `ppid`, `pgid`, `sid` | start, end | The shim's process ids, as the container sees them. |
+| `start_ticks` | start, end | The shim's start in clock ticks, so a reused pid is a different process. |
+| `ancestry` | start, end | `{pid, start_ticks, comm}` of each ancestor up to pid 1, nearest first. |
+| `child_pid`, `child_start_ticks` | start, end | The real shell the shim started; null if it never started. |
+| `parent_command_id`, `root_command_id`, `depth` | start, end | The nearest recorded command among the ancestors, the top of that chain, and the depth below it (0 at the top). |
+| `parent_link` | start, end | How the parent was found: `live` (its shell still running), `closed`, `adopted` (an orphan it adopted), or `none`. All four are null for a shim that sent no ancestry. |
+| `orphans` | end | `{pid, start_ticks, comm}` of each process the command left running, adopted by the shim; null unless the shim is a subreaper. An orphan another command already owns says so in `command_id`, or in `inherited_from` if that command had adopted it. |
+| `complete`, `end_reason` | end | Whether the shim reported the end; `end_frame`, `disconnect` (the shim went away), or `broker_shutdown`. |
+| `exit_code`, `signal`, `return_code` | end | How the child ended; `return_code` is the exit code, or 128 + the signal. |
+| `stdout`, `stderr` | end | `{capture, bytes_received, bytes_kept, path}`: `capture` is `captured`, `truncated` (past 16 MiB), `skipped_tty` or `none`; `path` is relative to the monitor directory (`stream/<command_id>/stdout.log`). |
+| `shim_clock` | end | The shim's wall clock, in seconds: `info` (announced), `spawn` (child started), `exit` (child ended). |
+| `monitors` | start, end | Per-command probe results, keyed by probe name (see below). |
+| `monitor_errors` | end | `{monitor, phase, error}` for each probe that raised; the record is still complete. |
+| `monitor_error` | end | Why the broker could not follow the connection, e.g. a malformed frame. |
+
+`monitors`, `monitor_errors` and `monitor` are trace format and keep their
+names: they are the broker's per-command probes, not the run's monitors.
+
+| Probe | Result |
+| --- | --- |
+| `timing` | `started_at`, `released_at` (when the broker let the shell run), `ended_at`, `duration_ms`, `snapshot_before_ms`, `snapshot_after_ms`, `includes_children`. The `start` line carries only the first two. |
+| `file_snapshot` | The workspace files the command created, modified and deleted (the `_untracked` lists and `collapsed_untracked` when the artifact lists its tracked files), each list capped at 100 paths with a `total_` count, plus `watched`, `truncated`, `sizes`, `hashes` and `hash_skipped`. `{skipped: reason}` when it could not walk the workspace (e.g. out of budget), or at `broker_shutdown`. |
+
+## workdir_snapshots.jsonl
+
+Written by the broker beside `commands.jsonl` with `--workdir-snapshots`, one
+line per snapshot of the workspace subvolume, in the order taken. Each line is
+written before the requester is answered.
+
+| Field | Meaning |
+| --- | --- |
+| `seq` | 0, 1, ...: the order the snapshot was taken. |
+| `kind` | `initial` (before the agent starts), `tool` (before a tool call), or `final` (after the agent exits). |
+| `tool_use_id`, `tool_name`, `session_id`, `agent_id`, `agent_type` | `tool` only: the tool call's metadata, as the hook sent it (never its input); `agent_*` only in subagents. |
+| `requested_at`, `taken_at` | When the broker received the request, and when the snapshot was done (UTC). |
+| `snapshot` | The snapshot's directory name (`seq` as six digits), under `snapshots/` beside the workspace. |
+| `ok`, `error` | Whether the snapshot was taken, and why not. |
+| `duration_ms` | How long taking it took. |
+
+## trace_meta.json
+
+Written by the host side (`recorder.py`) into the monitor directory when the
+broker starts.
+
+| Field | Meaning |
+| --- | --- |
+| `run_token` | The token the monitor directory and each record's `run_id` are keyed by. |
+| `start_events` | `true`: `commands.jsonl` holds `start` lines as well as `end` lines. |
+
 ## file_events.raw.tsv
 
 Written by the eBPF recorder (`src/runtime/monitors/ebpf/`) into the run's
