@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import signal
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Mapping
@@ -12,6 +13,7 @@ import pytest
 
 from runtime import monitoring
 from runtime.monitoring import (
+	BROKER_SCRIPT,
 	MAX_SOCKET_PATH_BYTES,
 	PROBE_SENTINEL,
 	REAL_SHELL_PATH,
@@ -20,6 +22,11 @@ from runtime.monitoring import (
 	install_shim,
 	verify_monitoring,
 )
+
+if sys.version_info >= (3, 11):
+	import tomllib
+else:  # pragma: no cover
+	import tomli as tomllib
 
 
 class FakeRuntime:
@@ -220,3 +227,21 @@ def test_verify_fails_when_the_swapped_shell_is_broken(tmp_path: Path) -> None:
 def test_command_count_is_zero_before_the_broker_writes_anything(tmp_path: Path) -> None:
 	broker = BrokerProcess(trace_dir=tmp_path, workspace_dir=tmp_path, socket_root=tmp_path)
 	assert broker.command_count() == 0
+
+
+def test_the_aeshell_monitor_ships_from_the_monitors_package() -> None:
+	# The runner starts the broker from the installed package, and the agent
+	# image builds the shim from the crate beside it.
+	root = Path(__file__).resolve().parents[2]
+	aeshell = root / "src" / "runtime" / "monitors" / "aeshell"
+	pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+	package_data = pyproject["tool"]["setuptools"]["package-data"]["runtime"]
+	assert BROKER_SCRIPT.resolve() == aeshell / "broker.py"
+	assert BROKER_SCRIPT.is_file() and "monitors/aeshell/broker.py" in package_data
+	assert (aeshell / "__init__.py").is_file()
+	assert (aeshell / "shim" / "Cargo.toml").is_file()
+	assert (aeshell / "shim" / "src" / "main.rs").is_file()
+	dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+	builder = dockerfile.split(" AS shim-builder", 1)[1].split("\nFROM ", 1)[0]
+	assert "COPY src/runtime/monitors/aeshell/shim ./" in builder
+	assert not (root / "src" / "runtime" / "monitoring.py").exists()
