@@ -18,6 +18,7 @@ FIELDS = {
 	"open_read": OPEN,
 	"open_write": OPEN,
 	"open_exec": OPEN,
+	"repeat": ("first ns", "container pid", "process start ns", "repeats", "last ns"),
 	"fork": (
 		"ns",
 		*("parent host pid", "parent container pid", "parent start ns"),
@@ -63,60 +64,59 @@ def fields_of(raw):
 
 def load(path):
 	"""(clock, mode, capped and lost lines, events in time order, lines that are none of these), with line numbers."""
-	meta, events, other = [], [], []
+	meta, events, repeats, other = [], [], {}, []
 	for number, raw in enumerate(
 		path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
 	):
-		if not raw.strip():
-			continue
 		parsed = fields_of(raw)
 		if parsed is None:
-			other.append((number, raw))
+			if raw.strip():
+				other.append((number, raw))
 			continue
 		kind, f = parsed
-		if kind == "fork":
+		e = {"line": number, "kind": kind, "f": f}
+		if kind == "repeat":
+			# Its first ns, pid and start are those of the printed open it follows.
+			repeats[(f["first ns"], f["container pid"], f["process start ns"])] = {
+				"line": number,
+				"raw": raw,
+				**f,
+			}
+		elif kind == "fork":
 			# A fork is an event of the parent; the child is what it made.
-			key = (f["parent container pid"], f["parent start ns"])
-			child = (f["child container pid"], f["child start ns"])
-			events.append(
-				{
-					"line": number,
-					"kind": kind,
-					"type": "fork",
-					"f": f,
-					"key": key,
-					"what": f"pid {child[0]}",
-					"child": child,
-				}
+			e["key"], e["child"] = (
+				(f["parent container pid"], f["parent start ns"]),
+				(f["child container pid"], f["child start ns"]),
 			)
+			events.append({**e, "what": f"pid {e['child'][0]}"})
 		elif kind in TYPES:
-			key = (f["container pid"], f["process start ns"])
 			events.append(
-				{
-					"line": number,
-					"kind": kind,
-					"type": TYPES[kind],
-					"f": f,
-					"key": key,
-					"what": f["path"],
-				}
+				{**e, "key": (f["container pid"], f["process start ns"]), "what": f["path"]}
 			)
 		else:
 			meta.append((number, kind, f))
-	clock = next((f for _, kind, f in meta if kind == "clock"), None)
+	start = next((f for _, kind, f in meta if kind == "clock"), None)
 	events.sort(key=lambda e: (e["f"]["ns"], e["line"]))
 	# The program each process last ran, by then, and the fork that made it.
 	running, parent = {}, {}
 	for i, e in enumerate(events, 1):
-		e["n"] = i
+		e["n"], e["type"], e["t"] = i, TYPES[e["kind"]], wall(start, e["f"]["ns"])
 		if e["type"] == "exec":
 			running[e["key"]] = e["what"]
-		e["program"] = running.get(e["key"])
-		e["parent"] = parent.get(e["key"])
+		e["program"], e["parent"] = running.get(e["key"]), parent.get(e["key"])
 		if e["type"] == "fork":
 			running[e["child"]], parent[e["child"]] = e["program"], e
-		e["t"] = (clock["wall ns"] + e["f"]["ns"] - clock["monotonic ns"]) / 1e9 if clock else None
-	return meta, events, other
+		opened = e["type"] in ("read", "write")
+		e["repeat"] = repeats.pop((e["f"]["ns"], *e["key"]), None) if opened else None
+		if e["repeat"]:
+			e["repeat"]["last"] = wall(start, e["repeat"]["last ns"])
+	# A repeat whose open is not in the record (lost) is shown as a line that is no event.
+	return meta, events, sorted(other + [(r["line"], r["raw"]) for r in repeats.values()])
+
+
+def wall(start, ns):
+	"""Wall time in seconds of a monotonic ns, from the clock line."""
+	return (start["wall ns"] + ns - start["monotonic ns"]) / 1e9 if start else None
 
 
 def groups(events):
@@ -188,8 +188,14 @@ def compact(meta, events, other, width):
 		row = "  ".join(
 			f"{str(v):{align}{size}}" for v, (_, size, align) in zip(cells, COLUMNS, strict=True)
 		)
-		yield f"{row}  {cut(flat(e['what']), width)}"
+		yield f"{row}  {cut(flat(e['what']), width)}{repeated(e)}"
 	yield summary(meta, events, other)
+
+
+def repeated(e):
+	"""The repeat row of a printed open, if its process opened the file again."""
+	r = e["repeat"]
+	return f"  (+{r['repeats']} repeats, last {clock(r['last'])})" if r else ""
 
 
 def plural(count, word):
@@ -224,7 +230,10 @@ def expanded(meta, events, other, width):
 			# Reads are mostly sources and configuration; the first ones say enough here.
 			shown = rows[:READ_ROWS] if k == READ else rows
 			for e in shown:
-				yield cut(f"\t\t#{e['n']}  {clock(e['t'])}  {flat(e['what'])}", 8 * 2 + width + 40)
+				yield cut(
+					f"\t\t#{e['n']}  {clock(e['t'])}  {flat(e['what'])}{repeated(e)}",
+					8 * 2 + width + 40,
+				)
 			if len(rows) > len(shown):
 				yield f"\t\t... {len(rows) - len(shown)} more reads"
 	if events:
@@ -246,6 +255,9 @@ def verbose(meta, events, other, width):
 			for name, value in e["f"].items():
 				note = f"  ({clock(e['t'])})" if name == "ns" else ""
 				yield from block(f"{name}: {flat(value)}{note}", 2, width)
+			if r := e["repeat"]:
+				yield f"\t\trepeats: {r['repeats']}  (line {r['line']})"
+				yield f"\t\tlast ns: {r['last ns']}  ({clock(r['last'])})"
 	for number, raw in other:
 		yield f"--- line {number}  not an event"
 		yield from block(flat(raw), 1, width)
