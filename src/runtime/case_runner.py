@@ -61,6 +61,8 @@ from .monitors.aeshell.recorder import (
 	install_shim,
 	verify_monitoring,
 )
+from .monitors.aeshell.shell_monitor import AeshellMonitor
+from .monitors.base import Monitor
 from .monitors.ebpf.monitor import FileEventsMonitor
 from .oracle_runner import DirectOracleRunner
 from .reporting import (
@@ -588,6 +590,44 @@ class _CaseRunner:
 		if self.options.monitor_socket_root:
 			return Path(self.options.monitor_socket_root).expanduser().resolve()
 		return self.context.settings.command_socket_root
+
+	def _select_monitors(self) -> list[Monitor]:
+		"""The monitors the run's options turn on, in the order they are driven.
+
+		Command monitoring (case monitor, or --trajectory-audit) turns on the aeshell
+		monitor, with workdir snapshots if asked for, then the eBPF file-events
+		monitor, which with --file-events off only reports itself disabled. The
+		order matters: the shim is installed before the recorder starts, so the
+		recorder leaves the install out, the probe runs before the recorder checks
+		it saw an exec, and the broker stops before the recorder. The aeshell
+		monitor's summary is the run's monitor info, which the other adds to.
+		"""
+		if not self.monitor_commands:
+			return []
+		workspace_root = cast(Path, self.workspace_root)
+		trace_dir = monitor_trace_dir(
+			self.case.id, root=self.case_runs_root, run_token=secrets.token_hex(4)
+		)
+		commands = AeshellMonitor(
+			trace_dir=trace_dir,
+			workspace=cast(Path, self.workspace),
+			socket_root=self._monitor_socket_root(),
+			workdir_snapshots=(
+				# A btrfs subvolume (see prepare_case), so the broker can snapshot it.
+				WorkdirSnapshotTarget(
+					subvolume=workspace_root,
+					snapshot_dir=workspace_root.parent / SNAPSHOTS_DIRNAME,
+				)
+				if self.workdir_snapshots
+				else None
+			),
+			agent=self.agent_definition,
+			tool_hooks_dir=workspace_root.parent / TOOL_HOOKS_DIRNAME,
+		)
+		file_events = FileEventsMonitor(
+			trace_dir, mode=self.options.file_events, build_log=self.paths.infra_log_path
+		)
+		return [commands, file_events]
 
 	def _finish_monitoring(self) -> None:
 		"""Stops the broker. Runs from a finally block, so it never raises."""
