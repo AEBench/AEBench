@@ -1,4 +1,4 @@
-"""The broker supervisor driving the real monitor.py over a unix socket.
+"""The broker supervisor driving the real broker.py over a unix socket.
 
 No Docker and no Rust binary: a Python client speaks the shim's wire protocol,
 so this exercises the supervisor and the broker exactly as a run would.
@@ -20,7 +20,7 @@ from types import ModuleType
 
 import pytest
 
-from runtime.monitoring import BROKER_SCRIPT, BrokerProcess
+from runtime.monitors.aeshell.recorder import BROKER_SCRIPT, BrokerProcess
 from runtime.workspace_capture import write_tracked_files
 
 pytestmark = pytest.mark.sanity

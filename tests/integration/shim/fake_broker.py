@@ -1,11 +1,11 @@
 """A fake command broker used to drive the real ``aeshell`` binary.
 
 The shim is the component under test, so these tests deliberately do not talk
-to ``monitor.py``: a failure here must implicate the shim, never the real
+to ``broker.py``: a failure here must implicate the shim, never the real
 broker. This is the smallest server that speaks the shim's protocol correctly,
 records every frame it receives, and lets a test choose the verdict.
 
-Wire format, as implemented in ``src/runtime/shim/src/main.rs``::
+Wire format, as implemented in ``src/runtime/monitors/aeshell/shim/src/main.rs``::
 
     u32 payload_length (big endian) | u8 frame_kind | payload
 

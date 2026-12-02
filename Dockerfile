@@ -3,7 +3,7 @@ ARG RUST_VERSION=1.83
 FROM rust:${RUST_VERSION}-slim-bookworm AS shim-builder
 
 WORKDIR /build/shim
-COPY src/runtime/shim ./
+COPY src/runtime/monitors/aeshell/shim ./
 RUN cargo build --release --locked
 
 
