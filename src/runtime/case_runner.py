@@ -53,7 +53,6 @@ from .agent_runner import (
 from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secrets
 from .backend import BenchRuntime, get_runtime
 from .cases import task_from_case
-from .file_events import LOG_BASENAME, RAW_BASENAME, FileEventsRecorder
 from .monitoring import (
 	COMMAND_SOCKET_BASENAME,
 	REAL_SHELL_PATH,
@@ -66,6 +65,7 @@ from .monitoring import (
 	install_shim,
 	verify_monitoring,
 )
+from .monitors.ebpf.recorder import LOG_BASENAME, RAW_BASENAME, FileEventsRecorder
 from .oracle_runner import DirectOracleRunner
 from .reporting import (
 	append_run_result,

@@ -1,5 +1,5 @@
 # The eBPF file recorder; it runs next to the agent's container, never inside it.
-# The runner builds it on first use (runtime/file_events.py), tagged by a hash of
+# The runner builds it on first use (runtime/monitors/ebpf/recorder.py), tagged by a hash of
 # this file and file_events.bt.
 FROM ubuntu:26.04
 
