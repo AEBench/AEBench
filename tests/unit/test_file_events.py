@@ -2,6 +2,7 @@
 and that the recorder image and command are built from the packaged assets."""
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -139,7 +140,7 @@ def test_a_path_with_a_tab_and_a_quote_is_kept_whole() -> None:
 
 
 def test_lost_events_are_counted() -> None:
-	header = rows([*RAW, "Lost 12 events\n", "Lost 3 events\n"])[0]
+	header = rows([*RAW, "lost\t15\n"])[0]
 
 	assert header["lost"] == 15
 
@@ -153,15 +154,13 @@ def test_times_are_wall_clock_seconds() -> None:
 
 def test_linking_files_writes_the_trace_and_counts_events(tmp_path: Path) -> None:
 	raw = tmp_path / file_events.RAW_BASENAME
-	raw.write_text("".join(RAW), encoding="utf-8")
-	log = tmp_path / file_events.LOG_BASENAME
-	# bpftrace reports lost events on stderr, which goes to the recorder log.
-	log.write_text("Attached 3 probes\nLost 4 events\n", encoding="utf-8")
+	# The recorder ends the raw record with the events bpftrace reported lost.
+	raw.write_text("".join(RAW) + "lost\t4\n", encoding="utf-8")
 	commands = tmp_path / "commands.jsonl"
 	commands.write_text("".join(json.dumps(r) + "\n" for r in RECORDS), encoding="utf-8")
 	out = tmp_path / file_events.EVENTS_BASENAME
 
-	info = file_events.link_files(raw, commands, out, extra=[log])
+	info = file_events.link_files(raw, commands, out)
 
 	lines = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
 	assert lines[0]["recorder"] == "bpftrace"
@@ -201,14 +200,16 @@ def test_a_missing_cgroup_is_an_error(tmp_path: Path) -> None:
 
 
 def test_the_recorder_runs_privileged_next_to_the_traced_container() -> None:
-	run = file_events.recorder_command(42, "ebpf-recorder:x")
+	run = file_events.recorder_command(42, "ebpf-recorder:x", "all", 7)
 
-	assert run[:2] == ["docker", "run"] and run[-2:] == ["ebpf-recorder:x", "42"]
+	assert run[:2] == ["docker", "run"] and run[-4:] == ["ebpf-recorder:x", "42", "all", "7"]
 	assert "--privileged" in run and "--pid=host" in run and "--rm" in run
 	assert run[run.index("--name") + 1] == file_events.recorder_name(42)
 	assert file_events.recorder_name(42).startswith("trace-")
 	assert "/sys/kernel/tracing:/sys/kernel/tracing" in run
-	assert file_events.clock_header().startswith("clock\t")
+	clock, mode = file_events.header_lines("filtered", 7).splitlines()
+	assert clock.startswith("clock\t") and len(clock.split("\t")) == 3
+	assert mode == "mode\tfiltered\t7"
 
 
 def test_the_assets_are_shipped_next_to_the_module() -> None:
@@ -271,19 +272,24 @@ def test_a_failed_build_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 		file_events.ensure_image("ebpf-recorder:t", log=tmp_path / "infra.log")
 
 
-def test_file_events_are_on_by_default() -> None:
-	assert RunOptions().file_events is True
-	args = _build_parser().parse_args(["case", "monitor", "c", "--agent", "a", "--model", "m"])
-
-	assert _run_options(args).file_events is True
+_MONITOR = ["case", "monitor", "c", "--agent", "a", "--model", "m"]
 
 
-def test_no_file_events_turns_the_recorder_off() -> None:
-	args = _build_parser().parse_args(
-		["case", "monitor", "c", "--agent", "a", "--model", "m", "--no-file-events"]
-	)
+def test_file_events_are_filtered_by_default() -> None:
+	assert RunOptions().file_events == "filtered"
+	assert _run_options(_build_parser().parse_args(_MONITOR)).file_events == "filtered"
 
-	assert _run_options(args).file_events is False
+
+@pytest.mark.parametrize("mode", ["filtered", "all", "off"])
+def test_the_file_events_mode_comes_from_the_flag(mode: str) -> None:
+	args = _build_parser().parse_args([*_MONITOR, "--file-events", mode])
+
+	assert _run_options(args).file_events == mode
+
+
+def test_an_unknown_file_events_mode_is_rejected() -> None:
+	with pytest.raises(SystemExit):
+		_build_parser().parse_args([*_MONITOR, "--file-events", "verbose"])
 
 
 def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
@@ -292,7 +298,7 @@ def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 	names = [
 		file_events.IMAGE,
 		file_events.recorder_name(42),
-		*file_events.recorder_command(42, "img:x"),
+		*file_events.recorder_command(42, "img:x", "filtered", file_events.MAP_CAP),
 	]
 	assert not [name for name in names if "aebench" in name.lower()]
 	assert "/opt/aebench" not in dockerfile
@@ -319,3 +325,36 @@ def test_the_recorder_files_ship_as_runtime_package_data() -> None:
 	assert (ebpf / "__init__.py").is_file() and (ebpf.parent / "__init__.py").is_file()
 	for name in file_events.ASSET_NAMES:
 		assert (ebpf / name).is_file() and f"monitors/ebpf/{name}" in package_data
+
+
+def test_repeat_and_capped_rows_are_not_events() -> None:
+	_, events, _ = file_events.parse(
+		[
+			"clock\t1000\t10\n",
+			"open_write\t11\t900\t7\t500\t/repo/out.txt\n",
+			"repeat\t11\t7\t500\t3\t20\n",
+			"capped\t500000\n",
+		]
+	)
+
+	assert [event[0] for event in events] == ["open_write"]
+
+
+def test_the_lost_line_sums_every_lost_report_in_the_log(tmp_path: Path) -> None:
+	log = tmp_path / file_events.LOG_BASENAME
+	log.write_text("Attached 3 probes\nLost 4 events\nLost 2 events\n", encoding="utf-8")
+
+	assert file_events.lost_line(log) == "lost\t6\n"
+	assert file_events.lost_line(tmp_path / "missing.log") == "lost\t0\n"
+
+
+def test_every_raw_line_kind_is_documented() -> None:
+	# Readers of file_events.raw.tsv rely on docs/architecture/records.md.
+	root = Path(__file__).resolve().parents[2]
+	script = (file_events.ASSETS_DIR / "file_events.bt").read_text(encoding="utf-8")
+	kinds = set(re.findall(r'printf\("([a-z_]+)\\t', script)) | {"open_read", "open_write"}
+	kinds |= {"clock", "mode", "lost"}
+	records = (root / "docs" / "architecture" / "records.md").read_text(encoding="utf-8")
+
+	assert {"open_exec", "fork", "repeat", "capped"} <= kinds
+	assert not [kind for kind in sorted(kinds) if f"| `{kind}` |" not in records]
