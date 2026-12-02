@@ -2,6 +2,7 @@
 and that the recorder image and command are built from the packaged assets."""
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -377,3 +378,15 @@ def test_the_lost_line_sums_every_lost_report_in_the_log(tmp_path: Path) -> None
 
 	assert file_events.lost_line(log) == "lost\t6\n"
 	assert file_events.lost_line(tmp_path / "missing.log") == "lost\t0\n"
+
+
+def test_every_raw_line_kind_is_documented() -> None:
+	# Readers of file_events.raw.tsv rely on docs/architecture/records.md.
+	root = Path(__file__).resolve().parents[2]
+	script = (file_events.ASSETS_DIR / "file_events.bt").read_text(encoding="utf-8")
+	kinds = set(re.findall(r'printf\("([a-z_]+)\\t', script)) | {"open_read", "open_write"}
+	kinds |= {"clock", "mode", "lost"}
+	records = (root / "docs" / "architecture" / "records.md").read_text(encoding="utf-8")
+
+	assert {"open_exec", "fork", "repeat", "capped"} <= kinds
+	assert not [kind for kind in sorted(kinds) if f"| `{kind}` |" not in records]
