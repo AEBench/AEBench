@@ -21,6 +21,7 @@ from models import (
 	CaseRunResult,
 	CaseStatus,
 	CommandMonitorInfo,
+	FileEventsInfo,
 	OracleFailureMode,
 	OracleResult,
 	OracleStatus,
@@ -35,6 +36,7 @@ from models import (
 from prompting import build_prompt_bundle
 from sources import prepare_workspace
 from task_loader import compose_task_text, read_instruction_text
+from trace_viewer.exporter import environment_secrets
 from trajectory_audit.judge import OpenAIResponsesJudge
 from trajectory_audit.service import AuditService
 from utils import safe_name
@@ -48,7 +50,7 @@ from .agent_runner import (
 	prepare_agent_support_dir,
 	run_agent,
 )
-from .agents import AgentDefinition, load_agent
+from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secrets
 from .backend import BenchRuntime, get_runtime
 from .cases import task_from_case
 from .monitoring import (
@@ -57,11 +59,13 @@ from .monitoring import (
 	RUNTIME_SOCKET_DIR,
 	BrokerProcess,
 	WorkdirSnapshotTarget,
+	capture_final_workspace,
 	check_system_files,
 	check_tracked_files,
 	install_shim,
 	verify_monitoring,
 )
+from .monitors.ebpf.recorder import LOG_BASENAME, RAW_BASENAME, FileEventsRecorder
 from .oracle_runner import DirectOracleRunner
 from .reporting import (
 	append_run_result,
@@ -111,6 +115,8 @@ class _CaseRunner:
 		self.session: RunSession | None = None
 		self.monitor: BrokerProcess | None = None
 		self.monitor_info: CommandMonitorInfo | None = None
+		self.file_events: FileEventsRecorder | None = None
+		self.file_events_info: FileEventsInfo | None = None
 		self.task_context = ""
 
 		self.error: str | None = None
@@ -121,6 +127,7 @@ class _CaseRunner:
 		self._monitor_cleanup_done = False
 		self._tracked_files_checked = False
 		self._system_files_checked = False
+		self._final_workspace_captured = False
 
 	def prepare_case(self) -> None:
 		self.case_root = self.case_dir.expanduser().resolve()
@@ -326,10 +333,12 @@ class _CaseRunner:
 			check_agent_requirements(self.agent_definition, self.runtime)
 			if self.monitor is not None:
 				install_shim(self.runtime)
+				self._start_file_events()
 				# Verifies monitoring before starting the agent; a broken shell shim,
 				# socket mount, or permission setup could otherwise go unnoticed,
 				# leaving the run with an empty trace.
 				verify_monitoring(self.runtime, self.monitor)
+				self._check_file_events()
 				if self.workdir_snapshots:
 					# Snapshot 0: the workspace before the agent touches it. Also proves
 					# the broker can snapshot before any agent time is spent.
@@ -390,6 +399,7 @@ class _CaseRunner:
 			# Stopping the runtime ensures the agent can no longer modify them.
 			self._check_tracked_files()
 			self._check_system_files()
+			self._capture_final_workspace()
 
 			if (
 				self.task.runtime.mode == RuntimeMode.DOCKER
@@ -487,6 +497,7 @@ class _CaseRunner:
 		# The container is removed after a failed, timed out or interrupted agent
 		# run, but the workspace remains on the host until cleanup_workspace().
 		self._check_tracked_files()
+		self._capture_final_workspace()
 
 		if self.interrupted is not None:
 			if self.options.cleanup_workspace and self.workspace_root is not None:
@@ -593,6 +604,7 @@ class _CaseRunner:
 				run_token=monitor.trace_dir.name,
 				trace_path=str(monitor.trace_path),
 				command_count=monitor.command_count(),
+				in_flight_at_stop=monitor.in_flight_count(),
 				workdir_snapshots=snapshots,
 			)
 			if snapshots is not None:
@@ -609,6 +621,65 @@ class _CaseRunner:
 			self._record_error(f"{type(exc).__name__} tearing down command monitoring: {exc}")
 		finally:
 			self._monitor_cleanup_done = True
+		self._finish_file_events()
+
+	def _start_file_events(self) -> None:
+		"""Starts the eBPF file recorder on the agent's container; never fails the run."""
+		monitor = self.monitor
+		if monitor is None:
+			return
+		if self.options.file_events == "off":
+			self.file_events_info = FileEventsInfo(status="disabled")
+			return
+		container = getattr(self.runtime, "container_id", None)
+		if container is None:
+			self._file_events_unavailable("the runtime has no Docker container")
+			return
+		recorder = FileEventsRecorder(
+			monitor.trace_dir / RAW_BASENAME,
+			log_path=monitor.trace_dir / LOG_BASENAME,
+			build_log=self.paths.infra_log_path,
+			mode=self.options.file_events,
+		)
+		# Set first, so an interrupt during start still stops the container.
+		self.file_events = recorder
+		try:
+			recorder.start(container)
+		except Exception as exc:
+			self.file_events = None
+			try:
+				recorder.stop()
+			except Exception:
+				logger.warning("failed to stop the eBPF file recorder", exc_info=True)
+			self._file_events_unavailable(f"{type(exc).__name__}: {exc}")
+
+	def _file_events_unavailable(self, reason: str) -> None:
+		logger.warning("not recording file events: %s", reason)
+		self.file_events_info = FileEventsInfo(status="unavailable", reason=reason)
+
+	def _check_file_events(self) -> None:
+		# The monitoring probe ran a shell, so its exec should be recorded.
+		if self.file_events is not None and not self.file_events.saw_exec():
+			logger.warning("the eBPF file recorder saw no exec of the monitoring probe")
+
+	def _finish_file_events(self) -> None:
+		"""Stops the recorder and summarizes its raw record."""
+		recorder, self.file_events = self.file_events, None
+		if recorder is not None:
+			try:
+				recorder.stop()
+				self.file_events_info = recorder.summary()
+			except Exception as exc:
+				logger.warning("recording file events failed", exc_info=True)
+				self.file_events_info = FileEventsInfo(
+					status="failed",
+					reason=f"{type(exc).__name__}: {exc}",
+					raw_path=str(recorder.raw_path),
+				)
+		if self.monitor_info is not None and self.file_events_info is not None:
+			self.monitor_info = self.monitor_info.model_copy(
+				update={"file_events": self.file_events_info}
+			)
 
 	def _check_tracked_files(self) -> None:
 		"""Compares the artifact's tracked files with their pre- agent run version."""
@@ -638,6 +709,33 @@ class _CaseRunner:
 			return
 		if check is not None and self.monitor_info is not None:
 			self.monitor_info = self.monitor_info.model_copy(update={"system_files": check})
+
+	def _capture_final_workspace(self) -> None:
+		"""Saves the workspace the agent left, as a diff and an archive, before the oracle runs."""
+		monitor = self.monitor
+		if monitor is None or self.workspace is None or self._final_workspace_captured:
+			return
+		self._final_workspace_captured = True
+		try:
+			captured = capture_final_workspace(
+				self.workspace, monitor.trace_dir, self._agent_secrets()
+			)
+		except Exception:
+			logger.warning("failed to capture the final workspace", exc_info=True)
+			return
+		if captured is not None and self.monitor_info is not None:
+			self.monitor_info = self.monitor_info.model_copy(update={"final_content": captured})
+
+	def _agent_secrets(self) -> dict[str, str]:
+		"""The trace viewer's host secrets plus those the agent declares, by name."""
+		secrets = environment_secrets()
+		try:
+			declared = resolve_secrets(self.agent_definition)
+		except AgentConfigError:
+			declared = {}
+		# As short values would redact unrelated text, the viewer's 8-character floor applies.
+		secrets.update({name: value for name, value in declared.items() if len(value) >= 8})
+		return secrets
 
 	def _record_error(self, message: str) -> None:
 		self.error = f"{self.error}; {message}" if self.error else message
@@ -673,6 +771,7 @@ class _CaseRunner:
 					handle.write("\n" + traceback.format_exc())
 			finally:
 				self._monitor_cleanup_done = True
+		self._finish_file_events()
 
 		if not self._agent_support_cleanup_done and self.agent_support_dir is not None:
 			try:

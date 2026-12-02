@@ -19,7 +19,7 @@ from constants import (
 	TOOL_OUTPUT_DIRNAME,
 	TRANSCRIPT_BASENAME,
 )
-from models import CaseRunResult, PromptBundle, RunResult, RuntimeInfo
+from models import CaseRunResult, FileEventsInfo, PromptBundle, RunResult, RuntimeInfo
 from utils import safe_name
 
 
@@ -153,6 +153,11 @@ def write_task_report(report_path: Path, result: RunResult, agent_summary: str) 
 		f"- Agent reasoning effort: `{result.agent.reasoning_effort or 'default'}`",
 		f"- Agent exit code: `{result.agent.exit_code}`",
 		f"- Agent messages: `{result.agent.message_count}`",
+		*(
+			[f"- Commands running at monitor stop: `{result.command_monitor.in_flight_at_stop}`"]
+			if result.command_monitor
+			else []
+		),
 	]
 	tracked = result.command_monitor.tracked_files if result.command_monitor else None
 	if tracked is not None:
@@ -167,6 +172,11 @@ def write_task_report(report_path: Path, result: RunResult, agent_summary: str) 
 				f"- Mode changed: `{tracked.mode_changed_count}`",
 				f"- Diff: `{tracked.diff_path}`",
 			]
+		)
+	final = result.command_monitor.final_content if result.command_monitor else None
+	if final is not None:
+		lines.append(
+			f"- Final diff: `{final.diff_path}` (`{final.files}` files, `{final.omitted}` omitted)"
 		)
 	system = result.command_monitor.system_files if result.command_monitor else None
 	if system is not None:
@@ -197,10 +207,19 @@ def write_task_report(report_path: Path, result: RunResult, agent_summary: str) 
 				f"- Index: `{snapshots.index_path}`",
 			]
 		)
+	events = result.command_monitor.file_events if result.command_monitor else None
+	if events is not None:
+		lines.extend(["", "## File Events", "", f"- {file_events_status(events)}"])
 	if result.error:
 		lines.extend(["", "## Error", "", result.error])
 	lines.extend(["", "## Agent Summary", "", agent_summary])
 	report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def file_events_status(info: FileEventsInfo) -> str:
+	if info.status == "recorded":
+		return f"recorded `{info.events}` events (`{info.lost}` lost) in `{info.raw_path}`"
+	return f"{info.status}" + (f": {info.reason}" if info.reason else "")
 
 
 def write_benchmark_outputs(

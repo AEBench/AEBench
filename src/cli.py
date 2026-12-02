@@ -9,7 +9,7 @@ from config import AppState, resolve_settings
 from evaluator.loader import load_case_spec
 from evaluator.registry import resolve_case_dir
 from log import configure_logging
-from models import OracleFailureMode, RunOptions
+from models import FILE_EVENTS_MODES, OracleFailureMode, RunOptions
 from project_config import load_project_config
 from runtime.oracle_runner import DirectOracleRunner
 
@@ -178,6 +178,16 @@ def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 			"and the snapshots are kept there after the run."
 		),
 	)
+	parser.add_argument(
+		"--file-events",
+		choices=FILE_EVENTS_MODES,
+		default="filtered",
+		help=(
+			"Record the container's file, exec and fork events with eBPF "
+			"(file_events.raw.tsv in the monitor directory): filtered (default) drops "
+			"repeats and pseudo-files in the kernel, all keeps every event, off records none."
+		),
+	)
 
 
 def cli_main(argv: list[str] | None = None) -> int:
@@ -321,6 +331,10 @@ def _case_run(args: argparse.Namespace) -> int:
 				f"{system.python_startup_count} Python startup hooks, {system.etc_count} in /etc "
 				f"({system.diff_path})"
 			)
+		if monitor.file_events is not None:
+			from runtime.reporting import file_events_status
+
+			print(f"File events: {file_events_status(monitor.file_events)}")
 		if monitor.workdir_snapshots is not None:
 			snapshots = monitor.workdir_snapshots
 			print(
@@ -539,6 +553,7 @@ def _run_options(args: argparse.Namespace) -> RunOptions:
 		monitor_commands=bool(getattr(args, "monitor_commands", False)) or trajectory_audit,
 		monitor_socket_root=getattr(args, "socket_dir", None),
 		workdir_snapshots=bool(getattr(args, "workdir_snapshots", False)),
+		file_events=getattr(args, "file_events", "filtered"),
 		trajectory_audit=trajectory_audit,
 		oracle_fail_fast=bool(getattr(args, "oracle_fail_fast", False)),
 	)
