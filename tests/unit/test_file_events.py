@@ -139,7 +139,7 @@ def test_a_path_with_a_tab_and_a_quote_is_kept_whole() -> None:
 
 
 def test_lost_events_are_counted() -> None:
-	header = rows([*RAW, "Lost 12 events\n", "Lost 3 events\n"])[0]
+	header = rows([*RAW, "lost\t15\n"])[0]
 
 	assert header["lost"] == 15
 
