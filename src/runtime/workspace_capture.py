@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 # The artifact's files as they were before the agent ran, and how they compare
 # afterwards. Both live in the trace directory, which is never mounted into the
-# agent's container. monitor.py mirrors TRACKED_FILES_BASENAME.
+# agent's container. The aeshell broker mirrors TRACKED_FILES_BASENAME.
 TRACKED_FILES_BASENAME = "tracked_files.json"
 TRACKED_FILES_DIFF_BASENAME = "tracked_files_diff.json"
 
