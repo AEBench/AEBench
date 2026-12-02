@@ -109,8 +109,9 @@ class _Fakes:
 				return None
 
 		class FakeRecorder:
-			def __init__(self, raw_path: Path, **_kwargs: Any) -> None:
+			def __init__(self, raw_path: Path, **kwargs: Any) -> None:
 				self.raw_path = raw_path
+				self.mode = kwargs.get("mode")
 				fakes.recorders.append(self)
 
 			def start(self, container: str) -> None:
@@ -200,6 +201,7 @@ def test_a_monitored_run_records_file_events_by_default(
 	assert monitor is not None and monitor.file_events is not None
 	assert monitor.file_events.status == "recorded"
 	assert monitor.file_events.events == 5
+	assert fakes.recorders[0].mode == "filtered"
 	raw = Path(fakes.recorders[0].raw_path)
 	assert raw.name == "file_events.raw.tsv"
 	assert raw.parent == Path(monitor.trace_path).parent
@@ -256,12 +258,12 @@ def test_the_recorder_is_stopped_when_the_run_is_interrupted(
 	assert fakes.before("broker-stop", "recorder-stop")
 
 
-def test_no_file_events_never_starts_the_recorder(
+def test_file_events_off_never_starts_the_recorder(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 	fakes = _Fakes(monkeypatch)
 
-	result = _run(tmp_path, file_events=False)
+	result = _run(tmp_path, file_events="off")
 
 	assert result.status == CaseStatus.SUCCESS
 	assert fakes.recorders == []

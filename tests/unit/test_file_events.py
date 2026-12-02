@@ -203,9 +203,9 @@ def test_a_missing_cgroup_is_an_error(tmp_path: Path) -> None:
 
 
 def test_the_recorder_runs_privileged_next_to_the_traced_container() -> None:
-	run = file_events.recorder_command(42, "ebpf-recorder:x")
+	run = file_events.recorder_command(42, "ebpf-recorder:x", "all")
 
-	assert run[:2] == ["docker", "run"] and run[-2:] == ["ebpf-recorder:x", "42"]
+	assert run[:2] == ["docker", "run"] and run[-3:] == ["ebpf-recorder:x", "42", "all"]
 	assert "--privileged" in run and "--pid=host" in run and "--rm" in run
 	assert run[run.index("--name") + 1] == file_events.recorder_name(42)
 	assert file_events.recorder_name(42).startswith("trace-")
@@ -303,19 +303,24 @@ def test_recorder_stop_reports_incomplete_recordings(
 	assert recorder.raw_path.read_text(encoding="utf-8") == "partial trace"
 
 
-def test_file_events_are_on_by_default() -> None:
-	assert RunOptions().file_events is True
-	args = _build_parser().parse_args(["case", "monitor", "c", "--agent", "a", "--model", "m"])
-
-	assert _run_options(args).file_events is True
+_MONITOR = ["case", "monitor", "c", "--agent", "a", "--model", "m"]
 
 
-def test_no_file_events_turns_the_recorder_off() -> None:
-	args = _build_parser().parse_args(
-		["case", "monitor", "c", "--agent", "a", "--model", "m", "--no-file-events"]
-	)
+def test_file_events_are_filtered_by_default() -> None:
+	assert RunOptions().file_events == "filtered"
+	assert _run_options(_build_parser().parse_args(_MONITOR)).file_events == "filtered"
 
-	assert _run_options(args).file_events is False
+
+@pytest.mark.parametrize("mode", ["filtered", "all", "off"])
+def test_the_file_events_mode_comes_from_the_flag(mode: str) -> None:
+	args = _build_parser().parse_args([*_MONITOR, "--file-events", mode])
+
+	assert _run_options(args).file_events == mode
+
+
+def test_an_unknown_file_events_mode_is_rejected() -> None:
+	with pytest.raises(SystemExit):
+		_build_parser().parse_args([*_MONITOR, "--file-events", "verbose"])
 
 
 def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
@@ -324,7 +329,7 @@ def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 	names = [
 		file_events.IMAGE,
 		file_events.recorder_name(42),
-		*file_events.recorder_command(42, "img:x"),
+		*file_events.recorder_command(42, "img:x", "filtered"),
 	]
 	assert not [name for name in names if "aebench" in name.lower()]
 	assert "/opt/aebench" not in dockerfile
