@@ -245,3 +245,13 @@ def test_the_aeshell_monitor_ships_from_the_monitors_package() -> None:
 	builder = dockerfile.split(" AS shim-builder", 1)[1].split("\nFROM ", 1)[0]
 	assert "COPY src/runtime/monitors/aeshell/shim ./" in builder
 	assert not (root / "src" / "runtime" / "monitoring.py").exists()
+
+
+def test_the_runtime_doc_names_the_broker_s_snapshot_frame_numbers() -> None:
+	# docs/architecture/runtime.md shows the frames the snapshot hook exchanges.
+	doc = (Path(__file__).resolve().parents[2] / "docs/architecture/runtime.md").read_text(
+		encoding="utf-8"
+	)
+
+	assert f"frame {recorder.WORKDIR_SNAPSHOT_FRAME} WORKDIR_SNAPSHOT " in doc
+	assert f"frame {recorder.WORKDIR_SNAPSHOT_DONE_FRAME} WORKDIR_SNAPSHOT_DONE " in doc
