@@ -39,13 +39,13 @@ def _require_docker_and_images() -> None:
 			pytest.skip(f"image {image} is not built or pulled")
 
 
-def _record(tmp_path: Path, mode: str) -> list[list[str]]:
+def _record(tmp_path: Path, mode: str, **options: int) -> list[list[str]]:
 	name = f"file-events-test-{uuid.uuid4().hex[:8]}"
 	subprocess.run(
 		["docker", "run", "-d", "--name", name, _TARGET_IMAGE, "sleep", "300"], check=True
 	)
 	raw = tmp_path / f"{mode}.tsv"
-	recorder = FileEventsRecorder(raw, build_log=tmp_path / "build.log", mode=mode)
+	recorder = FileEventsRecorder(raw, build_log=tmp_path / "build.log", mode=mode, **options)
 	try:
 		recorder.start(name)
 		subprocess.run(["docker", "exec", name, "bash", "-c", _WORKLOAD], check=True)
@@ -71,6 +71,9 @@ def test_filtered_drops_host_helpers_pseudo_files_and_library_reads(tmp_path: Pa
 	assert not [r for r in opens if r[0] == "open_read" and r[5] == "/etc/ld.so.cache"]
 	assert len([r for r in opens if r[5] == "/etc/hostname"]) == 50
 	assert len([r for r in rows if r[0] == "fork"]) >= 50
+	# The shell opened /tmp/probe twice; only its first open is printed.
+	assert len([r for r in opens if r[5] == "/tmp/probe"]) == 1
+	assert not [r for r in rows if r[0].startswith("@")]
 
 
 def test_all_keeps_pseudo_files_and_library_reads(tmp_path: Path) -> None:
@@ -79,3 +82,10 @@ def test_all_keeps_pseudo_files_and_library_reads(tmp_path: Path) -> None:
 	assert [r for r in opens if r[5].startswith("/proc/")]
 	assert [r for r in opens if r[0] == "open_read" and r[5].startswith(_LIBRARY_READS)]
 	assert len([r for r in opens if r[5] == "/etc/hostname"]) == 50
+	assert len([r for r in opens if r[5] == "/tmp/probe"]) > 1
+
+
+def test_repeats_print_again_once_the_seen_map_is_full(tmp_path: Path) -> None:
+	opens = _opens(_record(tmp_path, "filtered", map_cap=1))
+
+	assert len([r for r in opens if r[5] == "/tmp/probe"]) > 1
