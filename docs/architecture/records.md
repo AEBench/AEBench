@@ -8,8 +8,8 @@ record it writes keeps this format.
 
 Written by the eBPF recorder (`src/runtime/monitors/ebpf/`) into the run's
 monitor directory, next to `commands.jsonl`. One event per line, tab-separated,
-the kind first. After the run, the runner links the events to the commands of
-`commands.jsonl` in `file_events.jsonl` (see "Joining with commands.jsonl").
+the kind first. The recorder does not link events to commands; a reader joins
+them with `commands.jsonl` itself (see "Joining with commands.jsonl").
 
 | Kind | Fields after the kind | Meaning |
 | --- | --- | --- |

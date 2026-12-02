@@ -218,7 +218,7 @@ def write_task_report(report_path: Path, result: RunResult, agent_summary: str) 
 
 def file_events_status(info: FileEventsInfo) -> str:
 	if info.status == "recorded":
-		return f"recorded `{info.events}` events (`{info.lost}` lost) in `{info.path}`"
+		return f"recorded `{info.events}` events (`{info.lost}` lost) in `{info.raw_path}`"
 	return f"{info.status}" + (f": {info.reason}" if info.reason else "")
 
 
