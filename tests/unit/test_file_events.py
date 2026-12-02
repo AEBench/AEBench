@@ -201,9 +201,9 @@ def test_a_missing_cgroup_is_an_error(tmp_path: Path) -> None:
 
 
 def test_the_recorder_runs_privileged_next_to_the_traced_container() -> None:
-	run = file_events.recorder_command(42, "ebpf-recorder:x", "all")
+	run = file_events.recorder_command(42, "ebpf-recorder:x", "all", 7)
 
-	assert run[:2] == ["docker", "run"] and run[-3:] == ["ebpf-recorder:x", "42", "all"]
+	assert run[:2] == ["docker", "run"] and run[-4:] == ["ebpf-recorder:x", "42", "all", "7"]
 	assert "--privileged" in run and "--pid=host" in run and "--rm" in run
 	assert run[run.index("--name") + 1] == file_events.recorder_name(42)
 	assert file_events.recorder_name(42).startswith("trace-")
@@ -297,7 +297,7 @@ def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 	names = [
 		file_events.IMAGE,
 		file_events.recorder_name(42),
-		*file_events.recorder_command(42, "img:x", "filtered"),
+		*file_events.recorder_command(42, "img:x", "filtered", file_events.MAP_CAP),
 	]
 	assert not [name for name in names if "aebench" in name.lower()]
 	assert "/opt/aebench" not in dockerfile
