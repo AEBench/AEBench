@@ -18,11 +18,16 @@ FIELDS = {
 	"open_read": OPEN,
 	"open_write": OPEN,
 	"open_exec": OPEN,
+	"fork": (
+		"ns",
+		*("parent host pid", "parent container pid", "parent start ns"),
+		*("child host pid", "child container pid", "child start ns"),
+	),
 	"capped": ("map cap",),
 	"lost": ("count",),
 }
 TEXT = ("mode", "path")
-TYPES = {"open_read": "read", "open_write": "write", "open_exec": "exec"}
+TYPES = {"open_read": "read", "open_write": "write", "open_exec": "exec", "fork": "fork"}
 READ = "read"
 PATH_WIDTH = 80
 MIN_WIDTH = 4
@@ -33,7 +38,7 @@ COLUMNS = (
 	("PID", 7, "<"),
 	("PROGRAM", 10, "<"),
 )
-GROUP_ORDER = ("write", "exec", "read")
+GROUP_ORDER = ("write", "exec", "read", "fork")
 READ_ROWS = 10
 RULE_WIDTH = 79
 
@@ -69,7 +74,22 @@ def load(path):
 			other.append((number, raw))
 			continue
 		kind, f = parsed
-		if kind in TYPES:
+		if kind == "fork":
+			# A fork is an event of the parent; the child is what it made.
+			key = (f["parent container pid"], f["parent start ns"])
+			child = (f["child container pid"], f["child start ns"])
+			events.append(
+				{
+					"line": number,
+					"kind": kind,
+					"type": "fork",
+					"f": f,
+					"key": key,
+					"what": f"pid {child[0]}",
+					"child": child,
+				}
+			)
+		elif kind in TYPES:
 			key = (f["container pid"], f["process start ns"])
 			events.append(
 				{
@@ -85,12 +105,16 @@ def load(path):
 			meta.append((number, kind, f))
 	clock = next((f for _, kind, f in meta if kind == "clock"), None)
 	events.sort(key=lambda e: (e["f"]["ns"], e["line"]))
-	running = {}  # the program each process last ran, by then
+	# The program each process last ran, by then, and the fork that made it.
+	running, parent = {}, {}
 	for i, e in enumerate(events, 1):
 		e["n"] = i
 		if e["type"] == "exec":
 			running[e["key"]] = e["what"]
 		e["program"] = running.get(e["key"])
+		e["parent"] = parent.get(e["key"])
+		if e["type"] == "fork":
+			running[e["child"]], parent[e["child"]] = e["program"], e
 		e["t"] = (clock["wall ns"] + e["f"]["ns"] - clock["monotonic ns"]) / 1e9 if clock else None
 	return meta, events, other
 
@@ -139,8 +163,9 @@ def summary(meta, events, other):
 	"""The closing line: how many events, the recorder's mode, whether its map filled, and what it lost."""
 	found = {kind: f for _, kind, f in meta}
 	mode = found.get("mode")
+	forks = sum(e["type"] == "fork" for e in events)
 	parts = [
-		f"{len(events)} events",
+		f"{len(events) - forks} file events, {forks} forks",
 		f"mode {flat(mode['mode'])}, map cap {mode['map cap']}" if mode else "no mode line",
 	]
 	if "capped" in found:
@@ -175,8 +200,15 @@ def headline(key, group):
 	times = [e["t"] for e in group if e["t"] is not None]
 	span = f"{clock(min(times), False)} -> {clock(max(times), False)}" if times else "-"
 	tally = "  ".join(plural(sum(e["type"] == k for e in group), k) for k in GROUP_ORDER)
-	program = f" {flat(group[-1]['program'])}" if group[-1]["program"] else ""
-	return f"pid {key[0]}{program}  {span}  {tally}"
+	return f"pid {key[0]}{program_of(group[-1])}{child_of(group[-1]['parent'])}  {span}  {tally}"
+
+
+def program_of(e):
+	return f" {flat(e['program'])}" if e["program"] else ""
+
+
+def child_of(fork):
+	return f", child of pid {fork['key'][0]}{program_of(fork)}" if fork else ""
 
 
 def expanded(meta, events, other, width):
