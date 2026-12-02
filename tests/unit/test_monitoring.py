@@ -220,3 +220,13 @@ def test_verify_fails_when_the_swapped_shell_is_broken(tmp_path: Path) -> None:
 def test_command_count_is_zero_before_the_broker_writes_anything(tmp_path: Path) -> None:
 	broker = BrokerProcess(trace_dir=tmp_path, workspace_dir=tmp_path, socket_root=tmp_path)
 	assert broker.command_count() == 0
+
+
+def test_the_runtime_doc_names_the_broker_s_snapshot_frame_numbers() -> None:
+	# docs/architecture/runtime.md shows the frames the snapshot hook exchanges.
+	doc = (Path(__file__).resolve().parents[2] / "docs/architecture/runtime.md").read_text(
+		encoding="utf-8"
+	)
+
+	assert f"frame {monitoring.WORKDIR_SNAPSHOT_FRAME} WORKDIR_SNAPSHOT " in doc
+	assert f"frame {monitoring.WORKDIR_SNAPSHOT_DONE_FRAME} WORKDIR_SNAPSHOT_DONE " in doc
