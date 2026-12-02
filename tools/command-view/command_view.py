@@ -635,11 +635,26 @@ def verbose(nodes, width, base):
 VIEWS = {"compact": compact, "expanded": expanded, "verbose": verbose}
 
 
+def recorded_logs(run_dir):
+	"""The logs a run's result.jsonl names: its trace_path, then <case>/monitor/<run_token>/commands.jsonl."""
+	try:
+		rows = (run_dir / "result.jsonl").read_text(encoding="utf-8").splitlines()
+		monitor = as_dict(as_dict(json.loads(rows[-1])).get("command_monitor")) if rows else {}
+	except (OSError, ValueError, RecursionError):
+		return []
+	logs = []
+	if trace := as_str(monitor.get("trace_path")):
+		logs.append(Path(trace))
+	if (token := as_str(monitor.get("run_token"))) and Path(token).name == token:
+		logs.append(run_dir.parent / "monitor" / token / LOG)
+	return logs
+
+
 def find_log(path):
-	"""commands.jsonl itself, or the one in a monitor folder or next to a run folder."""
+	"""commands.jsonl itself, the one in a monitor folder or next to a run folder, or the one a run's result names."""
 	if path.is_file():
 		return path
-	for candidate in (path / LOG, path / "monitor" / LOG, path.parent / "monitor" / LOG):
+	for candidate in (path / LOG, path / "monitor" / LOG, path.parent / "monitor" / LOG, *recorded_logs(path)):
 		if candidate.is_file():
 			return candidate
 	return None
@@ -665,7 +680,7 @@ def emit(rows):
 
 def main(argv=None):
 	parser = argparse.ArgumentParser(description=__doc__)
-	parser.add_argument("path", help=f"a monitor {LOG} file, its monitor folder, or the run folder next to it")
+	parser.add_argument("path", help=f"a monitor {LOG} file, its monitor folder, or a run folder")
 	group = parser.add_mutually_exclusive_group()
 	for mode in VIEWS:
 		group.add_argument(f"--{mode}", action="store_const", dest="mode", const=mode)
