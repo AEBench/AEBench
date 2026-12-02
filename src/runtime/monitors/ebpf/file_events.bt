@@ -1,6 +1,12 @@
 #!/usr/bin/env bpftrace
 // File, exec and fork events of one container, one tab-separated line each.
-// Usage: bpftrace file_events.bt <cgroup id of the container>
+// Usage: bpftrace file_events.bt <cgroup id of the container> <filtered|all>
+//
+// filtered (the default) drops, for opens and execs: the container's host-side
+// helpers (container pid 0, e.g. runc for docker exec), pseudo-files (/proc,
+// /sys, /dev except /dev/shm), and reads of system libraries, the loader cache
+// and locale data. Writes and execs elsewhere, and forks, are always kept.
+// all keeps every event of the container.
 //
 // Every line starts with: kind, monotonic ns, host pid, container pid,
 // process start (ns since boot). Paths come last, so a tab inside one is kept.
@@ -13,19 +19,39 @@ fentry:security_file_open /cgroup == $1 && !(args.file->f_mode & 0x2000000)/
 {
 	$f = args.file;
 	$task = curtask->group_leader;
-	printf("%s\t%llu\t%d\t%d\t%llu\t%s\n",
-		($f->f_mode & 2) ? "open_write" : "open_read",
-		nsecs, pid, $task->thread_pid->numbers[1].nr, $task->start_boottime,
-		path($f->f_path));
+	$nspid = $task->thread_pid->numbers[1].nr;
+	$path = path($f->f_path);
+	$write = $f->f_mode & 2;
+	$keep = 1;
+	if (str($2) != "all") {
+		if ($nspid == 0 || strncmp($path, "/proc/", 6) == 0 || strncmp($path, "/sys/", 5) == 0) {
+			$keep = 0;
+		}
+		if (strncmp($path, "/dev/", 5) == 0 && strncmp($path, "/dev/shm/", 9) != 0) {
+			$keep = 0;
+		}
+		if (!$write && (strncmp($path, "/usr/lib/", 9) == 0 || strncmp($path, "/usr/lib64/", 11) == 0
+				|| strncmp($path, "/lib/", 5) == 0 || strncmp($path, "/lib64/", 7) == 0
+				|| strncmp($path, "/usr/share/locale/", 18) == 0
+				|| strncmp($path, "/etc/ld.so.cache", 16) == 0)) {
+			$keep = 0;
+		}
+	}
+	if ($keep) {
+		printf("%s\t%llu\t%d\t%d\t%llu\t%s\n", $write ? "open_write" : "open_read",
+			nsecs, pid, $nspid, $task->start_boottime, $path);
+	}
 }
 
 // A process runs a new program; its pid and start time stay the same.
 tracepoint:sched:sched_process_exec /cgroup == $1/
 {
 	$task = curtask->group_leader;
-	printf("open_exec\t%llu\t%d\t%d\t%llu\t%s\n",
-		nsecs, pid, $task->thread_pid->numbers[1].nr, $task->start_boottime,
-		str(args.filename));
+	$nspid = $task->thread_pid->numbers[1].nr;
+	if (str($2) == "all" || $nspid != 0) {
+		printf("open_exec\t%llu\t%d\t%d\t%llu\t%s\n",
+			nsecs, pid, $nspid, $task->start_boottime, str(args.filename));
+	}
 }
 
 // A new process (not a thread) starts: its parent at fork time, then the child.
