@@ -125,14 +125,9 @@ class _Fakes:
 			def stop(self) -> None:
 				events.append("recorder-stop")
 
-			def link(self, commands_path: Path) -> FileEventsInfo:
-				events.append(f"recorder-link:{commands_path.name}")
-				return FileEventsInfo(
-					status="recorded",
-					raw_path=str(self.raw_path),
-					path=str(self.raw_path.parent / "file_events.jsonl"),
-					events=5,
-				)
+			def summary(self) -> FileEventsInfo:
+				events.append("recorder-summary")
+				return FileEventsInfo(status="recorded", raw_path=str(self.raw_path), events=5)
 
 		class StubOracleRunner:
 			def execute(self, _case_root: Path, **_kwargs: Any) -> OracleResult:
@@ -191,10 +186,11 @@ def test_a_monitored_run_records_file_events_by_default(
 	# Started on the agent's container once it exists, before the probe shell runs.
 	assert fakes.before("container-start", "recorder-start:c0ffee")
 	assert fakes.before("recorder-start:c0ffee", "shim-probe")
-	# Stopped and linked once the broker has written all of commands.jsonl.
-	assert fakes.before("broker-stop", "recorder-stop")
-	assert fakes.before("recorder-stop", "recorder-link:commands.jsonl")
-	assert fakes.before("recorder-link:commands.jsonl", "container-stop")
+	# Stopped, then summarized from its own raw file; never linked to commands.jsonl.
+	assert fakes.before("recorder-stop", "recorder-summary")
+	assert fakes.before("recorder-summary", "container-stop")
+	assert not [event for event in fakes.events if "link" in event]
+	assert "path" not in FileEventsInfo.model_fields
 	assert fakes.events.count("recorder-stop") == 1
 
 	monitor = result.runtime_result.command_monitor
@@ -241,8 +237,7 @@ def test_the_recorder_is_stopped_when_setup_fails(
 
 	assert result.status == CaseStatus.ERROR
 	assert "agent" not in fakes.events
-	assert fakes.before("broker-stop", "recorder-stop")
-	assert fakes.before("recorder-stop", "recorder-link:commands.jsonl")
+	assert fakes.before("recorder-stop", "recorder-summary")
 
 
 def test_the_recorder_is_stopped_when_the_run_is_interrupted(
