@@ -167,6 +167,22 @@ def test_a_monitor_folder_or_the_run_folder_next_to_it_finds_the_log(run, tmp_pa
 	command_view.main([str(tmp_path / "case" / "run")])
 
 
+def test_a_run_folder_finds_the_log_its_result_names_under_the_case_monitor_folder(run, tmp_path, capsys):
+	"""aebench writes <case>/<stamp>/result.jsonl and the log to <case>/monitor/<run_token>/commands.jsonl."""
+	direct = run(OLD)
+	trace = tmp_path / "case" / "monitor" / "9f2c1ab4"
+	trace.mkdir(parents=True)
+	(tmp_path / "commands.jsonl").rename(trace / "commands.jsonl")
+	(tmp_path / "stream").rename(trace / "stream")
+	stamp = tmp_path / "case" / "2026-11-25_03-18-00_000000"
+	stamp.mkdir()
+	# The trace_path the run recorded is gone once the runs are copied elsewhere; the token still finds the log.
+	result = {"id": "case", "command_monitor": {"run_token": "9f2c1ab4", "trace_path": "/moved/commands.jsonl"}}
+	(stamp / "result.jsonl").write_text(json.dumps(result) + "\n")
+	command_view.main([str(stamp)])
+	assert capsys.readouterr().out.splitlines() == direct
+
+
 def test_a_missing_log_is_a_one_line_error(tmp_path):
 	with pytest.raises(SystemExit) as exit:
 		command_view.main([str(tmp_path / "nowhere")])
