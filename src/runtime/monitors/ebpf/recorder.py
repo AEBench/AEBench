@@ -2,26 +2,21 @@
 
 The recorder is bpftrace running file_events.bt in its own
 privileged container next to the agent's (never inside it), filtered to the
-agent container's cgroup. Its raw lines are then linked to the commands of
-commands.jsonl, giving file_events.jsonl.
-
-A process is (container pid, start in clock ticks). Each event goes to the
-nearest command that owns its process or an ancestor at fork time: the
-shim, its bash.real child, or an orphan it adopted.
+agent container's cgroup. Its raw lines are the run's record; linking them to
+the commands of commands.jsonl is left to the trajectory analysis.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import signal
 import subprocess
 import threading
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from pathlib import Path
-from typing import IO, Any
+from typing import IO
 
 from models import FileEventsInfo
 
@@ -34,7 +29,6 @@ CGROUP_ROOT = Path("/sys/fs/cgroup")
 
 RAW_BASENAME = "file_events.raw.tsv"
 LOG_BASENAME = "file_events.recorder.log"
-EVENTS_BASENAME = "file_events.jsonl"
 
 ATTACH_TIMEOUT_SECONDS = 60.0
 STOP_TIMEOUT_SECONDS = 30.0
@@ -44,17 +38,8 @@ DOCKER_TIMEOUT_SECONDS = 60.0
 # repeats are printed again. Below the script's max_map_keys.
 MAP_CAP = 500_000
 
-# The kernel's /proc/<pid>/stat start time is start_boottime in USER_HZ ticks.
-NS_PER_TICK = 10_000_000
-# Raw kinds, and the event_type each is written as; the reader of file_events.jsonl
-# counts close_write (and moves) as writes and every other type as a read.
-EVENT_TYPES = {"open_write": "close_write", "open_read": "access", "open_exec": "open_exec"}
-FILE_KINDS = tuple(EVENT_TYPES)
-SKIPPED_PREFIXES = ("/proc/", "/sys/", "/dev/")
-
-Process = tuple[int, int]
-# A line of commands.jsonl, or of file_events.jsonl.
-Record = dict[str, Any]
+# Raw line kinds of a file open or a program run; the other kinds are fork and clock.
+FILE_KINDS = ("open_write", "open_read", "open_exec")
 
 
 def image_tag(assets_dir: Path = ASSETS_DIR) -> str:
@@ -271,61 +256,17 @@ class FileEventsRecorder:
 			self._process = None
 			self.name = None
 
-	def link(self, commands_path: Path) -> FileEventsInfo:
-		"""Writes file_events.jsonl next to the raw file."""
-		return link_files(
-			self.raw_path,
-			commands_path,
-			self.raw_path.with_name(EVENTS_BASENAME),
-		)
+	def summary(self) -> FileEventsInfo:
+		"""What the stopped recorder wrote, counted from its raw file and log."""
+		return summarize(self.raw_path)
 
 
-def link_files(raw_path: Path, commands_path: Path, out_path: Path) -> FileEventsInfo:
-	"""Links a raw file to the commands of commands_path, writing out_path."""
-	records: list[Record] = []
-	if commands_path.is_file():
-		with commands_path.open(encoding="utf-8") as handle:
-			records = [json.loads(line) for line in handle if line.strip()]
-	header: Record = {}
-	count = 0
-	with (
-		raw_path.open(encoding="utf-8", errors="replace") as raw,
-		out_path.open("w", encoding="utf-8") as out,
-	):
-		for row in link(raw, records):
-			if "recorder" in row:
-				header = row
-			else:
-				count += 1
-			out.write(json.dumps(row) + "\n")
-	return FileEventsInfo(
-		status="recorded",
-		raw_path=str(raw_path),
-		path=str(out_path),
-		events=count,
-		lost=int(header.get("lost", 0)),
-	)
-
-
-def process(nspid: str, start_ns: str) -> Process:
-	return int(nspid), int(start_ns) // NS_PER_TICK
-
-
-def owners(records: Iterable[Record]) -> dict[Process, str]:
-	"""Each process a command record names, mapped to its command_id."""
-	found: dict[Process, str] = {}
-	for record in records:
-		if record.get("event") == "start" or "command_id" not in record:
-			continue
-		cid = record["command_id"]
-		pairs = [(record.get("pid"), record.get("start_ticks"))]
-		pairs.append((record.get("child_pid"), record.get("child_start_ticks")))
-		pairs += [(o.get("pid"), o.get("start_ticks")) for o in record.get("orphans") or ()]
-		for pid, ticks in pairs:
-			if pid is not None and ticks is not None:
-				# A shim's own processes win over another command's orphan list.
-				found.setdefault((int(pid), int(ticks)), cid)
-	return found
+def summarize(raw_path: Path) -> FileEventsInfo:
+	"""File and exec events of a raw file, and the events it records as lost."""
+	with raw_path.open(encoding="utf-8", errors="replace") as handle:
+		_, events, lost = parse(handle)
+	files = sum(1 for fields in events if fields[0] != "fork")
+	return FileEventsInfo(status="recorded", raw_path=str(raw_path), events=files, lost=lost)
 
 
 def parse(lines: Iterable[str]) -> tuple[tuple[int, int] | None, list[list[str]], int]:
@@ -349,46 +290,3 @@ def parse(lines: Iterable[str]) -> tuple[tuple[int, int] | None, list[list[str]]
 		elif kind == "lost":
 			lost += int(line.split("\t")[1])
 	return clock, events, lost
-
-
-def link(raw: Iterable[str], records: Iterable[Record]) -> Iterator[Record]:
-	"""A header line, then one row per (command, path, event type)."""
-	clock, events, lost = parse(raw)
-	owner = owners(records)
-	parent: dict[Process, Process] = {}
-	for fields in events:
-		if fields[0] == "fork":
-			parent[process(fields[6], fields[7])] = process(fields[3], fields[4])
-
-	def command_of(proc: Process) -> str | None:
-		seen = set()
-		while proc not in seen:
-			if proc in owner:
-				return owner[proc]
-			seen.add(proc)
-			if proc not in parent:
-				return None
-			proc = parent[proc]
-		return None
-
-	yield {"recorder": "bpftrace", "lost": lost, "events": len(events)}
-	kept = set()
-	for kind, mono, host_pid, nspid, start, path in (f for f in events if f[0] != "fork"):
-		# Container pid 0: a host-side helper in the cgroup, such as runc for docker exec.
-		if nspid == "0" or not path.startswith("/") or path.startswith(SKIPPED_PREFIXES):
-			continue
-		proc = process(nspid, start)
-		cid = command_of(proc)
-		key = (cid or proc, path, kind)
-		if key in kept:
-			continue
-		kept.add(key)
-		t = None if clock is None else (clock[0] + int(mono) - clock[1]) / 1e9
-		yield {
-			"t": t,
-			"event_type": EVENT_TYPES[kind],
-			"path": path,
-			"command_id": cid,
-			"pid": proc[0],
-			"host_pid": int(host_pid),
-		}

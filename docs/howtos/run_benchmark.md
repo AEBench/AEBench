@@ -238,8 +238,7 @@ Workdir snapshots: 214 taken (212 before tool calls, 0 failed, final ok) in /mnt
 `aebench case monitor` also records the container's file opens, program runs
 and process forks with eBPF, from a recorder container next to the agent's
 (never inside it). The events land in `file_events.raw.tsv` in the monitor
-directory, linked to the agent's commands in `file_events.jsonl`, and the run
-prints how many were recorded and lost.
+directory, and the run prints how many were recorded and lost.
 
 - `--file-events filtered` (default) drops pseudo-files, system-library reads and
   a process's repeated opens for reading in the kernel; `all` keeps every event;
