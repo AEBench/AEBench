@@ -139,11 +139,14 @@ def test_forks_are_listed_and_name_each_process_parent(run):
 
 def test_repeats_are_shown_next_to_the_open_they_follow(run):
 	# make read a.c three more times; a repeat of no printed open (its open was lost) is no event.
-	repeats = line("repeat", ns(2.0), 41, MAKE[2], 3, ns(4.5)) + line(
-		"repeat", ns(9), 41, MAKE[2], 2, ns(9.5)
+	repeats = (
+		line("repeat", ns(2.0), 41, MAKE[2], 3, ns(4.5))
+		+ line("repeat", ns(9), 41, MAKE[2], 2, ns(9.5))
+		+ line("repeat", ns(1.25), 41, MAKE[2], 1, ns(1.5))
 	)
 	raw = START + EVENTS + repeats + line("lost", 1)
 	out = run(raw)
+	assert out[5].endswith("/repo/build/a.o  (+1 repeat, last 10:00:01.500)")
 	assert (
 		out[6]
 		== "    6  10:00:02.000  read   41       make        /repo/src/a.c  (+3 repeats, last 10:00:04.500)"
