@@ -80,6 +80,9 @@ or the probe fails, the run errors out rather than continuing unmonitored.
   status, duration, and the names (never the values) of environment variables
 - `stream/<command-id>/{stdout,stderr}.log`: what each command wrote
 - `broker.log`: the broker's own output
+- `trace_meta.json`, and `workdir_snapshots.jsonl` with workdir snapshots
+
+[records.md](records.md) documents the fields of each record.
 
 The trace sits beside the run output directories rather than inside one, so
 `RunResult.command_monitor` carries the token that links a run to its trace.
