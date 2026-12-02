@@ -11,6 +11,11 @@
 // Once <map cap> keys are kept, new keys are not remembered, so their repeats
 // are printed again. all keeps every event of the container.
 //
+// When the recorder stops, filtered mode adds, for each key opened again:
+//   repeat  first ns  container pid  process start  repeats  last ns
+// (first ns, pid and start identify the printed open), and "capped <map cap>"
+// if the cap was reached.
+//
 // Every line starts with: kind, monotonic ns, host pid, container pid,
 // process start (ns since boot). Paths come last, so a tab inside one is kept.
 // The container pid is read at pid-namespace level 1 (one level below the host).
@@ -24,6 +29,7 @@ config = { max_map_keys = 1100000 }
 // which they also carry, has changed value between versions (1 << 24 in 7.0).
 fentry:security_file_open /cgroup == $1 && !(args.file->f_mode & 0x20000000)/
 {
+	$now = nsecs;  // once, so a repeat row's first time matches the printed open
 	$f = args.file;
 	$task = curtask->group_leader;
 	$nspid = $task->thread_pid->numbers[1].nr;
@@ -50,14 +56,18 @@ fentry:security_file_open /cgroup == $1 && !(args.file->f_mode & 0x20000000)/
 		$ino = $f->f_inode->i_ino;
 		if (@seen[$nspid, $start, $dev, $ino, $write] != 0) {
 			$keep = 0;
+			@repeats[$nspid, $start, $dev, $ino, $write] += 1;
+			@last[$nspid, $start, $dev, $ino, $write] = $now;
 		} else if (@keys < $3) {
-			@seen[$nspid, $start, $dev, $ino, $write] = nsecs;
+			@seen[$nspid, $start, $dev, $ino, $write] = $now;
 			@keys = @keys + 1;
+		} else {
+			@capped = 1;
 		}
 	}
 	if ($keep) {
 		printf("%s\t%llu\t%d\t%d\t%llu\t%s\n", $write ? "open_write" : "open_read",
-			nsecs, pid, $nspid, $task->start_boottime, $path);
+			$now, pid, $nspid, $task->start_boottime, $path);
 	}
 }
 
@@ -82,9 +92,19 @@ fentry:wake_up_new_task /cgroup == $1 && args.p->pid == args.p->tgid/
 		$child->tgid, $child->thread_pid->numbers[1].nr, $child->start_boottime);
 }
 
-// Maps are bpftrace's own state, not events: keep them out of the output.
+// Summary rows, then clear the maps: bpftrace would otherwise print them.
 END
 {
+	for ($kv : @repeats) {
+		printf("repeat\t%llu\t%d\t%llu\t%llu\t%llu\n",
+			@seen[$kv.0], $kv.0.0, $kv.0.1, $kv.1, @last[$kv.0]);
+	}
+	if (@capped) {
+		printf("capped\t%d\n", $3);
+	}
 	clear(@seen);
 	clear(@keys);
+	clear(@repeats);
+	clear(@last);
+	clear(@capped);
 }
