@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from runtime import monitoring
-from runtime.monitoring import SYSTEM_FILES_DIFF_BASENAME, check_system_files
+from runtime import workspace_capture
+from runtime.workspace_capture import SYSTEM_FILES_DIFF_BASENAME, check_system_files
 
 _DOCKER_DIFF = """\
 C /usr
@@ -38,7 +38,7 @@ def _fake_docker(
 			cmd, returncode, stdout=stdout, stderr="no such container"
 		)
 
-	monkeypatch.setattr(monitoring.subprocess, "run", run)
+	monkeypatch.setattr(workspace_capture.subprocess, "run", run)
 	return calls
 
 
