@@ -46,10 +46,8 @@ from utils import safe_name
 
 from .agent_runner import (
 	RUNTIME_SUPPORT_DIR,
-	RUNTIME_TOOL_HOOKS_DIR,
 	check_agent_requirements,
 	clear_agent_support_dir,
-	install_workdir_snapshot_hook,
 	prepare_agent_runtime,
 	prepare_agent_support_dir,
 	run_agent,
@@ -57,17 +55,9 @@ from .agent_runner import (
 from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secrets
 from .backend import BenchRuntime, get_runtime
 from .cases import task_from_case
-from .monitors.aeshell.recorder import (
-	COMMAND_SOCKET_BASENAME,
-	REAL_SHELL_PATH,
-	RUNTIME_SOCKET_DIR,
-	BrokerProcess,
-	WorkdirSnapshotTarget,
-	install_shim,
-	verify_monitoring,
-)
-from .monitors.aeshell.shell_monitor import AeshellMonitor
-from .monitors.base import Monitor
+from .monitors.aeshell.recorder import WorkdirSnapshotTarget
+from .monitors.aeshell.shell_monitor import AeshellMonitor, snapshot_hook_setup
+from .monitors.base import AgentSetup, Monitor
 from .monitors.ebpf.monitor import FileEventsMonitor
 from .oracle_runner import DirectOracleRunner
 from .reporting import (
@@ -107,8 +97,8 @@ class _CaseRunner:
 		self.options = options
 		self.monitor_commands = options.monitor_commands or options.trajectory_audit
 		self.workdir_snapshots = options.workdir_snapshots
-		# Runtime path of the tool hook settings, set when workdir snapshots install the hook.
-		self.tool_hook_settings: str | None = None
+		# What the active monitors add to the agent's container and launch.
+		self.agent_setup = AgentSetup()
 		self.save_path = save_path
 		self.on_output_dir = on_output_dir
 
@@ -117,11 +107,14 @@ class _CaseRunner:
 		self.agent_support_dir: Path | None = None
 		self.runtime: BenchRuntime | None = None
 		self.session: RunSession | None = None
-		self.monitor: BrokerProcess | None = None
-		# Where the monitor writes; recorded in the run metadata before the agent starts.
+		# The active monitors, in the order they are driven (see _select_monitors).
+		self.monitors: list[Monitor] = []
+		# The command monitor: the audit reads its trace, and the workspace is
+		# captured beside it.
+		self.monitor: AeshellMonitor | None = None
+		# Where the monitors write; recorded in the run metadata before the agent starts.
 		self.monitor_dir: Path | None = None
 		self.monitor_info: CommandMonitorInfo | None = None
-		self.file_events: FileEventsMonitor | None = None
 		self.task_context = ""
 
 		self.error: str | None = None
@@ -129,7 +122,6 @@ class _CaseRunner:
 		self._pipeline_failed = False
 		self._runtime_cleanup_done = False
 		self._agent_support_cleanup_done = False
-		self._monitor_cleanup_done = False
 		self._tracked_files_checked = False
 		self._system_files_checked = False
 		self._final_workspace_captured = False
@@ -267,46 +259,14 @@ class _CaseRunner:
 				workspace=str(self.workspace),
 			)
 
-			# Bound before the container starts, so no shell can ever reach a
-			# socket that is not yet listening.
-			if self.monitor_commands:
-				run_token = secrets.token_hex(4)
-				self.monitor_dir = monitor_trace_dir(
-					self.case.id,
-					root=self.case_runs_root,
-					run_token=run_token,
-				)
-				self.monitor = BrokerProcess(
-					trace_dir=self.monitor_dir,
-					workspace_dir=self.workspace,
-					socket_root=self._monitor_socket_root(),
-					workdir_snapshots=(
-						WorkdirSnapshotTarget(
-							subvolume=self.workspace_root,
-							snapshot_dir=self.workspace_root.parent / SNAPSHOTS_DIRNAME,
-						)
-						if self.workdir_snapshots
-						else None
-					),
-				)
-				self.monitor.start()
+			self._prepare_monitors()
 			self._write_run_metadata(image)
+			socket_mount = self.agent_setup.socket_mount
+			hooks_mount = self.agent_setup.tool_hooks_mount
 
 			summary_path = self.workspace / SUMMARY_BASENAME_TEMPLATE.format(
 				safe_id=safe_name(self.case.id)
 			)
-
-			# Written before the container starts, which mounts it read-only. Kept out
-			# of the support directory, which the container mounts writable.
-			host_tool_hooks_dir: Path | None = None
-			if self.workdir_snapshots:
-				host_tool_hooks_dir = self.workspace_root.parent / TOOL_HOOKS_DIRNAME
-				self.tool_hook_settings = install_workdir_snapshot_hook(
-					self.agent_definition,
-					host_tool_hooks_dir,
-					RUNTIME_TOOL_HOOKS_DIR,
-					runtime_socket_path=f"{RUNTIME_SOCKET_DIR}/{COMMAND_SOCKET_BASENAME}",
-				)
 
 			self.session = RunSession(
 				run_spec=self.task,
@@ -327,34 +287,21 @@ class _CaseRunner:
 				task_paths=self.paths,
 				summary_path=summary_path,
 				runtime_backend=self.runtime,
-				host_command_socket_dir=(None if self.monitor is None else self.monitor.socket_dir),
-				runtime_command_socket_dir=(None if self.monitor is None else RUNTIME_SOCKET_DIR),
-				host_tool_hooks_dir=host_tool_hooks_dir,
-				runtime_tool_hooks_dir=(
-					None if host_tool_hooks_dir is None else RUNTIME_TOOL_HOOKS_DIR
-				),
+				host_command_socket_dir=None if socket_mount is None else socket_mount[0],
+				runtime_command_socket_dir=None if socket_mount is None else socket_mount[1],
+				host_tool_hooks_dir=None if hooks_mount is None else hooks_mount[0],
+				runtime_tool_hooks_dir=None if hooks_mount is None else hooks_mount[1],
 			)
 
 			self.runtime.prepare(self.session)
 			prepare_agent_runtime(self.runtime)
 			check_agent_requirements(self.agent_definition, self.runtime)
-			if self.monitor is not None:
-				install_shim(self.runtime)
-				self.file_events = FileEventsMonitor(
-					self.monitor.trace_dir,
-					mode=self.options.file_events,
-					build_log=self.paths.infra_log_path,
-				)
-				self.file_events.start(self.runtime)
-				# Verifies monitoring before starting the agent; a broken shell shim,
-				# socket mount, or permission setup could otherwise go unnoticed,
-				# leaving the run with an empty trace.
-				verify_monitoring(self.runtime, self.monitor)
-				self.file_events.verify(self.runtime)
-				if self.workdir_snapshots:
-					# Snapshot 0: the workspace before the agent touches it. Also proves
-					# the broker can snapshot before any agent time is spent.
-					self.monitor.request_workdir_snapshot("initial")
+			# Every monitor starts before any verifies, so the file-events recorder
+			# sees the shell the aeshell probe runs.
+			for monitor in self.monitors:
+				monitor.start(self.runtime)
+			for monitor in self.monitors:
+				monitor.verify(self.runtime)
 			self.prepare_finished = datetime.now(timezone.utc)
 		except (KeyboardInterrupt, SystemExit) as exc:
 			self.interrupted = exc
@@ -391,8 +338,8 @@ class _CaseRunner:
 					runtime_support_dir=session.runtime_agent_support_dir,
 					timeout_seconds=self.task.runtime.timeout_ms / 1000,
 					output_path=self.paths.runner_log_path,
-					shell_path=(REAL_SHELL_PATH if self.monitor is not None else "bash"),
-					tool_hook_settings=self.tool_hook_settings,
+					shell_path=self.agent_setup.shell_path or "bash",
+					tool_hook_settings=self.agent_setup.tool_hook_settings,
 				)
 			finally:
 				self.agent_finished = datetime.now(timezone.utc)
@@ -649,6 +596,7 @@ class _CaseRunner:
 		trace_dir = monitor_trace_dir(
 			self.case.id, root=self.case_runs_root, run_token=secrets.token_hex(4)
 		)
+		self.monitor_dir = trace_dir
 		commands = AeshellMonitor(
 			trace_dir=trace_dir,
 			workspace=cast(Path, self.workspace),
@@ -670,46 +618,27 @@ class _CaseRunner:
 		)
 		return [commands, file_events]
 
-	def _finish_monitoring(self) -> None:
-		"""Stops the broker. Runs from a finally block, so it never raises."""
-		monitor = self.monitor
-		if monitor is None or self._monitor_cleanup_done:
-			return
-		try:
-			try:
-				monitor.stop()
-			except Exception:
-				logger.warning("failed to stop the command broker", exc_info=True)
-			snapshots = monitor.workdir_snapshots_info()
-			self.monitor_info = CommandMonitorInfo(
-				# The trace directory is keyed by the token.
-				run_token=monitor.trace_dir.name,
-				trace_path=str(monitor.trace_path),
-				command_count=monitor.command_count(),
-				in_flight_at_stop=monitor.in_flight_count(),
-				workdir_snapshots=snapshots,
+	def _prepare_monitors(self) -> None:
+		"""Selects the run's monitors and prepares each, before the container exists."""
+		# Set first, so cleanup aborts a monitor whose prepare fails.
+		self.monitors = self._select_monitors()
+		self.monitor = next((m for m in self.monitors if isinstance(m, AeshellMonitor)), None)
+		for monitor in self.monitors:
+			self.agent_setup = self.agent_setup.combine(monitor.prepare())
+		if self.workdir_snapshots and self.monitor is None:
+			# Only RunOptions built outside the CLI get here. As before, the hook is
+			# installed with no broker to answer it.
+			hooks_dir = cast(Path, self.workspace_root).parent / TOOL_HOOKS_DIRNAME
+			self.agent_setup = self.agent_setup.combine(
+				snapshot_hook_setup(self.agent_definition, hooks_dir)
 			)
-			if snapshots is not None:
-				# Snapshots fail closed: the hook stops the agent rather than let a
-				# tool run unsnapshotted, so a gap means the run is incomplete.
-				if monitor.stop_error is not None:
-					self._record_error(monitor.stop_error)
-				if snapshots.failed_count:
-					self._record_error(
-						f"{snapshots.failed_count} workdir snapshot(s) failed; see "
-						f"{snapshots.index_path}"
-					)
-		except BaseException as exc:
-			self._record_error(f"{type(exc).__name__} tearing down command monitoring: {exc}")
-		finally:
-			self._monitor_cleanup_done = True
-		self._finish_file_events()
 
-	def _finish_file_events(self) -> None:
-		"""Stops the eBPF file recorder, which never fails the run, and adds its summary."""
-		if self.file_events is not None:
-			self.file_events.stop()
-			self.monitor_info = self.file_events.report(self.monitor_info)
+	def _finish_monitoring(self) -> None:
+		"""Stops every monitor after the agent ran and collects its summary; never raises."""
+		for monitor in self.monitors:
+			for error in monitor.stop():
+				self._record_error(error)
+			self.monitor_info = monitor.report(self.monitor_info)
 
 	def _check_tracked_files(self) -> None:
 		"""Compares the artifact's tracked files with their pre- agent run version."""
@@ -785,23 +714,19 @@ class _CaseRunner:
 			finally:
 				self._runtime_cleanup_done = True
 
-		if not self._monitor_cleanup_done and self.monitor is not None:
+		for monitor in self.monitors:
 			# Reached when the run failed or was interrupted before the agent
-			# finished. The container may already be deleted, so only the
-			# broker and its socket are released (but not the shell).
+			# finished; a monitor that already stopped does nothing.
 			try:
-				self.monitor.stop()
+				monitor.abort()
 			except Exception as exc:
-				cleanup_error = f"{type(exc).__name__} stopping the command broker: {exc}"
+				cleanup_error = f"{type(exc).__name__} stopping the {monitor.name}: {exc}"
 				self.error = f"{self.error}; {cleanup_error}" if self.error else cleanup_error
 				with self.paths.infra_log_path.open(
 					"a",
 					encoding="utf-8",
 				) as handle:
 					handle.write("\n" + traceback.format_exc())
-			finally:
-				self._monitor_cleanup_done = True
-		self._finish_file_events()
 
 		if not self._agent_support_cleanup_done and self.agent_support_dir is not None:
 			try:
