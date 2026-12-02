@@ -14,7 +14,7 @@ import pytest
 
 from cli import _build_parser, _run_options
 from models import RunOptions
-from runtime import file_events
+from runtime.monitors.ebpf import recorder as file_events
 
 if sys.version_info >= (3, 11):
 	import tomllib
@@ -320,9 +320,7 @@ def test_no_file_events_turns_the_recorder_off() -> None:
 
 def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 	# Agents with the host Docker socket can list containers, images and their commands.
-	dockerfile = (Path(file_events.__file__).parent / "ebpf_recorder" / "Dockerfile").read_text(
-		encoding="utf-8"
-	)
+	dockerfile = (file_events.ASSETS_DIR / "Dockerfile").read_text(encoding="utf-8")
 	names = [
 		file_events.IMAGE,
 		file_events.recorder_name(42),
@@ -335,7 +333,7 @@ def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 def test_only_the_recorder_image_installs_bpftrace() -> None:
 	# The recorder runs next to the agent's container; a tracer inside the agent
 	# image is unused and tells the agent it may be traced.
-	root = Path(file_events.__file__).parents[2]
+	root = Path(__file__).resolve().parents[2]
 	agent_image = (root / "Dockerfile").read_text(encoding="utf-8")
 	recorder_image = (file_events.ASSETS_DIR / "Dockerfile").read_text(encoding="utf-8")
 	assert "bpftrace" not in agent_image

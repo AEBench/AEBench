@@ -1,6 +1,6 @@
 """Records the file, exec and fork events of a run's container with eBPF.
 
-The recorder is bpftrace running ebpf_recorder/file_events.bt in its own
+The recorder is bpftrace running file_events.bt in its own
 privileged container next to the agent's (never inside it), filtered to the
 agent container's cgroup. Its raw lines are then linked to the commands of
 commands.jsonl, giving file_events.jsonl.
@@ -28,7 +28,7 @@ from models import FileEventsInfo
 
 logger = logging.getLogger(__name__)
 
-ASSETS_DIR = Path(__file__).parent / "ebpf_recorder"
+ASSETS_DIR = Path(__file__).parent
 ASSET_NAMES = ("Dockerfile", "file_events.bt")
 IMAGE = "ebpf-recorder"
 CGROUP_ROOT = Path("/sys/fs/cgroup")
