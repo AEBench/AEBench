@@ -11,7 +11,11 @@ from typing import Mapping
 
 import pytest
 
+from models import WorkdirSnapshotsInfo
+from runtime.agent_runner import TOOL_HOOK_SETTINGS
+from runtime.agents import AgentConfig, AgentDefinition, ToolHookFormat
 from runtime.monitors.aeshell import recorder
+from runtime.monitors.aeshell import shell_monitor as aeshell_monitor
 from runtime.monitors.aeshell.recorder import (
 	BROKER_SCRIPT,
 	MAX_SOCKET_PATH_BYTES,
@@ -19,6 +23,7 @@ from runtime.monitors.aeshell.recorder import (
 	REAL_SHELL_PATH,
 	SHIM_IMAGE_PATH,
 	BrokerProcess,
+	WorkdirSnapshotTarget,
 	install_shim,
 	verify_monitoring,
 )
@@ -245,6 +250,156 @@ def test_the_aeshell_monitor_ships_from_the_monitors_package() -> None:
 	builder = dockerfile.split(" AS shim-builder", 1)[1].split("\nFROM ", 1)[0]
 	assert "COPY src/runtime/monitors/aeshell/shim ./" in builder
 	assert not (root / "src" / "runtime" / "monitoring.py").exists()
+
+
+class _FakeBroker:
+	"""Stands in for BrokerProcess, logging what the aeshell monitor asks of it."""
+
+	def __init__(self, *, trace_dir: Path, socket_root: Path, **kwargs: object) -> None:
+		self.trace_dir = trace_dir
+		self.trace_path = trace_dir / "commands.jsonl"
+		self.socket_dir: Path | None = None
+		self.socket_root = socket_root
+		self.workdir_snapshots = kwargs["workdir_snapshots"]
+		self.stop_error: str | None = None
+		self.failed_snapshots = 0
+		self.stop_raises = False
+		self.calls: list[str] = []
+
+	def start(self) -> None:
+		self.calls.append("start")
+		self.socket_dir = self.socket_root / "mon-x"
+
+	def request_workdir_snapshot(self, kind: str) -> None:
+		self.calls.append(f"snapshot:{kind}")
+
+	def stop(self) -> None:
+		self.calls.append("stop")
+		if self.stop_raises:
+			raise OSError("socket directory is busy")
+
+	def command_count(self) -> int:
+		return 3
+
+	def in_flight_count(self) -> int:
+		return 1
+
+	def workdir_snapshots_info(self) -> WorkdirSnapshotsInfo | None:
+		if self.workdir_snapshots is None:
+			return None
+		return WorkdirSnapshotsInfo(
+			index_path=str(self.trace_dir / "workdir_snapshots.jsonl"),
+			snapshot_dir="/snapshots",
+			failed_count=self.failed_snapshots,
+		)
+
+
+def _aeshell(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, snapshots: bool = False
+) -> tuple[aeshell_monitor.AeshellMonitor, FakeRuntime]:
+	runtime = FakeRuntime()
+	monkeypatch.setattr(aeshell_monitor, "BrokerProcess", _FakeBroker)
+	monkeypatch.setattr(
+		aeshell_monitor, "install_shim", lambda _r: runtime.commands.append(["shim"])
+	)
+	monkeypatch.setattr(
+		aeshell_monitor, "verify_monitoring", lambda _r, _b: runtime.commands.append(["probe"])
+	)
+	monitor = aeshell_monitor.AeshellMonitor(
+		trace_dir=tmp_path / "trace" / "t0ken",
+		workspace=tmp_path / "workspace",
+		socket_root=tmp_path / "sockets",
+		workdir_snapshots=(
+			WorkdirSnapshotTarget(subvolume=tmp_path, snapshot_dir=tmp_path / "snapshots")
+			if snapshots
+			else None
+		),
+		agent=AgentDefinition(
+			name="claude",
+			directory=tmp_path,
+			config=AgentConfig(tool_hooks=ToolHookFormat.CLAUDE_CODE),
+		),
+		tool_hooks_dir=tmp_path / "tool-hooks",
+	)
+	return monitor, runtime
+
+
+def test_the_aeshell_monitor_binds_the_broker_then_swaps_and_probes_the_shell(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monitor, runtime = _aeshell(tmp_path, monkeypatch)
+	broker = monitor.broker
+
+	setup = monitor.prepare()
+	# Bound before the container exists; AEBench's own shells bypass the shim.
+	assert broker.calls == ["start"]
+	assert setup.socket_mount == (tmp_path / "sockets" / "mon-x", "/run/cmd")
+	assert setup.shell_path == REAL_SHELL_PATH
+	assert setup.tool_hooks_mount is None and setup.tool_hook_settings is None
+	monitor.start(runtime)
+	monitor.verify(runtime)
+	assert runtime.commands == [["shim"], ["probe"]]
+
+	assert monitor.stop() == []
+	monitor.abort()
+	assert broker.calls == ["start", "stop"]
+	info = monitor.report(None)
+	assert info is not None and info.run_token == "t0ken"
+	assert (info.command_count, info.in_flight_at_stop) == (3, 1)
+	assert info.trace_path == str(tmp_path / "trace" / "t0ken" / "commands.jsonl")
+	assert monitor.trace_path == broker.trace_path
+
+
+def test_the_aeshell_monitor_installs_the_snapshot_hook_and_takes_snapshot_zero(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monitor, runtime = _aeshell(tmp_path, monkeypatch, snapshots=True)
+
+	setup = monitor.prepare()
+	assert setup.tool_hooks_mount == (tmp_path / "tool-hooks", "/run/agent-hooks")
+	assert setup.tool_hook_settings == f"/run/agent-hooks/{TOOL_HOOK_SETTINGS}"
+	assert "/run/cmd/command.sock" in (tmp_path / "tool-hooks" / TOOL_HOOK_SETTINGS).read_text()
+	monitor.start(runtime)
+	monitor.verify(runtime)
+	# Snapshot 0, after the probe proved the broker reachable.
+	assert runtime.commands == [["shim"], ["probe"]]
+	assert monitor.broker.calls == ["start", "snapshot:initial"]
+
+	# Snapshots fail closed, so a failed one is the run's error.
+	monitor.broker.stop_error = "the final workdir snapshot failed; see the broker log"
+	monitor.broker.failed_snapshots = 2
+	errors = monitor.stop()
+	assert errors[0] == "the final workdir snapshot failed; see the broker log"
+	assert errors[1].startswith("2 workdir snapshot(s) failed; see ")
+	info = monitor.report(None)
+	assert info is not None and info.workdir_snapshots is not None
+
+
+def test_the_aeshell_monitor_warns_when_the_broker_fails_to_stop_after_the_agent(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monitor, _runtime = _aeshell(tmp_path, monkeypatch)
+	monitor.prepare()
+	monitor.broker.stop_raises = True
+
+	assert monitor.stop() == []
+	assert monitor.report(None) is not None
+
+
+def test_an_aborted_run_stops_the_broker_once_and_raises_its_failure(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monitor, _runtime = _aeshell(tmp_path, monkeypatch)
+	monitor.prepare()
+	monitor.broker.stop_raises = True
+
+	with pytest.raises(OSError, match="busy"):
+		monitor.abort()
+	monitor.abort()
+	assert monitor.stop() == []
+
+	assert monitor.broker.calls == ["start", "stop"]
+	assert monitor.report(None) is None
 
 
 def test_the_runtime_doc_names_the_broker_s_snapshot_frame_numbers() -> None:
