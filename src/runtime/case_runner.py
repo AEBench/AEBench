@@ -663,12 +663,12 @@ class _CaseRunner:
 			logger.warning("the eBPF file recorder saw no exec of the monitoring probe")
 
 	def _finish_file_events(self) -> None:
-		"""Stops the recorder and links its events, after the broker wrote commands.jsonl."""
+		"""Stops the recorder and summarizes its raw record."""
 		recorder, self.file_events = self.file_events, None
-		if recorder is not None and self.monitor is not None:
+		if recorder is not None:
 			try:
 				recorder.stop()
-				self.file_events_info = recorder.link(self.monitor.trace_path)
+				self.file_events_info = recorder.summary()
 			except Exception as exc:
 				logger.warning("recording file events failed", exc_info=True)
 				self.file_events_info = FileEventsInfo(
