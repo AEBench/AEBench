@@ -194,9 +194,8 @@ def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 		default="filtered",
 		help=(
 			"Record the container's file, exec and fork events with eBPF "
-			"(file_events.raw.tsv and file_events.jsonl in the monitor directory): filtered "
-			"(default) drops repeats and pseudo-files in the kernel, all keeps every event, "
-			"off records none."
+			"(file_events.raw.tsv in the monitor directory): filtered (default) drops "
+			"repeats and pseudo-files in the kernel, all keeps every event, off records none."
 		),
 	)
 
