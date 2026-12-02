@@ -2,7 +2,7 @@
 
 Two things are done here:
 1. `aeshell` stands in for /bin/bash inside the agent container
-2. The broker in `monitor.py` run here as a child process on a per-run socket.
+2. The broker in `broker.py` run here as a child process on a per-run socket.
 """
 
 from __future__ import annotations
@@ -24,21 +24,20 @@ from pathlib import Path
 
 from models import WorkdirSnapshotsInfo
 
-from .backend import BenchRuntime
-from .workspace_capture import write_tracked_files
+from ...backend import BenchRuntime
+from ...workspace_capture import write_tracked_files
 
 logger = logging.getLogger(__name__)
 
-BROKER_SCRIPT = Path(__file__).with_name("shim") / "src" / "monitor.py"
+BROKER_SCRIPT = Path(__file__).with_name("broker.py")
 
-# monitor.py owns a trace's on-disk layout; these mirror its LOG_BASENAME,
+# broker.py owns a trace's on-disk layout; these mirror its LOG_BASENAME,
 # STREAMS_DIRNAME and the basename of its default socket.
 COMMAND_TRACE_BASENAME = "commands.jsonl"
 COMMAND_SOCKET_BASENAME = "command.sock"
 BROKER_LOG_BASENAME = "broker.log"
 # Describes the command trace; written here when the broker starts.
 TRACE_META_BASENAME = "trace_meta.json"
-
 
 # Compiled into the shim (see shim/src/main.rs), so neither the socket path nor
 # the real shell has to appear in the agent's environment: the agent sees the
@@ -54,7 +53,7 @@ MAX_SOCKET_PATH_BYTES = 107
 PROBE_SENTINEL = "SHELL_CHECK_OK"
 
 # Workdir snapshots (`case monitor --workdir-snapshots`). The frame types and the
-# index basename mirror monitor.py's WORKDIR_SNAPSHOT, WORKDIR_SNAPSHOT_DONE and
+# index basename mirror broker.py's WORKDIR_SNAPSHOT, WORKDIR_SNAPSHOT_DONE and
 # WORKDIR_SNAPSHOTS_BASENAME; EXIT_FINAL_SNAPSHOT_FAILED mirrors its exit status.
 WORKDIR_SNAPSHOT_FRAME = 6
 WORKDIR_SNAPSHOT_DONE_FRAME = 7
@@ -70,7 +69,6 @@ _BROKER_STOP_TIMEOUT_SECONDS = 330.0
 _SHIM_INSTALL_TIMEOUT_SECONDS = 60.0
 _PROBE_TIMEOUT_SECONDS = 30.0
 _PROBE_RECORD_TIMEOUT_SECONDS = 10.0
-
 
 # install shim onto /bin/bash
 _INSTALL_SHIM = (
