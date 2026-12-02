@@ -1077,7 +1077,7 @@ async def serve(
 
 
 def main(argv: list[str] | None = None) -> int:
-	parser = argparse.ArgumentParser(prog="monitor.py")
+	parser = argparse.ArgumentParser(prog="broker.py")
 	parser.add_argument("output_dir")
 	parser.add_argument("workspace_dir")
 	parser.add_argument("socket_path", nargs="?", default=SOCKET_PATH)

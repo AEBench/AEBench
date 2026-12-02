@@ -16,8 +16,8 @@ the agent's reach.
 ## Build
 
 ```bash
-cargo build --release --manifest-path src/runtime/shim/Cargo.toml
-# -> src/runtime/shim/target/release/aeshell
+cargo build --release --manifest-path src/runtime/monitors/aeshell/shim/Cargo.toml
+# -> src/runtime/monitors/aeshell/shim/target/release/aeshell
 ```
 
 ## Configuration
@@ -106,7 +106,7 @@ unshare --mount --map-root-user \
 
 ## Broker
 
-The server side is `src/runtime/shim/src/monitor.py`, supervised by
-`src/runtime/monitoring.py`, which runs it as a child process on a per-run
-socket and writes the trace outside the agent's reach. See
+The server side is `src/runtime/monitors/aeshell/broker.py`, supervised by
+`src/runtime/monitors/aeshell/recorder.py`, which runs it as a child process
+on a per-run socket and writes the trace outside the agent's reach. See
 `docs/architecture/runtime.md`.

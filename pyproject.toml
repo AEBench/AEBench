@@ -59,9 +59,9 @@ py-modules = [
 runtime = [
   "agent_support/entry.sh",
   "agent_support/timestamp_lines.py",
+  "monitors/aeshell/broker.py",
   "monitors/ebpf/Dockerfile",
   "monitors/ebpf/file_events.bt",
-  "shim/src/monitor.py",
 ]
 "runtime.builtin_agents" = ["**/*"]
 trace_viewer = ["assets/*"]
