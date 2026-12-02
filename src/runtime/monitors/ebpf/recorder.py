@@ -119,13 +119,13 @@ def recorder_name(cgroup: int) -> str:
 	return f"trace-{cgroup}"
 
 
-def recorder_command(cgroup: int, image: str) -> list[str]:
+def recorder_command(cgroup: int, image: str, mode: str) -> list[str]:
 	"""docker run of the recorder; tracefs is mounted for the tracepoints."""
 	return [
 		*("docker", "run", "--rm", "--name", recorder_name(cgroup)),
 		*("--privileged", "--pid=host"),
 		*("-v", "/sys/kernel/tracing:/sys/kernel/tracing"),
-		*(image, str(cgroup)),
+		*(image, str(cgroup), mode),
 	]
 
 
@@ -139,8 +139,11 @@ class FileEventsRecorder:
 		log_path: Path | None = None,
 		build_log: Path | None = None,
 		assets_dir: Path = ASSETS_DIR,
+		mode: str = "filtered",
 	) -> None:
 		self.raw_path = raw_path
+		# "filtered" or "all", passed to the bpftrace script; "off" never starts a recorder.
+		self.mode = mode
 		self.log_path = log_path or raw_path.with_name(LOG_BASENAME)
 		self.build_log = build_log or self.log_path
 		self.assets_dir = assets_dir
@@ -161,7 +164,7 @@ class FileEventsRecorder:
 		self._raw.write(clock_header())
 		self._raw.flush()
 		self._process = subprocess.Popen(
-			recorder_command(cgroup, tag),
+			recorder_command(cgroup, tag, self.mode),
 			stdin=subprocess.DEVNULL,
 			stdout=self._raw,
 			stderr=subprocess.PIPE,

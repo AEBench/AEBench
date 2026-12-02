@@ -628,7 +628,7 @@ class _CaseRunner:
 		monitor = self.monitor
 		if monitor is None:
 			return
-		if not self.options.file_events:
+		if self.options.file_events == "off":
 			self.file_events_info = FileEventsInfo(status="disabled")
 			return
 		container = getattr(self.runtime, "container_id", None)
@@ -639,6 +639,7 @@ class _CaseRunner:
 			monitor.trace_dir / RAW_BASENAME,
 			log_path=monitor.trace_dir / LOG_BASENAME,
 			build_log=self.paths.infra_log_path,
+			mode=self.options.file_events,
 		)
 		# Set first, so an interrupt during start still stops the container.
 		self.file_events = recorder
