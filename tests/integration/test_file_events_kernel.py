@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from runtime.monitors.ebpf.recorder import FileEventsRecorder, image_tag
+from runtime.monitors.ebpf.recorder import MAP_CAP, FileEventsRecorder, image_tag
 
 _TARGET_IMAGE = "ubuntu:26.04"
 _LIBRARY_READS = ("/usr/lib/", "/usr/lib64/", "/lib/", "/lib64/", "/usr/share/locale/")
@@ -71,6 +71,8 @@ def test_filtered_drops_host_helpers_pseudo_files_and_library_reads(tmp_path: Pa
 	assert not [r for r in opens if r[0] == "open_read" and r[5] == "/etc/ld.so.cache"]
 	assert len([r for r in opens if r[5] == "/etc/hostname"]) == 50
 	assert len([r for r in rows if r[0] == "fork"]) >= 50
+	assert rows[0][0] == "clock" and rows[1] == ["mode", "filtered", str(MAP_CAP)]
+	assert rows[-1] == ["lost", "0"]
 	# The shell opened /tmp/probe twice; only its first open is printed, and the
 	# second is counted in a repeat row keyed by (pid, start, first time).
 	(first,) = [r for r in opens if r[5] == "/tmp/probe"]
