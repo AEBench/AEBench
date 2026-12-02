@@ -356,3 +356,16 @@ def test_the_recorder_files_ship_as_runtime_package_data() -> None:
 	assert (ebpf / "__init__.py").is_file() and (ebpf.parent / "__init__.py").is_file()
 	for name in file_events.ASSET_NAMES:
 		assert (ebpf / name).is_file() and f"monitors/ebpf/{name}" in package_data
+
+
+def test_repeat_and_capped_rows_are_not_events() -> None:
+	_, events, _ = file_events.parse(
+		[
+			"clock\t1000\t10\n",
+			"open_write\t11\t900\t7\t500\t/repo/out.txt\n",
+			"repeat\t11\t7\t500\t3\t20\n",
+			"capped\t500000\n",
+		]
+	)
+
+	assert [event[0] for event in events] == ["open_write"]
