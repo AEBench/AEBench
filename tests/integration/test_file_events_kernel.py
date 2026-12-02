@@ -71,9 +71,13 @@ def test_filtered_drops_host_helpers_pseudo_files_and_library_reads(tmp_path: Pa
 	assert not [r for r in opens if r[0] == "open_read" and r[5] == "/etc/ld.so.cache"]
 	assert len([r for r in opens if r[5] == "/etc/hostname"]) == 50
 	assert len([r for r in rows if r[0] == "fork"]) >= 50
-	# The shell opened /tmp/probe twice; only its first open is printed.
-	assert len([r for r in opens if r[5] == "/tmp/probe"]) == 1
-	assert not [r for r in rows if r[0].startswith("@")]
+	# The shell opened /tmp/probe twice; only its first open is printed, and the
+	# second is counted in a repeat row keyed by (pid, start, first time).
+	(first,) = [r for r in opens if r[5] == "/tmp/probe"]
+	assert [r for r in rows if r[0] == "repeat" and r[1:4] == [first[1], first[3], first[4]]]
+	(repeat,) = [r for r in rows if r[0] == "repeat" and r[1] == first[1]]
+	assert repeat[4] == "1" and int(repeat[5]) > int(first[1])
+	assert not [r for r in rows if r[0] in ("capped",) or r[0].startswith("@")]
 
 
 def test_all_keeps_pseudo_files_and_library_reads(tmp_path: Path) -> None:
@@ -87,6 +91,7 @@ def test_all_keeps_pseudo_files_and_library_reads(tmp_path: Path) -> None:
 
 
 def test_repeats_print_again_once_the_seen_map_is_full(tmp_path: Path) -> None:
-	opens = _opens(_record(tmp_path, "filtered", map_cap=1))
+	rows = _record(tmp_path, "filtered", map_cap=1)
 
-	assert len([r for r in opens if r[5] == "/tmp/probe"]) > 1
+	assert len([r for r in _opens(rows) if r[5] == "/tmp/probe"]) > 1
+	assert ["capped", "1"] in rows
