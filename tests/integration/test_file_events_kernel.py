@@ -82,7 +82,8 @@ def test_all_keeps_pseudo_files_and_library_reads(tmp_path: Path) -> None:
 	assert [r for r in opens if r[5].startswith("/proc/")]
 	assert [r for r in opens if r[0] == "open_read" and r[5].startswith(_LIBRARY_READS)]
 	assert len([r for r in opens if r[5] == "/etc/hostname"]) == 50
-	assert len([r for r in opens if r[5] == "/tmp/probe"]) > 1
+	# Two redirections, two opens: overlayfs's own open of the file beneath is not one.
+	assert len([r for r in opens if r[5] == "/tmp/probe"]) == 2
 
 
 def test_repeats_print_again_once_the_seen_map_is_full(tmp_path: Path) -> None:
