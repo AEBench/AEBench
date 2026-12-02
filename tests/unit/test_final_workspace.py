@@ -11,13 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from runtime import monitoring
-from runtime.monitoring import (
+from runtime import workspace_capture
+from runtime.monitors.aeshell.recorder import TRACE_META_BASENAME, write_trace_meta
+from runtime.workspace_capture import (
 	FINAL_DIFF_BASENAME,
 	FINAL_FILES_BASENAME,
-	TRACE_META_BASENAME,
 	capture_final_workspace,
-	write_trace_meta,
 	write_tracked_files,
 )
 
@@ -158,7 +157,7 @@ def test_the_repository_config_of_the_agent_runs_nothing(tmp_path: Path) -> None
 def test_an_over_cap_file_is_listed_but_left_out_of_the_diff(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monkeypatch.setattr(monitoring, "MAX_DIFF_FILE_BYTES", 1024)
+	monkeypatch.setattr(workspace_capture, "MAX_DIFF_FILE_BYTES", 1024)
 	repo, trace = _workspace(tmp_path)
 	(repo / "data.bin").write_bytes(b"\1" * 4096)
 

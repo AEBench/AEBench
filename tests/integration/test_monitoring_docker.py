@@ -19,7 +19,7 @@ import pytest
 
 from models import RuntimeConfig, RuntimeMode, TaskConfig
 from runtime.backend import DockerRuntime
-from runtime.monitoring import BrokerProcess, install_shim, verify_monitoring
+from runtime.monitors.aeshell.recorder import BrokerProcess, install_shim, verify_monitoring
 
 _IMAGE = "aebench-agent:latest"
 
