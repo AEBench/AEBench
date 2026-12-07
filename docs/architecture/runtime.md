@@ -66,22 +66,29 @@ directory, and never reads another monitor's files. Each one subclasses
 monitors from the run's options (`_select_monitors`): command monitoring turns
 on the aeshell monitor (`monitors/aeshell/monitor.py`, with workdir
 snapshots if asked for), then the eBPF file-events monitor
-(`monitors/ebpf/monitor.py`, its mode set by `--file-events`). It drives them in that
-order, one step at a time:
+(`monitors/ebpf/monitor.py`, its mode set by `--file-events`), then the
+workspace monitor (`monitors/workspace/monitor.py`), which records what the run
+left behind: the tracked files, the final workspace and the container's changed
+system files. It drives them in that order, one step at a time:
 
 | Step | When | On failure |
 | --- | --- | --- |
 | `prepare()` | before the container exists; returns an `AgentSetup` (mounts, the agent's shell, tool hook settings) | fails the run |
 | `start(runtime)` | once the container exists, before any monitor verifies | fails the run |
 | `verify(runtime)` | after every monitor started, before the agent runs | fails the run |
-| `stop()`, then `report(info)` | after the agent exits; `report` adds the monitor's summary to `CommandMonitorInfo` | never raises; returns the errors that make the run incomplete |
+| `stop()` | after the agent exits | never raises; returns the errors that make the run incomplete |
+| `capture(runtime)` | once the agent's container is stopped, before it is snapshotted or removed; also after a failed run, which stops the container first | never raises |
+| `report(info)` | after `capture`; adds the monitor's summary to `CommandMonitorInfo` | |
 | `abort()` | the run failed or was interrupted before `stop()` | recorded as the run's error |
 
-The eBPF monitor never fails the run: it records why in its `FileEventsInfo`
-status instead. To add a monitor, subclass `Monitor`, add what it needs in the
-container to `AgentSetup` (two monitors may not set the same field), select it
-in `_select_monitors`, document its record in [records.md](records.md), and
-add its summary to `CommandMonitorInfo` in `report()`.
+The eBPF and workspace monitors never fail the run: the eBPF monitor records why
+in its `FileEventsInfo` status, and a capture that fails leaves its record out.
+To add a monitor, subclass `Monitor` and define every step (all are abstract,
+so a monitor states what it does at each one, even when that is nothing), add
+what it needs in the container to `AgentSetup` (two monitors may not set the
+same field), select it in `_select_monitors`, document its record in
+[records.md](records.md), and add its summary to `CommandMonitorInfo` in
+`report()`.
 
 ## Command monitoring
 
