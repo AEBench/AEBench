@@ -52,8 +52,8 @@
 //! | `stderr_tty` | `bool`   | stderr is a terminal, so it is not captured        |
 //! | `stdio`    | `[string|null]` | where fds 0, 1 and 2 point, e.g. `pipe:[42]` |
 //! | `t_info`   | `float`    | wall clock when this message was built, in seconds |
-//! | `ppid`, `pgid`, `sid` | `int|null` | from `/proc/self/stat`, container pids |
-//! | `start_ticks` | `int|null` | start time in clock ticks, so a reused pid differs |
+//! | `ppid`, `pgid`, `sid` | `int` | from `/proc/self/stat`, container pids; absent if it cannot be read |
+//! | `start_ticks` | `int` | start time in clock ticks, so a reused pid differs; absent likewise |
 //! | `ancestry` | `[object]` | `{pid, start_ticks, pname}` up to pid 1, nearest first |
 //!
 //! ## `decision` — server to shim
@@ -163,10 +163,8 @@ struct CommandInfo {
     stderr_tty: bool,
     stdio: [Option<String>; 3],
     t_info: f64,
-    ppid: Option<i64>,
-    pgid: Option<i64>,
-    sid: Option<i64>,
-    start_ticks: Option<u64>,
+    #[serde(flatten)]
+    own: Option<ProcStat>,
     ancestry: Vec<Process>,
 }
 
@@ -209,22 +207,24 @@ impl CommandInfo {
                     .map(|target| target.to_string_lossy().into_owned())
             }),
             t_info: now_secs(),
-            ppid: own.as_ref().map(|stat| stat.ppid),
-            pgid: own.as_ref().map(|stat| stat.pgid),
-            sid: own.as_ref().map(|stat| stat.sid),
-            start_ticks: own.as_ref().map(|stat| stat.start_ticks),
-            ancestry: own.map_or_else(Vec::new, |stat| ancestry(stat.ppid)),
+            ancestry: own
+                .as_ref()
+                .map_or_else(Vec::new, |stat| ancestry(stat.ppid)),
+            own,
         }
     }
 }
 
 /// The fields of `/proc/<pid>/stat` that place a process in the tree.
+#[derive(Serialize)]
 struct ProcStat {
+    #[serde(skip)]
     comm: String,
     ppid: i64,
     pgid: i64,
     sid: i64,
     start_ticks: u64,
+    #[serde(skip)]
     zombie: bool,
 }
 
