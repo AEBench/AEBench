@@ -54,7 +54,7 @@
 //! | `t_info`   | `float`    | wall clock when this message was built, in seconds |
 //! | `ppid`, `pgid`, `sid` | `int|null` | from `/proc/self/stat`, container pids |
 //! | `start_ticks` | `int|null` | start time in clock ticks, so a reused pid differs |
-//! | `ancestry` | `[object]` | `{pid, start_ticks, comm}` up to pid 1, nearest first |
+//! | `ancestry` | `[object]` | `{pid, start_ticks, pname}` up to pid 1, nearest first |
 //!
 //! ## `decision` — server to shim
 //!
@@ -123,7 +123,8 @@ fn main() {
     }
 
     let real_shell = env::var_os(ENV_REAL_SHELL).unwrap_or_else(|| DEFAULT_REAL_SHELL.into());
-    // The installed socket wins, so the override cannot turn monitoring off.
+    // Prefer the installed socket over the environment variable so a command
+    // cannot turn monitoring off by pointing the variable somewhere else.
     let socket_path: OsString = if Path::new(DEFAULT_SOCKET).exists() {
         DEFAULT_SOCKET.into()
     } else {
@@ -174,7 +175,8 @@ struct CommandInfo {
 struct Process {
     pid: i64,
     start_ticks: u64,
-    comm: String,
+    /// The short program name from /proc/<pid>/stat (e.g. python3), not the command line.
+    pname: String,
 }
 
 impl CommandInfo {
@@ -198,6 +200,9 @@ impl CommandInfo {
                 .collect(),
             stdout_tty: is_tty(libc::STDOUT_FILENO),
             stderr_tty: is_tty(libc::STDERR_FILENO),
+            // serde cannot encode a path that is not valid UTF-8, which would fail this
+            // whole message and leave the command unrecorded. So keeping this as text
+            // instead of the more canonical form PathBuf.
             stdio: [0, 1, 2].map(|fd| {
                 std::fs::read_link(format!("/proc/self/fd/{fd}"))
                     .ok()
@@ -228,14 +233,21 @@ fn proc_stat(pid: &str) -> Option<ProcStat> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     // comm may hold spaces and ')', so split at the last ')'.
     let (head, rest) = stat.rsplit_once(')')?;
-    let fields: Vec<&str> = rest.split_whitespace().collect();
+    // The fields that follow the program name, numbers in the comments are field
+    // numbers from the Linux manual page for /proc.
+    let mut fields = rest.split_whitespace();
+    let state = fields.next()?; // 3
+    let ppid = fields.next()?.parse().ok()?; // 4
+    let pgid = fields.next()?.parse().ok()?; // 5
+    let sid = fields.next()?.parse().ok()?; // 6
+    let start_ticks = fields.nth(15)?.parse().ok()?; // 22, after skipping 7 to 21
     Some(ProcStat {
         comm: head.split_once('(')?.1.to_owned(),
-        ppid: fields.get(1)?.parse().ok()?,
-        pgid: fields.get(2)?.parse().ok()?,
-        sid: fields.get(3)?.parse().ok()?,
-        start_ticks: fields.get(19)?.parse().ok()?,
-        zombie: fields.first() == Some(&"Z"),
+        ppid,
+        pgid,
+        sid,
+        start_ticks,
+        zombie: state == "Z",
     })
 }
 
@@ -249,7 +261,7 @@ fn ancestry(mut pid: i64) -> Vec<Process> {
         chain.push(Process {
             pid,
             start_ticks: stat.start_ticks,
-            comm: stat.comm,
+            pname: stat.comm,
         });
         pid = stat.ppid;
     }
@@ -275,7 +287,7 @@ fn adopted() -> Vec<Process> {
             (!stat.zombie).then_some(Process {
                 pid,
                 start_ticks: stat.start_ticks,
-                comm: stat.comm,
+                pname: stat.comm,
             })
         })
         .collect()

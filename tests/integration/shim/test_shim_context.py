@@ -102,7 +102,7 @@ def test_a_nested_shell_reports_the_outer_shim_among_its_ancestors(
 	inner = broker.wait_for_session(1).command_info
 	ancestry = inner["ancestry"]
 	assert inner["ppid"] == ancestry[0]["pid"]
-	assert ancestry[0]["comm"] == "bash"
+	assert ancestry[0]["pname"] == "bash"
 	assert {"pid": outer["pid"], "start_ticks": outer["start_ticks"]} in [
 		{"pid": entry["pid"], "start_ticks": entry["start_ticks"]} for entry in ancestry
 	]
@@ -133,7 +133,7 @@ def test_a_subreaper_shim_reports_what_its_command_left_running(shim: Path, tmp_
 	assert end is not None
 	(orphan,) = end["orphans"]
 	# Listed at once, so the forked job may not have exec'd sleep yet.
-	assert orphan["comm"] in {"bash", "nohup", "sleep"}
+	assert orphan["pname"] in {"bash", "nohup", "sleep"}
 	assert orphan["start_ticks"] > 0
 
 
