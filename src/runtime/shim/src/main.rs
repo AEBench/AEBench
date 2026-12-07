@@ -54,7 +54,7 @@
 //! | `t_info`   | `float`    | wall clock when this message was built, in seconds |
 //! | `ppid`, `pgid`, `sid` | `int|null` | from `/proc/self/stat`, container pids |
 //! | `start_ticks` | `int|null` | start time in clock ticks, so a reused pid differs |
-//! | `ancestry` | `[object]` | `{pid, start_ticks, comm}` up to pid 1, nearest first |
+//! | `ancestry` | `[object]` | `{pid, start_ticks, pname}` up to pid 1, nearest first |
 //!
 //! ## `decision` — server to shim
 //!
@@ -175,7 +175,8 @@ struct CommandInfo {
 struct Process {
     pid: i64,
     start_ticks: u64,
-    comm: String,
+    /// The short program name from /proc/<pid>/stat (e.g. python3), not the command line.
+    pname: String,
 }
 
 impl CommandInfo {
@@ -260,7 +261,7 @@ fn ancestry(mut pid: i64) -> Vec<Process> {
         chain.push(Process {
             pid,
             start_ticks: stat.start_ticks,
-            comm: stat.comm,
+            pname: stat.comm,
         });
         pid = stat.ppid;
     }
@@ -286,7 +287,7 @@ fn adopted() -> Vec<Process> {
             (!stat.zombie).then_some(Process {
                 pid,
                 start_ticks: stat.start_ticks,
-                comm: stat.comm,
+                pname: stat.comm,
             })
         })
         .collect()

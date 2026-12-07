@@ -325,9 +325,9 @@ def test_a_nested_shell_is_linked_to_the_open_command_above_it(broker: BrokerPro
 		socket_path, {"argv": outer_argv, "pid": 100, "start_ticks": 5, "ancestry": []}
 	)
 	ancestry = [
-		{"pid": 300, "start_ticks": 9, "comm": "make"},
-		{"pid": 200, "start_ticks": 7, "comm": "bash"},
-		{"pid": 100, "start_ticks": 5, "comm": "aeshell"},
+		{"pid": 300, "start_ticks": 9, "pname": "make"},
+		{"pid": 200, "start_ticks": 7, "pname": "bash"},
+		{"pid": 100, "start_ticks": 5, "pname": "aeshell"},
 	]
 	_run_one_command(
 		socket_path, inner_argv, info={"pid": 400, "start_ticks": 11, "ancestry": ancestry}
@@ -360,7 +360,7 @@ def test_a_reused_pid_is_not_taken_for_a_finished_parent(broker: BrokerProcess) 
 		info={
 			"pid": 400,
 			"start_ticks": 20,
-			"ancestry": [{"pid": 100, "start_ticks": 19, "comm": "x"}],
+			"ancestry": [{"pid": 100, "start_ticks": 19, "pname": "x"}],
 		},
 	)
 
@@ -384,7 +384,7 @@ def test_a_shell_started_after_its_parent_finished_is_linked_as_closed(
 		info={
 			"pid": 400,
 			"start_ticks": 20,
-			"ancestry": [{"pid": 100, "start_ticks": 5, "comm": "aeshell"}],
+			"ancestry": [{"pid": 100, "start_ticks": 5, "pname": "aeshell"}],
 		},
 	)
 
@@ -417,7 +417,7 @@ def test_a_shell_under_a_killed_shim_links_through_the_real_shell(
 		info={
 			"pid": 400,
 			"start_ticks": 9,
-			"ancestry": [{"pid": 200, "start_ticks": 7, "comm": "bash"}],
+			"ancestry": [{"pid": 200, "start_ticks": 7, "pname": "bash"}],
 		},
 	)
 
@@ -436,7 +436,7 @@ def test_a_shell_started_by_an_orphan_is_linked_as_adopted(broker: BrokerProcess
 	assert socket_path is not None
 	launch_argv = ["/bin/bash", "-c", "nohup ./run.sh > log 2>&1 &"]
 	later_argv = ["/bin/bash", "-c", "python3 eval.py"]
-	orphans = [{"pid": 500, "start_ticks": 3, "comm": "run.sh"}]
+	orphans = [{"pid": 500, "start_ticks": 3, "pname": "run.sh"}]
 
 	decision = _run_one_command(
 		socket_path,
@@ -452,7 +452,7 @@ def test_a_shell_started_by_an_orphan_is_linked_as_adopted(broker: BrokerProcess
 		info={
 			"pid": 600,
 			"start_ticks": 8,
-			"ancestry": [{"pid": 500, "start_ticks": 3, "comm": "run.sh"}],
+			"ancestry": [{"pid": 500, "start_ticks": 3, "pname": "run.sh"}],
 		},
 	)
 
@@ -480,10 +480,10 @@ def test_an_orphaned_shim_keeps_its_own_command(broker: BrokerProcess) -> None:
 		info={
 			"pid": 500,
 			"start_ticks": 3,
-			"ancestry": [{"pid": 100, "start_ticks": 1, "comm": "aeshell"}],
+			"ancestry": [{"pid": 100, "start_ticks": 1, "pname": "aeshell"}],
 		},
 	)
-	orphans = [{"pid": 500, "start_ticks": 3, "comm": "aeshell"}]
+	orphans = [{"pid": 500, "start_ticks": 3, "pname": "aeshell"}]
 	end = {"exit_code": 0, "signal": None, "orphans": orphans}
 	launch.sendall(_frame(_END, json.dumps(end).encode("utf-8")))
 	launch.close()
@@ -494,7 +494,7 @@ def test_an_orphaned_shim_keeps_its_own_command(broker: BrokerProcess) -> None:
 		info={
 			"pid": 600,
 			"start_ticks": 8,
-			"ancestry": [{"pid": 500, "start_ticks": 3, "comm": "aeshell"}],
+			"ancestry": [{"pid": 500, "start_ticks": 3, "pname": "aeshell"}],
 		},
 	)
 
@@ -522,7 +522,7 @@ def test_an_orphan_that_is_a_recorded_child_links_to_its_command(broker: BrokerP
 	bench.sendall(_frame(_STARTED, json.dumps(started).encode("utf-8")))
 	# Nothing answers `started`, so give the broker a moment to read it.
 	time.sleep(0.2)
-	orphans = [{"pid": 501, "start_ticks": 4, "comm": "bash"}]
+	orphans = [{"pid": 501, "start_ticks": 4, "pname": "bash"}]
 	end = {"exit_code": 0, "signal": None, "orphans": orphans}
 	launch.sendall(_frame(_END, json.dumps(end).encode("utf-8")))
 	launch.close()
@@ -540,7 +540,7 @@ def test_an_orphan_listed_by_two_commands_is_marked_inherited(broker: BrokerProc
 	assert socket_path is not None
 	verify_argv = ["/bin/bash", "-c", "./verify.sh"]
 	dafny_argv = ["/bin/bash", "-c", "dafny verify a.dfy"]
-	z3 = {"pid": 700, "start_ticks": 12, "comm": "z3"}
+	z3 = {"pid": 700, "start_ticks": 12, "pname": "z3"}
 
 	verify = _open_command(
 		socket_path, {"argv": verify_argv, "pid": 100, "start_ticks": 1, "ancestry": []}
@@ -551,7 +551,7 @@ def test_an_orphan_listed_by_two_commands_is_marked_inherited(broker: BrokerProc
 		info={
 			"pid": 300,
 			"start_ticks": 4,
-			"ancestry": [{"pid": 100, "start_ticks": 1, "comm": "aeshell"}],
+			"ancestry": [{"pid": 100, "start_ticks": 1, "pname": "aeshell"}],
 		},
 		end={"orphans": [z3]},
 	)
