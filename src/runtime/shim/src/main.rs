@@ -228,14 +228,21 @@ fn proc_stat(pid: &str) -> Option<ProcStat> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     // comm may hold spaces and ')', so split at the last ')'.
     let (head, rest) = stat.rsplit_once(')')?;
-    let fields: Vec<&str> = rest.split_whitespace().collect();
+    // The fields that follow the program name, numbers in the comments are field
+    // numbers from the Linux manual page for /proc.
+    let mut fields = rest.split_whitespace();
+    let state = fields.next()?; // 3
+    let ppid = fields.next()?.parse().ok()?; // 4
+    let pgid = fields.next()?.parse().ok()?; // 5
+    let sid = fields.next()?.parse().ok()?; // 6
+    let start_ticks = fields.nth(15)?.parse().ok()?; // 22, after skipping 7 to 21
     Some(ProcStat {
         comm: head.split_once('(')?.1.to_owned(),
-        ppid: fields.get(1)?.parse().ok()?,
-        pgid: fields.get(2)?.parse().ok()?,
-        sid: fields.get(3)?.parse().ok()?,
-        start_ticks: fields.get(19)?.parse().ok()?,
-        zombie: fields.first() == Some(&"Z"),
+        ppid,
+        pgid,
+        sid,
+        start_ticks,
+        zombie: state == "Z",
     })
 }
 
