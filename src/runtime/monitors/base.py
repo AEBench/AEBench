@@ -46,9 +46,9 @@ class Monitor(ABC):
 	# What the run's error messages call it.
 	name: str
 
+	@abstractmethod
 	def prepare(self) -> AgentSetup:
 		"""Before the container exists. Raising fails the run."""
-		return AgentSetup()
 
 	@abstractmethod
 	def start(self, runtime: BenchRuntime) -> None:
@@ -65,6 +65,7 @@ class Monitor(ABC):
 		Returns the errors that make the run incomplete.
 		"""
 
+	@abstractmethod
 	def capture(self, runtime: BenchRuntime | None) -> None:
 		"""Once the agent's container is stopped, before it is snapshotted or
 		removed: never raises.
