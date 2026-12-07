@@ -137,14 +137,14 @@ class _Fakes:
 		self.runtime = FakeDockerRuntime()
 		monkeypatch.setattr("runtime.case_runner.get_runtime", lambda *_a, **_k: self.runtime)
 		monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _r: None)
-		monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.BrokerProcess", FakeBroker)
+		monkeypatch.setattr("runtime.monitors.aeshell.monitor.BrokerProcess", FakeBroker)
 		monkeypatch.setattr("runtime.monitors.ebpf.monitor.FileEventsRecorder", FakeRecorder)
-		monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.install_shim", lambda _r: None)
+		monkeypatch.setattr("runtime.monitors.aeshell.monitor.install_shim", lambda _r: None)
 		monkeypatch.setattr(
 			"runtime.monitors.workspace.monitor.check_system_files", lambda *_a: None
 		)
 		monkeypatch.setattr(
-			"runtime.monitors.aeshell.shell_monitor.verify_monitoring",
+			"runtime.monitors.aeshell.monitor.verify_monitoring",
 			lambda _runtime, _broker: events.append("shim-probe"),
 		)
 		monkeypatch.setattr("runtime.case_runner.DirectOracleRunner", StubOracleRunner)
@@ -233,7 +233,7 @@ def test_the_recorder_is_stopped_when_setup_fails(
 	def broken_probe(_runtime: Any, _broker: Any) -> None:
 		raise RuntimeError("the shim never reached the broker")
 
-	monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.verify_monitoring", broken_probe)
+	monkeypatch.setattr("runtime.monitors.aeshell.monitor.verify_monitoring", broken_probe)
 
 	result = _run(tmp_path)
 

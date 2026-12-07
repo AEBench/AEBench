@@ -12,7 +12,7 @@ from cli import _build_parser, _run_options
 from runtime.agents import AgentConfig, AgentDefinition
 from runtime.case_runner import _CaseRunner
 from runtime.monitors import base
-from runtime.monitors.aeshell.shell_monitor import AeshellMonitor
+from runtime.monitors.aeshell.monitor import AeshellMonitor
 from runtime.monitors.ebpf.monitor import FileEventsMonitor
 from runtime.monitors.workspace.monitor import WorkspaceMonitor
 from runtime.workspace import SNAPSHOTS_DIRNAME, TOOL_HOOKS_DIRNAME

@@ -468,13 +468,13 @@ def test_monitored_case_orders_the_broker_and_shim(
 	runtime = FakeDockerRuntime()
 	monkeypatch.setattr("runtime.case_runner.get_runtime", lambda *_a, **_k: runtime)
 	monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _r: None)
-	monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.BrokerProcess", FakeBroker)
+	monkeypatch.setattr("runtime.monitors.aeshell.monitor.BrokerProcess", FakeBroker)
 	monkeypatch.setattr(
-		"runtime.monitors.aeshell.shell_monitor.install_shim",
+		"runtime.monitors.aeshell.monitor.install_shim",
 		lambda _r: events.append("shim-install"),
 	)
 	monkeypatch.setattr(
-		"runtime.monitors.aeshell.shell_monitor.verify_monitoring",
+		"runtime.monitors.aeshell.monitor.verify_monitoring",
 		lambda _runtime, _broker: events.append("shim-probe"),
 	)
 	monkeypatch.setattr(
