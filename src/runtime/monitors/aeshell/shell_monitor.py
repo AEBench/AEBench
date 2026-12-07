@@ -143,6 +143,9 @@ class AeshellMonitor(Monitor):
 			self._stopped = True
 		return errors
 
+	def capture(self, runtime: BenchRuntime | None) -> None:
+		"""Nothing to capture: the trace is complete once the broker stops."""
+
 	def abort(self) -> None:
 		# The container may already be deleted, so only the broker and its
 		# socket are released (but not the shell).
