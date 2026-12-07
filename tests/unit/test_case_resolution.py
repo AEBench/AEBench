@@ -107,6 +107,56 @@ def test_registered_id_with_a_missing_dir_names_the_registered_path(workspace: P
 		resolve_case_ref("moved", project_state=_state(workspace))
 
 
+def test_registered_id_with_a_missing_dir_does_not_fall_back_to_a_local_dir(
+	workspace: Path,
+) -> None:
+	(workspace / "elsewhere" / "moved" / "case.toml").unlink()
+	_make_case(workspace / "moved")
+
+	with pytest.raises(CaseResolutionError, match="elsewhere/moved"):
+		resolve_case_ref("moved", project_state=_state(workspace))
+
+
+def test_registered_id_that_is_also_a_local_case_dir_stops(
+	workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	_make_case(workspace / "drafts" / "listed")
+	monkeypatch.chdir(workspace / "drafts")
+
+	with pytest.raises(CaseResolutionError, match="ambiguous case reference: listed") as error:
+		resolve_case_ref("listed", project_state=load_project_config(Path.cwd()))
+
+	assert "cases/listed" in str(error.value)
+	assert str(workspace / "drafts" / "listed") in str(error.value)
+
+
+def test_registered_id_that_is_also_a_case_dir_at_the_root_stops(workspace: Path) -> None:
+	_make_case(workspace / "listed")
+
+	with pytest.raises(CaseResolutionError, match="ambiguous case reference: listed"):
+		resolve_case_ref("listed", project_state=_state(workspace))
+
+
+def test_ambiguous_id_written_as_a_path_resolves_to_that_path(
+	workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	_make_case(workspace / "drafts" / "listed")
+	monkeypatch.chdir(workspace / "drafts")
+	state = load_project_config(Path.cwd())
+
+	assert resolve_case_ref("./listed", project_state=state) == workspace / "drafts" / "listed"
+	assert resolve_case_ref("cases/listed", project_state=state) == workspace / "cases" / "listed"
+
+
+def test_registered_id_from_its_own_parent_dir_is_not_ambiguous(
+	workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monkeypatch.chdir(workspace / "cases")
+	state = load_project_config(Path.cwd())
+
+	assert resolve_case_ref("listed", project_state=state) == workspace / "cases" / "listed"
+
+
 def test_case_template_writes_into_the_referenced_case(workspace: Path) -> None:
 	assert cli_main(["case", "template", "cases/unlisted"]) == 0
 
