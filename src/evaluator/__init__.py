@@ -6,7 +6,6 @@ from pathlib import Path
 
 from constants import ARTIFACT_DIRNAME, OraclePhaseName
 from models import (
-	ArtifactMode,
 	CaseConfig,
 	OracleFailureMode,
 	OracleInput,
@@ -36,8 +35,6 @@ def local_artifact_error(case_dir: Path, upstream: UpstreamConfig) -> str | None
 	if not upstream.uses_local_artifact or has_local_artifact(case_dir):
 		return None
 	setting = f'artifact_mode = "{upstream.artifact_mode.value}"'
-	if upstream.artifact_mode == ArtifactMode.OVERLAY:
-		setting += " with overlay_artifact = true"
 	return f"{setting} requires a non-empty {ARTIFACT_DIRNAME}/ directory"
 
 
