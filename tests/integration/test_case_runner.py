@@ -17,6 +17,7 @@ from config import AppState, resolve_settings
 from models import (
 	AgentResult,
 	CaseStatus,
+	CommandMonitorInfo,
 	OracleResult,
 	OracleStatus,
 	RunOptions,
@@ -117,7 +118,9 @@ def test_trajectory_audit_failure_is_advisory(
 ) -> None:
 	runner = object.__new__(_CaseRunner)
 	runner.options = RunOptions(trajectory_audit=True)
-	runner.monitor = SimpleNamespace(trace_path=tmp_path / "commands.jsonl")
+	runner.monitor_info = CommandMonitorInfo(
+		run_token="t0", trace_path=str(tmp_path / "commands.jsonl")
+	)
 	runner.output_dir = tmp_path
 	runner.task_context = "do the task"
 	runner.oracle_result = OracleResult(status=OracleStatus.SUCCESS, score=4)
