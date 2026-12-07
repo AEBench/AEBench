@@ -53,7 +53,7 @@ OLD = [
 def new(cid, event, start, argv, parent=None, depth=0, link="none", **end):
 	"""A start or end record in the format with process context and parent links."""
 	base = {"run_id": "r1", "command_id": cid, "argv": argv, "cwd": "/ws", "pid": 101 + depth, "ppid": 90, "pgid": 101, "sid": 90,
-		"start_ticks": 5101, "stdio": ["/dev/null", "pipe:[300]", "pipe:[301]"], "ancestry": [{"pid": 90, "start_ticks": 4000, "comm": "node"}],
+		"start_ticks": 5101, "stdio": ["/dev/null", "pipe:[300]", "pipe:[301]"], "ancestry": [{"pid": 90, "start_ticks": 4000, "pname": "node"}],
 		"parent_command_id": parent, "root_command_id": "a", "depth": depth, "parent_link": link, "event": event,
 		"monitors": {"timing": {"started_at": f"2026-11-20T{start}.000000+00:00"}}}
 	if event == "end":
@@ -71,7 +71,7 @@ NEW = [
 	new("c", "end", "10:01:00", ["bash", "-c", "python3 train.py"], parent="a", depth=1, link="adopted", end_reason="broker_shutdown", complete=False, exit_code=None,
 		monitors={"timing": {"started_at": "2026-11-20T10:01:00.000000+00:00", "duration_ms": 60000}}),
 	new("d", "start", "10:02:00", ["bash", "-c", "sleep 600"], parent="c", depth=2, link="live"),
-	new("a", "end", "10:00:00", claude("make test"), orphans=[{"pid": 140, "comm": "python3"}],
+	new("a", "end", "10:00:00", claude("make test"), orphans=[{"pid": 140, "pname": "python3"}],
 		monitors={"timing": {"started_at": "2026-11-20T10:00:00.000000+00:00", "ended_at": "2026-11-20T10:00:05.000000+00:00", "duration_ms": 5000}}),
 ]
 
