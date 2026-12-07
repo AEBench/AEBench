@@ -83,7 +83,7 @@
 //! | `exit_code` | `int | null` | the child's exit code, `null` if it was killed  |
 //! | `signal`    | `int | null` | the signal that killed it, `null` otherwise     |
 //! | `t_exit`    | `float`      | wall clock when the child exited, in seconds    |
-//! | `orphans`   | `[object] | null` | processes left running; `null` unless a subreaper |
+//! | `orphans`   | `[object] | null` | `{pid, start_ticks, pname, still_running}` of each process left running; `null` unless a subreaper |
 //!
 //! Byte counts are absent on purpose: nothing is dropped, so the server counts
 //! what it read.
@@ -104,7 +104,7 @@ use serde::{Deserialize, Serialize};
 const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 const READ_BYTES: usize = 64 * 1024;
 const MAX_ANCESTORS: usize = 64;
-const ORPHAN_SETTLE: Duration = Duration::from_millis(100);
+const ORPHAN_SECOND_LOOK: Duration = Duration::from_millis(100);
 
 const ENV_SOCKET: &str = "SHELL_WRAPPER_SOCKET";
 const ENV_REAL_SHELL: &str = "SHELL_WRAPPER_REAL_SHELL";
@@ -293,22 +293,41 @@ fn adopted() -> Vec<Process> {
         .collect()
 }
 
-/// Lists the adopted processes still alive a moment later, so ones already
-/// exiting are not reported.
-fn lasting_orphans() -> Vec<Process> {
+/// Lists every process the command left running, and looks at each one again
+/// 100 ms later.
+///
+/// A process that was only shutting down when the command ended is gone by then.
+/// So is a short background job that finished in that time, even though the
+/// command did leave it running. Both are reported and marked as no longer
+/// running, so the record keeps them and its readers decide what they mean.
+fn orphans_left_running() -> Vec<Orphan> {
     let first = adopted();
     if first.is_empty() {
-        return first;
+        return Vec::new();
     }
-    thread::sleep(ORPHAN_SETTLE);
-    adopted()
+    thread::sleep(ORPHAN_SECOND_LOOK);
+    let later = adopted();
+    first
         .into_iter()
-        .filter(|later| {
-            first
+        .map(|process| {
+            let still_running = later
                 .iter()
-                .any(|early| early.pid == later.pid && early.start_ticks == later.start_ticks)
+                .any(|seen| seen.pid == process.pid && seen.start_ticks == process.start_ticks);
+            Orphan {
+                process,
+                still_running,
+            }
         })
         .collect()
+}
+
+/// A process the command left running, as the `end` message reports it.
+#[derive(Serialize)]
+struct Orphan {
+    #[serde(flatten)]
+    process: Process,
+    /// Whether the process was still running 100 ms after the command ended.
+    still_running: bool,
 }
 
 /// The body of the `started` message.
@@ -325,7 +344,7 @@ struct End {
     exit_code: Option<i32>,
     signal: Option<i32>,
     t_exit: f64,
-    orphans: Option<Vec<Process>>,
+    orphans: Option<Vec<Orphan>>,
 }
 
 /// The body of the `decision` message, reduced to what the shim acts on.
@@ -521,7 +540,7 @@ fn run_monitored(
         exit_code,
         signal,
         t_exit,
-        orphans: subreaper.then(lasting_orphans),
+        orphans: subreaper.then(orphans_left_running),
     }) {
         let _ = stream.write_all(&encode_frame(FrameKind::End, &body));
     }
