@@ -470,6 +470,8 @@ fn run_monitored(
         child_start_ticks: proc_stat(&child.id().to_string()).map(|stat| stat.start_ticks),
         t_spawn: now_secs(),
     };
+    // If the server has gone away this send fails and only this part of the record
+    // is lost. The command keeps running and is not affected.
     if let Ok(body) = serde_json::to_vec(&started) {
         let _ = stream.write_all(&encode_frame(FrameKind::Started, &body));
     }
@@ -509,10 +511,10 @@ fn run_monitored(
         Ok(status) => (status.code(), status.signal()),
         Err(_) => (None, None),
     };
-    // The server only needs the output now that the command is over, and
-    // nothing comes back: bytes already written reach it whether or not this
-    // process has exited by the time it reads them. A server that has gone
-    // away costs the record, never the command.
+    // Send the output to the server now that the command has finished. The server
+    // sends nothing back, and what is written here reaches it even if this process
+    // exits before the server reads it. If the server has gone away the send fails
+    // and only the record is lost. The command itself is not affected.
     let _ = send_output(&mut stream, FrameKind::Stdout, &stdout);
     let _ = send_output(&mut stream, FrameKind::Stderr, &stderr);
     if let Ok(body) = serde_json::to_vec(&End {
