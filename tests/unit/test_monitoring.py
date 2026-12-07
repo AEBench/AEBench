@@ -16,8 +16,8 @@ from models import WorkdirSnapshotsInfo
 from runtime.agent_runner import TOOL_HOOK_SETTINGS
 from runtime.agents import AgentConfig, AgentDefinition, ToolHookFormat
 from runtime.monitors.aeshell import broker as broker_script
+from runtime.monitors.aeshell import monitor as aeshell_monitor
 from runtime.monitors.aeshell import recorder
-from runtime.monitors.aeshell import shell_monitor as aeshell_monitor
 from runtime.monitors.aeshell.recorder import (
 	BROKER_SCRIPT,
 	MAX_SOCKET_PATH_BYTES,

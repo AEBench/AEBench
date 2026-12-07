@@ -12,8 +12,9 @@ from cli import _build_parser, _run_options
 from runtime.agents import AgentConfig, AgentDefinition
 from runtime.case_runner import _CaseRunner
 from runtime.monitors import base
-from runtime.monitors.aeshell.shell_monitor import AeshellMonitor
+from runtime.monitors.aeshell.monitor import AeshellMonitor
 from runtime.monitors.ebpf.monitor import FileEventsMonitor
+from runtime.monitors.workspace.monitor import WorkspaceMonitor
 from runtime.workspace import SNAPSHOTS_DIRNAME, TOOL_HOOKS_DIRNAME
 
 
@@ -38,7 +39,7 @@ def test_two_monitors_cannot_set_the_same_part_of_the_agent_setup() -> None:
 		base.AgentSetup(shell_path="/a").combine(base.AgentSetup(shell_path="/b"))
 
 
-def test_a_monitor_adds_nothing_to_the_agent_setup_by_default() -> None:
+def test_a_monitor_must_define_its_prepare_and_capture_steps() -> None:
 	class Quiet(base.Monitor):
 		name = "quiet monitor"
 
@@ -57,7 +58,8 @@ def test_a_monitor_adds_nothing_to_the_agent_setup_by_default() -> None:
 		def report(self, info: object) -> object:
 			return info
 
-	assert Quiet().prepare() == base.AgentSetup()
+	with pytest.raises(TypeError, match="capture.*prepare"):
+		Quiet()  # type: ignore[abstract]
 
 
 def test_a_monitor_must_define_its_whole_lifecycle() -> None:
@@ -97,15 +99,17 @@ def test_an_unmonitored_run_has_no_monitors(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(("command", "flags"), [("monitor", ()), ("run", ("--trajectory-audit",))])
-def test_command_monitoring_turns_on_aeshell_then_file_events(
+def test_command_monitoring_turns_on_aeshell_then_file_events_then_workspace(
 	tmp_path: Path, command: str, flags: tuple[str, ...]
 ) -> None:
-	aeshell, file_events = _runner(tmp_path, command, *flags)._select_monitors()
+	aeshell, file_events, workspace = _runner(tmp_path, command, *flags)._select_monitors()
 
 	assert isinstance(aeshell, AeshellMonitor) and isinstance(file_events, FileEventsMonitor)
-	# One monitor directory per run, keyed by a token, shared by both monitors.
+	assert isinstance(workspace, WorkspaceMonitor)
+	# One monitor directory per run, keyed by a token, shared by all monitors.
 	assert aeshell.trace_dir.parent == (tmp_path / "runs" / "demo" / "monitor").resolve()
-	assert file_events.trace_dir == aeshell.trace_dir
+	assert file_events.trace_dir == workspace.trace_dir == aeshell.trace_dir
+	assert workspace.workspace == aeshell.broker.workspace_dir
 	assert aeshell.broker.workspace_dir == tmp_path / "ae_workspace_demo" / "workspace" / "repo"
 	assert aeshell.broker.workdir_snapshots is None
 	assert file_events.mode == "filtered"
@@ -115,14 +119,16 @@ def test_command_monitoring_turns_on_aeshell_then_file_events(
 @pytest.mark.parametrize("mode", ["all", "off"])
 def test_the_file_events_mode_reaches_the_file_events_monitor(tmp_path: Path, mode: str) -> None:
 	# With off it records nothing, and reports itself disabled.
-	_aeshell, file_events = _runner(tmp_path, "monitor", "--file-events", mode)._select_monitors()
+	_aeshell, file_events, _workspace = _runner(
+		tmp_path, "monitor", "--file-events", mode
+	)._select_monitors()
 
 	assert isinstance(file_events, FileEventsMonitor) and file_events.mode == mode
 
 
 def test_workdir_snapshots_are_a_feature_of_the_aeshell_monitor(tmp_path: Path) -> None:
 	runner = _runner(tmp_path, "monitor", "--workdir-snapshots", "--socket-dir", "/tmp/s")
-	aeshell, _file_events = runner._select_monitors()
+	aeshell, _file_events, _workspace = runner._select_monitors()
 
 	assert isinstance(aeshell, AeshellMonitor)
 	target = aeshell.broker.workdir_snapshots
