@@ -581,7 +581,11 @@ def process_rows(n, depth=1):
 	if r.get("orphans") is not None:
 		orphans = [o for o in as_list(r.get("orphans")) if isinstance(o, dict)]
 		rows.append(tab + f"orphans: {len(orphans)}")
-		rows += [tab + f"\tpid {o.get('pid')}  {o.get('pname', '')}" for o in orphans]
+		gone = "  (gone 100 ms after the command ended)"
+		rows += [
+			tab + f"\tpid {o.get('pid')}  {o.get('pname', '')}" + (gone if o.get("still_running") is False else "")
+			for o in orphans
+		]
 	if r.get("end_reason"):
 		rows.append(tab + f"end_reason: {r['end_reason']}")
 	return rows
