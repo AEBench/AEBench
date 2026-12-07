@@ -73,7 +73,6 @@ def test_overlay_artifact_mode_combines_upstream_and_local_copy(tmp_path: Path) 
 			"artifact_mode": ArtifactMode.OVERLAY,
 			"source_type": UpstreamSourceType.LOCAL,
 			"path": "upstream",
-			"overlay_artifact": True,
 		}
 	)
 
@@ -87,17 +86,10 @@ def test_overlay_artifact_mode_combines_upstream_and_local_copy(tmp_path: Path) 
 
 @pytest.mark.parametrize("artifact", ["missing", "empty", "present"])
 @pytest.mark.parametrize(
-	("mode", "overlay_artifact"),
-	[
-		(None, False),
-		(ArtifactMode.UPSTREAM, False),
-		(ArtifactMode.LOCAL, False),
-		(ArtifactMode.OVERLAY, False),
-		(ArtifactMode.OVERLAY, True),
-	],
+	"mode", [None, ArtifactMode.UPSTREAM, ArtifactMode.LOCAL, ArtifactMode.OVERLAY]
 )
 def test_validate_and_runtime_agree_on_local_artifact(
-	tmp_path: Path, mode: ArtifactMode | None, overlay_artifact: bool, artifact: str
+	tmp_path: Path, mode: ArtifactMode | None, artifact: str
 ) -> None:
 	case_dir = _copy_case(tmp_path)
 	(case_dir / "upstream").mkdir()
@@ -106,7 +98,6 @@ def test_validate_and_runtime_agree_on_local_artifact(
 	upstream = ['source_type = "local"', 'path = "upstream"']
 	if mode is not None:
 		upstream.append(f'artifact_mode = "{mode.value}"')
-	upstream.append(f"overlay_artifact = {str(overlay_artifact).lower()}")
 	# The fixture's [upstream] table is last, so replace it wholesale.
 	text = text[: text.index("[upstream]")] + "\n".join(["[upstream]", *upstream]) + "\n"
 	manifest.write_text(text, encoding="utf-8")
