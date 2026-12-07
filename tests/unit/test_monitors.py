@@ -39,7 +39,7 @@ def test_two_monitors_cannot_set_the_same_part_of_the_agent_setup() -> None:
 		base.AgentSetup(shell_path="/a").combine(base.AgentSetup(shell_path="/b"))
 
 
-def test_a_monitor_adds_nothing_to_the_agent_setup_by_default() -> None:
+def test_a_monitor_must_define_its_prepare_and_capture_steps() -> None:
 	class Quiet(base.Monitor):
 		name = "quiet monitor"
 
@@ -58,7 +58,8 @@ def test_a_monitor_adds_nothing_to_the_agent_setup_by_default() -> None:
 		def report(self, info: object) -> object:
 			return info
 
-	assert Quiet().prepare() == base.AgentSetup()
+	with pytest.raises(TypeError, match="capture.*prepare"):
+		Quiet()  # type: ignore[abstract]
 
 
 def test_a_monitor_must_define_its_whole_lifecycle() -> None:

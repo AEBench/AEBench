@@ -12,7 +12,7 @@ from pathlib import Path
 from models import CommandMonitorInfo, FileEventsInfo
 
 from ...backend import BenchRuntime
-from ..base import Monitor
+from ..base import AgentSetup, Monitor
 from .recorder import LOG_BASENAME, RAW_BASENAME, FileEventsRecorder
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,10 @@ class FileEventsMonitor(Monitor):
 		self.build_log = build_log
 		self.info: FileEventsInfo | None = None
 		self._recorder: FileEventsRecorder | None = None
+
+	def prepare(self) -> AgentSetup:
+		"""Adds nothing to the agent's container: the recorder runs next to it."""
+		return AgentSetup()
 
 	def start(self, runtime: BenchRuntime) -> None:
 		"""Starts the recorder on the agent's container."""
@@ -83,6 +87,9 @@ class FileEventsMonitor(Monitor):
 					raw_path=str(recorder.raw_path),
 				)
 		return []
+
+	def capture(self, runtime: BenchRuntime | None) -> None:
+		"""Nothing to capture: the raw record is complete once the recorder stops."""
 
 	def abort(self) -> None:
 		self.stop()

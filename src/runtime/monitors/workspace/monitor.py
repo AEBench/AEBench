@@ -16,7 +16,7 @@ from models import CommandMonitorInfo, FinalContentInfo, SystemFilesCheck, Track
 
 from ...backend import BenchRuntime
 from ...workspace_capture import capture_final_workspace, check_system_files, check_tracked_files
-from ..base import Monitor
+from ..base import AgentSetup, Monitor
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,10 @@ class WorkspaceMonitor(Monitor):
 		self.system_files: SystemFilesCheck | None = None
 		self.final_content: FinalContentInfo | None = None
 		self._captured = False
+
+	def prepare(self) -> AgentSetup:
+		"""Adds nothing to the agent's container: everything is captured after the agent."""
+		return AgentSetup()
 
 	def start(self, runtime: BenchRuntime) -> None:
 		"""Nothing to start: everything is captured after the agent."""
