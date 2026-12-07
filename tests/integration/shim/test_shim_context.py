@@ -135,15 +135,20 @@ def test_a_subreaper_shim_reports_what_its_command_left_running(shim: Path, tmp_
 	# Listed at once, so the forked job may not have exec'd sleep yet.
 	assert orphan["pname"] in {"bash", "nohup", "sleep"}
 	assert orphan["start_ticks"] > 0
+	assert orphan["still_running"] is True
 
 
-def test_an_orphan_that_exits_at_once_is_not_reported(shim: Path, tmp_path: Path) -> None:
+def test_an_orphan_that_exits_soon_is_reported_as_no_longer_running(
+	shim: Path, tmp_path: Path
+) -> None:
+	# Gone by the second look, 100 ms after the command ended, but still reported.
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
-		assert _run(shim, broker, ["-c", "sleep 0.03 >/dev/null 2>&1 &"]) == 0
+		assert _run(shim, broker, ["-c", "sleep 0.05 >/dev/null 2>&1 &"]) == 0
 
 		end = broker.wait_for_session().end
 	assert end is not None
-	assert end["orphans"] == []
+	(orphan,) = end["orphans"]
+	assert orphan["still_running"] is False
 
 
 def test_a_subreaper_shim_reaps_orphans_that_exit(shim: Path, tmp_path: Path) -> None:
