@@ -140,7 +140,9 @@ class _Fakes:
 		monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.BrokerProcess", FakeBroker)
 		monkeypatch.setattr("runtime.monitors.ebpf.monitor.FileEventsRecorder", FakeRecorder)
 		monkeypatch.setattr("runtime.monitors.aeshell.shell_monitor.install_shim", lambda _r: None)
-		monkeypatch.setattr("runtime.case_runner.check_system_files", lambda *_a: None)
+		monkeypatch.setattr(
+			"runtime.monitors.workspace.monitor.check_system_files", lambda *_a: None
+		)
 		monkeypatch.setattr(
 			"runtime.monitors.aeshell.shell_monitor.verify_monitoring",
 			lambda _runtime, _broker: events.append("shim-probe"),

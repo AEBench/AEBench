@@ -478,7 +478,7 @@ def test_monitored_case_orders_the_broker_and_shim(
 		lambda _runtime, _broker: events.append("shim-probe"),
 	)
 	monkeypatch.setattr(
-		"runtime.case_runner.capture_final_workspace",
+		"runtime.monitors.workspace.monitor.capture_final_workspace",
 		lambda *_a: events.append("final-workspace"),
 	)
 
