@@ -123,7 +123,8 @@ fn main() {
     }
 
     let real_shell = env::var_os(ENV_REAL_SHELL).unwrap_or_else(|| DEFAULT_REAL_SHELL.into());
-    // The installed socket wins, so the override cannot turn monitoring off.
+    // Prefer the installed socket over the environment variable so a command
+    // cannot turn monitoring off by pointing the variable somewhere else.
     let socket_path: OsString = if Path::new(DEFAULT_SOCKET).exists() {
         DEFAULT_SOCKET.into()
     } else {
@@ -198,6 +199,9 @@ impl CommandInfo {
                 .collect(),
             stdout_tty: is_tty(libc::STDOUT_FILENO),
             stderr_tty: is_tty(libc::STDERR_FILENO),
+            // serde cannot encode a path that is not valid UTF-8, which would fail this
+            // whole message and leave the command unrecorded. So keeping this as text
+            // instead of the more canonical form PathBuf.
             stdio: [0, 1, 2].map(|fd| {
                 std::fs::read_link(format!("/proc/self/fd/{fd}"))
                     .ok()
