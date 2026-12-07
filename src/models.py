@@ -578,15 +578,12 @@ class UpstreamConfig(_Model):
 	requested_ref: str | None = None
 	resolved_at: str | None = None
 	artifact_mode: ArtifactMode = ArtifactMode.UPSTREAM
-	overlay_artifact: bool = False
 	notes: str | None = None
 
 	@property
 	def uses_local_artifact(self) -> bool:
 		"""Whether the case's local artifact/ directory feeds the task source."""
-		return self.artifact_mode == ArtifactMode.LOCAL or (
-			self.artifact_mode == ArtifactMode.OVERLAY and self.overlay_artifact
-		)
+		return self.artifact_mode in (ArtifactMode.LOCAL, ArtifactMode.OVERLAY)
 
 
 class PaperConfig(_Model):
