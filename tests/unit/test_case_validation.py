@@ -65,12 +65,11 @@ def _case_with_upstream(tmp_path: Path, **upstream: str | bool) -> Path:
 		({}, False),
 		({"artifact_mode": "upstream"}, False),
 		({"artifact_mode": "local"}, True),
-		({"artifact_mode": "overlay", "overlay_artifact": True}, True),
-		({"artifact_mode": "overlay", "overlay_artifact": False}, False),
+		({"artifact_mode": "overlay"}, True),
 	],
 )
 def test_artifact_directory_required_only_when_used(
-	tmp_path: Path, upstream: dict[str, str | bool], required: bool
+	tmp_path: Path, upstream: dict[str, str], required: bool
 ) -> None:
 	result = validate_case_bundle(_case_with_upstream(tmp_path, **upstream))
 	codes = {issue.code for issue in result.issues}
