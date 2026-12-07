@@ -575,13 +575,13 @@ def process_rows(n, depth=1):
 		rows.append(tab + f"command_id: {n['id']} (record {n['copy'] + 1} with this id)")
 	ancestry = [a for a in as_list(r.get("ancestry")) if isinstance(a, dict)]
 	if ancestry:
-		rows.append(tab + "ancestry: " + " <- ".join(f"{a.get('comm')}[{a.get('pid')}]" for a in ancestry))
+		rows.append(tab + "ancestry: " + " <- ".join(f"{a.get('pname')}[{a.get('pid')}]" for a in ancestry))
 	if isinstance(r.get("stdio"), list):
 		rows.append(tab + "stdio: " + "  ".join(f"{fd}={t}" for fd, t in zip(("0", "1", "2"), r["stdio"], strict=False)))
 	if r.get("orphans") is not None:
 		orphans = [o for o in as_list(r.get("orphans")) if isinstance(o, dict)]
 		rows.append(tab + f"orphans: {len(orphans)}")
-		rows += [tab + f"\tpid {o.get('pid')}  {o.get('comm', '')}" for o in orphans]
+		rows += [tab + f"\tpid {o.get('pid')}  {o.get('pname', '')}" for o in orphans]
 	if r.get("end_reason"):
 		rows.append(tab + f"end_reason: {r['end_reason']}")
 	return rows
