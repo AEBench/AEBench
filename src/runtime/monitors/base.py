@@ -2,9 +2,10 @@
 
 The case runner calls each step on every active monitor, in list order, before
 the next step: prepare (before the container exists), start (once it does),
-verify (before the agent runs), then stop and report after the agent exits, or
-abort if the run fails before that. A monitor records into the run's monitor
-directory and never reads another monitor's files.
+verify (before the agent runs), then stop once the agent exits, capture once the
+agent's container is stopped, and report, or abort if the run fails before the
+agent exits. A monitor records into the run's monitor directory and never reads
+another monitor's files.
 """
 
 from __future__ import annotations
@@ -64,6 +65,14 @@ class Monitor(ABC):
 		Returns the errors that make the run incomplete.
 		"""
 
+	def capture(self, runtime: BenchRuntime | None) -> None:
+		"""Once the agent's container is stopped, before it is snapshotted or
+		removed: never raises.
+
+		Also reached when the run failed, then possibly without stop(); `runtime`
+		is None if the run failed before the container was created.
+		"""
+
 	@abstractmethod
 	def abort(self) -> None:
 		"""The run failed or was interrupted before stop(); releases what is left.
@@ -73,4 +82,4 @@ class Monitor(ABC):
 
 	@abstractmethod
 	def report(self, info: CommandMonitorInfo | None) -> CommandMonitorInfo | None:
-		"""After stop(): `info` with this monitor's summary added."""
+		"""After stop() and capture(): `info` with this monitor's summary added."""
