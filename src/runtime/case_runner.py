@@ -109,8 +109,6 @@ class _CaseRunner:
 		self.session: RunSession | None = None
 		# The active monitors, in the order they are driven (see _select_monitors).
 		self.monitors: list[Monitor] = []
-		# The command monitor, whose trace the audit reads.
-		self.monitor: AeshellMonitor | None = None
 		# Where the monitors write; recorded in the run metadata before the agent starts.
 		self.monitor_dir: Path | None = None
 		self.monitor_info: CommandMonitorInfo | None = None
@@ -433,11 +431,12 @@ class _CaseRunner:
 
 	def run_trajectory_audit(self) -> None:
 		"""Write advisory audit output without changing the benchmark result."""
-		if not self.options.trajectory_audit or self.monitor is None:
+		# The run's monitor info names the command trace the audit reads.
+		if not self.options.trajectory_audit or self.monitor_info is None:
 			return
 		try:
 			report = AuditService(OpenAIResponsesJudge()).audit_jsonl(
-				self.monitor.trace_path,
+				Path(self.monitor_info.trace_path),
 				task_context=self.task_context,
 			)
 			(self.output_dir / "audit_report.json").write_text(
@@ -554,7 +553,7 @@ class _CaseRunner:
 			"model": self.model,
 			"reasoning_effort": self.agent_definition.config.reasoning_effort,
 			"trace_format": self.agent_definition.config.trace_format.value,
-			"monitors": [] if self.monitor is None else ["command broker"],
+			"monitors": [monitor.name for monitor in self.monitors],
 			"monitor_dir": None if self.monitor_dir is None else str(self.monitor_dir),
 			# This runner records no eBPF file events.
 			"file_events": None,
@@ -624,7 +623,6 @@ class _CaseRunner:
 		"""Selects the run's monitors and prepares each, before the container exists."""
 		# Set first, so cleanup aborts a monitor whose prepare fails.
 		self.monitors = self._select_monitors()
-		self.monitor = next((m for m in self.monitors if isinstance(m, AeshellMonitor)), None)
 		for monitor in self.monitors:
 			self.agent_setup = self.agent_setup.combine(monitor.prepare())
 
