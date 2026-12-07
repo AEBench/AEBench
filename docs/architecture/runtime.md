@@ -40,7 +40,7 @@ A monitor records what the agent does during a run into the run's monitor
 directory, and never reads another monitor's files. Each one subclasses
 `Monitor` (`src/runtime/monitors/base.py`). The case runner chooses the active
 monitors from the run's options (`_select_monitors`): command monitoring turns
-on the aeshell monitor (`monitors/aeshell/shell_monitor.py`, with workdir
+on the aeshell monitor (`monitors/aeshell/monitor.py`, with workdir
 snapshots if asked for), then the eBPF file-events monitor
 (`monitors/ebpf/monitor.py`, its mode set by `--file-events`). It drives them in that
 order, one step at a time:
