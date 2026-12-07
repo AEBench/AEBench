@@ -54,6 +54,7 @@ from .monitors.aeshell.recorder import WorkdirSnapshotTarget
 from .monitors.aeshell.shell_monitor import AeshellMonitor
 from .monitors.base import AgentSetup, Monitor
 from .monitors.ebpf.monitor import FileEventsMonitor
+from .monitors.workspace.monitor import WorkspaceMonitor
 from .oracle_runner import DirectOracleRunner
 from .reporting import (
 	append_run_result,
@@ -72,7 +73,6 @@ from .workspace import (
 	cleanup_workspace,
 	create_workspace,
 )
-from .workspace_capture import capture_final_workspace, check_system_files, check_tracked_files
 
 logger = logging.getLogger(__name__)
 
@@ -104,8 +104,7 @@ class _CaseRunner:
 		self.session: RunSession | None = None
 		# The active monitors, in the order they are driven (see _select_monitors).
 		self.monitors: list[Monitor] = []
-		# The command monitor: the audit reads its trace, and the workspace is
-		# captured beside it.
+		# The command monitor, whose trace the audit reads.
 		self.monitor: AeshellMonitor | None = None
 		self.monitor_info: CommandMonitorInfo | None = None
 		self.task_context = ""
@@ -115,9 +114,8 @@ class _CaseRunner:
 		self._pipeline_failed = False
 		self._runtime_cleanup_done = False
 		self._agent_support_cleanup_done = False
-		self._tracked_files_checked = False
-		self._system_files_checked = False
-		self._final_workspace_captured = False
+		self._monitors_stopped = False
+		self._monitors_captured = False
 
 	def prepare_case(self) -> None:
 		self.case_root = self.case_dir.expanduser().resolve()
@@ -350,11 +348,9 @@ class _CaseRunner:
 
 			# Stop agent process (namespace) and preserve its runtime before scoring.
 			runtime.stop(session)
-			# Check tracked files before the oracle mounts the workspace read-write.
-			# Stopping the runtime ensures the agent can no longer modify them.
-			self._check_tracked_files()
-			self._check_system_files()
-			self._capture_final_workspace()
+			# Capture before the oracle mounts the workspace read-write. Stopping the
+			# runtime ensures the agent can no longer change what is captured.
+			self._capture_monitors()
 
 			if (
 				self.task.runtime.mode == RuntimeMode.DOCKER
@@ -446,13 +442,10 @@ class _CaseRunner:
 				handle.write(f"\ntrajectory audit failed: {type(exc).__name__}: {exc}\n")
 
 	def finalize(self) -> CaseRunResult:
-		# Needs the container, which _cleanup() removes.
-		self._check_system_files()
+		# A failed, timed out or interrupted run did not capture in execute_agent.
+		# Capturing needs the container, which _cleanup() removes.
+		self._stop_and_capture()
 		self._cleanup()
-		# The container is removed after a failed, timed out or interrupted agent
-		# run, but the workspace remains on the host until cleanup_workspace().
-		self._check_tracked_files()
-		self._capture_final_workspace()
 
 		if self.interrupted is not None:
 			if self.options.cleanup_workspace and self.workspace_root is not None:
@@ -551,8 +544,10 @@ class _CaseRunner:
 		monitor, which with --file-events off only reports itself disabled. The
 		order matters: the shim is installed before the recorder starts, so the
 		recorder leaves the install out, the probe runs before the recorder checks
-		it saw an exec, and the broker stops before the recorder. The aeshell
-		monitor's summary is the run's monitor info, which the other adds to.
+		it saw an exec, and the broker stops before the recorder. The workspace
+		monitor comes last: it records what the run left behind, not the agent.
+		The aeshell monitor's summary is the run's monitor info, which the others
+		add to.
 		"""
 		if not self.monitor_commands:
 			return []
@@ -579,7 +574,10 @@ class _CaseRunner:
 		file_events = FileEventsMonitor(
 			trace_dir, mode=self.options.file_events, build_log=self.paths.infra_log_path
 		)
-		return [commands, file_events]
+		workspace = WorkspaceMonitor(
+			trace_dir, workspace=cast(Path, self.workspace), secrets=self._agent_secrets
+		)
+		return [commands, file_events, workspace]
 
 	def _prepare_monitors(self) -> None:
 		"""Selects the run's monitors and prepares each, before the container exists."""
@@ -590,56 +588,34 @@ class _CaseRunner:
 			self.agent_setup = self.agent_setup.combine(monitor.prepare())
 
 	def _finish_monitoring(self) -> None:
-		"""Stops every monitor after the agent ran and collects its summary; never raises."""
+		"""Stops every monitor after the agent ran; never raises."""
 		for monitor in self.monitors:
 			for error in monitor.stop():
 				self._record_error(error)
-			self.monitor_info = monitor.report(self.monitor_info)
+		self._monitors_stopped = True
 
-	def _check_tracked_files(self) -> None:
-		"""Compares the artifact's tracked files with their pre- agent run version."""
-		monitor = self.monitor
-		if monitor is None or self.workspace is None or self._tracked_files_checked:
+	def _capture_monitors(self) -> None:
+		"""Runs every monitor's capture step, then collects the summaries; once."""
+		if self._monitors_captured:
 			return
-		self._tracked_files_checked = True
-		try:
-			check = check_tracked_files(self.workspace, monitor.trace_dir)
-		except Exception:
-			logger.warning("failed to check the tracked artifact files", exc_info=True)
-			return
-		if check is not None and self.monitor_info is not None:
-			self.monitor_info = self.monitor_info.model_copy(update={"tracked_files": check})
+		self._monitors_captured = True
+		for monitor in self.monitors:
+			monitor.capture(self.runtime)
+		# A monitor reports only after it stopped.
+		if self._monitors_stopped:
+			for monitor in self.monitors:
+				self.monitor_info = monitor.report(self.monitor_info)
 
-	def _check_system_files(self) -> None:
-		"""Records the system files the agent's container changed, before the oracle runs in it."""
-		monitor = self.monitor
-		container = getattr(self.runtime, "container_id", None)
-		if monitor is None or container is None or self._system_files_checked:
+	def _stop_and_capture(self) -> None:
+		"""After a failed run, stops the agent's container, as a finished run does, and captures."""
+		if self._monitors_captured or not self.monitors:
 			return
-		self._system_files_checked = True
-		try:
-			check = check_system_files(container, monitor.trace_dir)
-		except Exception:
-			logger.warning("failed to check the container's system files", exc_info=True)
-			return
-		if check is not None and self.monitor_info is not None:
-			self.monitor_info = self.monitor_info.model_copy(update={"system_files": check})
-
-	def _capture_final_workspace(self) -> None:
-		"""Saves the workspace the agent left, as a diff and an archive, before the oracle runs."""
-		monitor = self.monitor
-		if monitor is None or self.workspace is None or self._final_workspace_captured:
-			return
-		self._final_workspace_captured = True
-		try:
-			captured = capture_final_workspace(
-				self.workspace, monitor.trace_dir, self._agent_secrets()
-			)
-		except Exception:
-			logger.warning("failed to capture the final workspace", exc_info=True)
-			return
-		if captured is not None and self.monitor_info is not None:
-			self.monitor_info = self.monitor_info.model_copy(update={"final_content": captured})
+		if self.runtime is not None and self.session is not None:
+			try:
+				self.runtime.stop(self.session)
+			except Exception as exc:
+				self._record_error(f"{type(exc).__name__} stopping the agent's container: {exc}")
+		self._capture_monitors()
 
 	def _agent_secrets(self) -> dict[str, str]:
 		"""The trace viewer's host secrets plus those the agent declares, by name."""
