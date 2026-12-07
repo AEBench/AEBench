@@ -81,29 +81,35 @@ class CaseResolutionError(ValueError):
 def resolve_case_ref(case_ref: str, *, project_state: ProjectState) -> Path:
 	"""Resolves a user case reference to an existing case directory.
 
-	Tries, in order: a path relative to the current directory (or absolute), a
-	registered id via its cases.json path, a path relative to the project root,
-	and an unregistered id under the cases dir.
+	A registered id resolves to its cases.json path. Otherwise tries, in order: a
+	path relative to the current directory (or absolute), a path relative to the
+	project root, and an unregistered id under the cases dir.
 
 	Raises:
-		CaseResolutionError: If no candidate contains a case manifest.
+		CaseResolutionError: If no candidate contains a case manifest, or a
+			registered id also names a different case directory as a path.
 	"""
 	root = project_state.root
+	as_paths = [Path(case_ref).expanduser(), root / case_ref]
 	entry = project_state.registry.cases.get(case_ref)
-	candidates = [
-		Path(case_ref).expanduser(),
-		*([entry.resolve(root)] if entry is not None else []),
-		root / case_ref,
-		project_state.config.resolve_bundles_dir(root) / case_ref,
-	]
-	for candidate in candidates:
+	if entry is not None:
+		registered = entry.resolve(root)
+		if not (registered / CASE_MANIFEST_FILENAME).is_file():
+			raise CaseResolutionError(
+				f"cannot resolve case reference: {case_ref} "
+				f"(registered at {entry.path}, which has no {CASE_MANIFEST_FILENAME})"
+			)
+		for path in as_paths:
+			if (path / CASE_MANIFEST_FILENAME).is_file() and path.resolve() != registered.resolve():
+				raise CaseResolutionError(
+					f"ambiguous case reference: {case_ref} is registered at {entry.path} "
+					f"and is also the case directory {path.resolve()}; pass {entry.path} "
+					f"for the registered case or ./{case_ref} for the directory"
+				)
+		return registered.resolve()
+	for candidate in [*as_paths, project_state.config.resolve_bundles_dir(root) / case_ref]:
 		if (candidate / CASE_MANIFEST_FILENAME).is_file():
 			return candidate.resolve()
-	if entry is not None:
-		raise CaseResolutionError(
-			f"cannot resolve case reference: {case_ref} "
-			f"(registered at {entry.path}, which has no {CASE_MANIFEST_FILENAME})"
-		)
 	raise CaseResolutionError(f"cannot resolve case reference: {case_ref}")
 
 
