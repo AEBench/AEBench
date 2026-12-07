@@ -50,8 +50,8 @@ from .agent_runner import (
 from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secrets
 from .backend import BenchRuntime, get_runtime
 from .cases import task_from_case
+from .monitors.aeshell.monitor import AeshellMonitor
 from .monitors.aeshell.recorder import WorkdirSnapshotTarget
-from .monitors.aeshell.shell_monitor import AeshellMonitor
 from .monitors.base import AgentSetup, Monitor
 from .monitors.ebpf.monitor import FileEventsMonitor
 from .monitors.workspace.monitor import WorkspaceMonitor
