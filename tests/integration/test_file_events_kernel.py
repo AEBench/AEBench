@@ -18,11 +18,13 @@ from runtime.monitors.ebpf.recorder import MAP_CAP, FileEventsRecorder, image_ta
 _TARGET_IMAGE = "ubuntu:26.04"
 _LIBRARY_READS = ("/usr/lib/", "/usr/lib64/", "/lib/", "/lib64/", "/usr/share/locale/")
 # Each cat is a new process that opens the same file; then a pseudo-file read,
-# a write to /dev/shm and two writes to the same file from one shell.
+# a write to /dev/shm and repeated opens before and after a rename.
 _WORKLOAD = (
 	"for i in $(seq 50); do cat /etc/hostname >/dev/null; done; "
 	"head -c1 /proc/self/status >/dev/null; echo x > /dev/shm/probe; "
-	"exec 3>/tmp/probe; echo y >&3; exec 4>/tmp/probe; echo z >&4"
+	"exec 3>/tmp/probe; echo y >&3; exec 4>/tmp/probe; echo z >&4; "
+	"exec 5</tmp/probe; exec 6</tmp/probe; "
+	"mv /tmp/probe /tmp/probe-renamed; exec 7>>/tmp/probe-renamed"
 )
 
 
@@ -75,9 +77,13 @@ def test_filtered_drops_host_helpers_pseudo_files_and_library_reads(tmp_path: Pa
 	assert not [r for r in rows if r[0] == "fork" and r[6] == "0"]
 	assert rows[0][0] == "clock" and rows[1] == ["mode", "filtered", str(MAP_CAP)]
 	assert rows[-1] == ["lost", "0"]
-	# The shell opened /tmp/probe twice; only its first open is printed, and the
-	# second is counted in a repeat row keyed by (pid, start, first time).
-	(first,) = [r for r in opens if r[5] == "/tmp/probe"]
+	# Keep both write opens at the old path and the reopen at the new path.
+	assert [r[5] for r in opens if r[0] == "open_write" and r[5].startswith("/tmp/probe")] == [
+		"/tmp/probe",
+		"/tmp/probe",
+		"/tmp/probe-renamed",
+	]
+	(first,) = [r for r in opens if r[0] == "open_read" and r[5] == "/tmp/probe"]
 	assert [r for r in rows if r[0] == "repeat" and r[1:4] == [first[1], first[3], first[4]]]
 	(repeat,) = [r for r in rows if r[0] == "repeat" and r[1] == first[1]]
 	assert repeat[4] == "1" and int(repeat[5]) > int(first[1])
@@ -92,12 +98,12 @@ def test_all_keeps_pseudo_files_and_library_reads(tmp_path: Path) -> None:
 	assert [r for r in opens if r[0] == "open_read" and r[5].startswith(_LIBRARY_READS)]
 	assert len([r for r in opens if r[5] == "/etc/hostname"]) == 50
 	# Two redirections, two opens: overlayfs's own open of the file beneath is not one.
-	assert len([r for r in opens if r[5] == "/tmp/probe"]) == 2
+	assert len([r for r in opens if r[0] == "open_write" and r[5] == "/tmp/probe"]) == 2
 	assert [r for r in rows if r[0] == "fork" and r[6] == "0"]
 
 
 def test_repeats_print_again_once_the_seen_map_is_full(tmp_path: Path) -> None:
 	rows = _record(tmp_path, "filtered", map_cap=1)
 
-	assert len([r for r in _opens(rows) if r[5] == "/tmp/probe"]) > 1
+	assert len([r for r in _opens(rows) if r[0] == "open_read" and r[5] == "/tmp/probe"]) == 2
 	assert ["capped", "1"] in rows

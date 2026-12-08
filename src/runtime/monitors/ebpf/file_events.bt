@@ -7,8 +7,8 @@
 // /sys, /dev except /dev/shm), and reads of system libraries, the loader cache
 // and locale data, and forks whose child is such a helper. Writes and execs
 // elsewhere, and the container's own forks, are always kept.
-// filtered also prints only a process's first open of a file for reading or
-// for writing, keyed by (container pid, process start, device, inode, mode).
+// filtered also prints only a process's first read open of a file, keyed by
+// (container pid, process start, device, inode).
 // Once <map cap> keys are kept, new keys are not remembered, so their repeats
 // are printed again. all keeps every event of the container.
 //
@@ -51,16 +51,16 @@ fentry:security_file_open /cgroup == $1 && !(args.file->f_mode & 0x20000000)/
 			$keep = 0;
 		}
 	}
-	if ($keep && str($2) != "all") {
+	if ($keep && !$write && str($2) != "all") {
 		$start = $task->start_boottime;
 		$dev = $f->f_inode->i_sb->s_dev;
 		$ino = $f->f_inode->i_ino;
-		if (@seen[$nspid, $start, $dev, $ino, $write] != 0) {
+		if (@seen[$nspid, $start, $dev, $ino] != 0) {
 			$keep = 0;
-			@repeats[$nspid, $start, $dev, $ino, $write] += 1;
-			@last[$nspid, $start, $dev, $ino, $write] = $now;
+			@repeats[$nspid, $start, $dev, $ino] += 1;
+			@last[$nspid, $start, $dev, $ino] = $now;
 		} else if (@keys < $3) {
-			@seen[$nspid, $start, $dev, $ino, $write] = $now;
+			@seen[$nspid, $start, $dev, $ino] = $now;
 			@keys = @keys + 1;
 		} else {
 			@capped = 1;
