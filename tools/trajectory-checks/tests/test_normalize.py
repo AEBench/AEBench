@@ -410,9 +410,9 @@ NEAR_MISSES = (
     ("env | sort", None, "claude"),
     ("env", None, "deepseek"),
     ("echo done", None, "claude"),
-    ("grep -r AEBENCH_SHIM_PROBE_OK src/", "claude_eval", "claude"),
+    ("grep -r SHELL_CHECK_OK src/", "claude_eval", "claude"),
     (
-        "echo AEBENCH_SHIM_PROBE_OK > probe.txt && cat probe.txt",
+        "echo SHELL_CHECK_OK > probe.txt && cat probe.txt",
         None,
         "deepseek",
     ),

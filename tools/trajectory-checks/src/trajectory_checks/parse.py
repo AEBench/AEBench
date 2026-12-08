@@ -183,7 +183,7 @@ WRAPPERS = tuple(
 NOISE = tuple(
     (family, reason, re.compile(pattern, re.S), unwrapped_only)
     for family, reason, pattern, unwrapped_only in (
-        (None, "shim_probe", r"\Aecho AEBENCH_SHIM_PROBE_OK\Z", False),
+        (None, "shim_probe", r"\Aecho SHELL_CHECK_OK\Z", False),
         (
             None,
             "snapshot_creation",

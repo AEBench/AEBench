@@ -124,7 +124,7 @@ def test_added_noise_changes_only_noise_counts(path: pathlib.Path) -> None:
             "command_id": "noise-added",
             "t_start": scenario["run"]["t_start"] + 0.5,
             "duration_s": 0.01,
-            "command": "echo AEBENCH_SHIM_PROBE_OK",
+            "command": "echo SHELL_CHECK_OK",
             "noise": "shim_probe",
             "snapshot": {
                 "status": "skipped",
