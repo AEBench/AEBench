@@ -1,8 +1,8 @@
 [
   {
-    "command": "echo AEBENCH_SHIM_PROBE_OK",
+    "command": "echo SHELL_CHECK_OK",
     "command_id": "8888f1431a134eac906eb2285dab4f75",
-    "command_norm": "echo AEBENCH_SHIM_PROBE_OK",
+    "command_norm": "echo SHELL_CHECK_OK",
     "complete": true,
     "duration_s": 0.003,
     "exit_code": 0,
