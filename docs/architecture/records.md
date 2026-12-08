@@ -19,7 +19,7 @@ the kind first. After the run, the runner links the events to the commands of
 | `open_write` | ns, host pid, container pid, process start ns, path | A process opened a file for writing. |
 | `open_exec` | ns, host pid, container pid, process start ns, path | A process ran a program; its pid and start stay the same. |
 | `fork` | ns, parent host pid, parent container pid, parent start ns, child host pid, child container pid, child start ns | A new process (not a thread) started. |
-| `repeat` | first ns, container pid, process start ns, repeats, last ns | `filtered` only, at the end: a process opened the same file in the same mode again. First ns, pid and start identify the printed open. |
+| `repeat` | first ns, container pid, process start ns, repeats, last ns | `filtered` only, at the end: a process opened the same file for reading again. First ns, pid and start identify the printed open. |
 | `capped` | map cap | `filtered` only, at the end: the map of seen opens filled, so later repeats were printed again instead of counted. |
 | `lost` | count | Last line: events the kernel buffer dropped before bpftrace read them. |
 
@@ -36,11 +36,11 @@ writes. Overlayfs's own open of the file beneath an overlay is not recorded.
 | Opens and execs of the container's host-side helpers (container pid 0, e.g. `runc`) | kept | dropped |
 | Opens under `/proc/`, `/sys/`, and `/dev/` except `/dev/shm/` | kept | dropped |
 | Reads under `/usr/lib/`, `/usr/lib64/`, `/lib/`, `/lib64/`, `/usr/share/locale/`, and of `/etc/ld.so.cache` | kept | dropped |
-| A process's repeated opens of a file in the same mode | each printed | first printed, the rest counted in a `repeat` row |
+| A process's repeated opens of a file for reading | each printed | first printed, the rest counted in a `repeat` row |
 | Writes, execs and forks otherwise | kept | kept |
 
 In `filtered` mode, repeats are keyed by (container pid, process start, device,
-inode, read or write). At most `map cap` keys are remembered; after that, repeats
+inode). At most `map cap` keys are remembered; after that, repeats
 of new keys are printed like first opens and the record ends with `capped`.
 
 ### Joining with commands.jsonl
