@@ -138,7 +138,7 @@ class _CaseRunner:
 				"local agent execution has no process isolation; run it on a disposable machine "
 				"and pass --allow-unsafe-local"
 			)
-		if self.task.artifact_requirements.docker and not self.options.allow_host_docker:
+		if self.task.artifact_requirements.host_docker and not self.options.allow_host_docker:
 			raise ValueError(
 				"this case requires access to the host Docker daemon; run it on a disposable "
 				"machine and pass --allow-host-docker"
