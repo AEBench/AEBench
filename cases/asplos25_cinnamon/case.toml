@@ -13,7 +13,7 @@ path = "README.md"
 
 [run.runtime]
 mode = "docker"
-image = "aebench-agent:latest"
+image = "agent-env:latest"
 timeout_ms = 172800000      
 gpu = false
 interactive = false
