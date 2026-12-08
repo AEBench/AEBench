@@ -301,7 +301,10 @@ def test_recorder_stop_reports_incomplete_recordings(
 			recorder.stop(timeout=1)
 		assert raw.closed
 	assert calls == [["docker", "rm", "-f", "recorder"]]
-	assert recorder.raw_path.read_text(encoding="utf-8") == "partial trace"
+	# The trace is kept, followed by the lost-event line stop() always appends.
+	assert recorder.raw_path.read_text(encoding="utf-8") == (
+		"partial trace" + file_events.lost_line(recorder.log_path)
+	)
 
 
 _MONITOR = ["case", "monitor", "c", "--agent", "a", "--model", "m"]
