@@ -242,7 +242,7 @@ directory, linked to the agent's commands in `file_events.jsonl`, and the run
 prints how many were recorded and lost.
 
 - `--file-events filtered` (default) drops pseudo-files, system-library reads and
-  a process's repeated opens of a file in the kernel; `all` keeps every event;
+  a process's repeated opens for reading in the kernel; `all` keeps every event;
   `off` records none.
 - The recorder needs privileged containers and builds its own image on first use.
   If it cannot start, the run continues without file events.
