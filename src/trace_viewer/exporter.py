@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -491,8 +492,15 @@ def read_zcode_events(
 TraceReader = Callable[[Iterable[str], Mapping[str, str], dict[str, int]], Iterator[dict[str, Any]]]
 
 
-def trace_reader(trace_format: str) -> TraceReader | None:
-	"""Returns the line-by-line reader for a trace format, or None for raw logs."""
+def trace_reader(trace_format: str, *, live: bool = False) -> TraceReader | None:
+	"""Returns the line-by-line reader for a trace format, or None for raw logs.
+
+	Codex writes each command twice, when it starts and when it completes, and the
+	reader keeps only the completed one. ``live`` also keeps the started one, so a
+	run being followed shows a long command before it ends.
+	"""
+	if live and trace_format == "codex":
+		return functools.partial(read_codex_events, started=True)
 	readers: dict[str, TraceReader] = {
 		"claude_code": read_claude_events,
 		"codex": read_codex_events,
