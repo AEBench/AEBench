@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -100,12 +101,6 @@ def split_trace_line(raw_line: str) -> tuple[str | None, str, dict[str, Any] | N
 	return timestamp, line, payload if isinstance(payload, dict) else None
 
 
-def parse_codex_trace(
-	path: Path, *, secrets: Mapping[str, str] | None = None
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-	return _parse_with(read_codex_events, path, secrets)
-
-
 def read_codex_events(
 	lines: Iterable[str],
 	secrets: Mapping[str, str],
@@ -135,12 +130,6 @@ def read_codex_events(
 					if key in {"input_tokens", "output_tokens"} and isinstance(value, int)
 				}
 			)
-
-
-def parse_claude_trace(
-	path: Path, *, secrets: Mapping[str, str] | None = None
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-	return _parse_with(read_claude_events, path, secrets)
 
 
 def read_claude_events(
@@ -263,12 +252,6 @@ def _codex_event(
 	return event
 
 
-def parse_dsh_trace(
-	path: Path, *, secrets: Mapping[str, str] | None = None
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-	return _parse_with(read_dsh_events, path, secrets)
-
-
 def read_dsh_events(
 	lines: Iterable[str], secrets: Mapping[str, str], usage: dict[str, int]
 ) -> Iterator[dict[str, Any]]:
@@ -372,12 +355,6 @@ def _dsh_event(
 	else:
 		event.update(type="system", subtype=event_type, raw=_redact_value(payload, secrets))
 	return event
-
-
-def parse_zcode_trace(
-	path: Path, *, secrets: Mapping[str, str] | None = None
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-	return _parse_with(read_zcode_events, path, secrets)
 
 
 def read_zcode_events(
@@ -515,8 +492,15 @@ def read_zcode_events(
 TraceReader = Callable[[Iterable[str], Mapping[str, str], dict[str, int]], Iterator[dict[str, Any]]]
 
 
-def trace_reader(trace_format: str) -> TraceReader | None:
-	"""Returns the line-by-line reader for a trace format, or None for raw logs."""
+def trace_reader(trace_format: str, *, live: bool = False) -> TraceReader | None:
+	"""Returns the line-by-line reader for a trace format, or None for raw logs.
+
+	Codex writes each command twice, when it starts and when it completes, and the
+	reader keeps only the completed one. ``live`` also keeps the started one, so a
+	run being followed shows a long command before it ends.
+	"""
+	if live and trace_format == "codex":
+		return functools.partial(read_codex_events, started=True)
 	readers: dict[str, TraceReader] = {
 		"claude_code": read_claude_events,
 		"codex": read_codex_events,

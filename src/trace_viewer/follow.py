@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import itertools
 import json
 import re
@@ -20,7 +19,6 @@ from .exporter import (
 	_read_last_jsonl,
 	_trace_format,
 	environment_secrets,
-	read_codex_events,
 	redact_secrets,
 	split_trace_line,
 	trace_reader,
@@ -88,10 +86,7 @@ def follow_trace(
 
 	lines = _tail_lines(run_dir, poll_seconds, stop or (lambda: False))
 	trace_format, first = _trace_format_of(run_dir, lines, show, secrets)
-	reader = trace_reader(trace_format)
-	if trace_format == "codex":
-		# Show commands when they start, not only once they finish.
-		reader = functools.partial(read_codex_events, started=True)
+	reader = trace_reader(trace_format, live=True)
 	source = _echo_plain_lines(itertools.chain(first, lines), show, secrets, every=reader is None)
 	if reader is None:
 		for _ in source:
