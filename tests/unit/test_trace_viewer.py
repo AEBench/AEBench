@@ -5,10 +5,10 @@ from pathlib import Path
 
 from trace_viewer import export_trace_site
 from trace_viewer.exporter import (
-	parse_claude_trace,
-	parse_codex_trace,
-	parse_dsh_trace,
-	parse_zcode_trace,
+	read_claude_events,
+	read_codex_events,
+	read_dsh_events,
+	read_zcode_events,
 )
 
 _DSH_LOG = (
@@ -31,11 +31,13 @@ _DSH_LOG = (
 )
 
 
-def test_parse_dsh_trace_maps_events_onto_message_blocks(tmp_path: Path) -> None:
+def test_read_dsh_events_maps_events_onto_message_blocks(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(_DSH_LOG, encoding="utf-8")
 
-	events, usage = parse_dsh_trace(trace, secrets={"TEST_TOKEN": "secret-value"})
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	usage: dict[str, int] = {}
+	events = list(read_dsh_events(lines, {"TEST_TOKEN": "secret-value"}, usage))
 
 	assert [event["type"] for event in events] == [
 		"system",
@@ -139,11 +141,13 @@ _ZCODE_LOG = (
 )
 
 
-def test_parse_zcode_trace_maps_events_onto_message_blocks(tmp_path: Path) -> None:
+def test_read_zcode_events_maps_events_onto_message_blocks(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(_ZCODE_LOG, encoding="utf-8")
 
-	events, usage = parse_zcode_trace(trace, secrets={"TEST_TOKEN": "secret-value"})
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	usage: dict[str, int] = {}
+	events = list(read_zcode_events(lines, {"TEST_TOKEN": "secret-value"}, usage))
 
 	assert [event["type"] for event in events] == [
 		"system",
@@ -193,7 +197,7 @@ def test_parse_zcode_trace_maps_events_onto_message_blocks(tmp_path: Path) -> No
 	assert usage == {"input_tokens": 10, "output_tokens": 4, "cache_read_input_tokens": 6}
 
 
-def test_parse_codex_trace_reads_completed_items_and_usage(tmp_path: Path) -> None:
+def test_read_codex_events_reads_completed_items_and_usage(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(
 		"Reading prompt from stdin...\n"
@@ -209,7 +213,9 @@ def test_parse_codex_trace_reads_completed_items_and_usage(tmp_path: Path) -> No
 		encoding="utf-8",
 	)
 
-	events, usage = parse_codex_trace(trace, secrets={"TEST_TOKEN": "secret-value"})
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	usage: dict[str, int] = {}
+	events = list(read_codex_events(lines, {"TEST_TOKEN": "secret-value"}, usage))
 
 	assert [event["type"] for event in events] == [
 		"system",
@@ -227,7 +233,7 @@ def test_parse_codex_trace_reads_completed_items_and_usage(tmp_path: Path) -> No
 	assert usage == {"input_tokens": 12, "output_tokens": 3}
 
 
-def test_parse_claude_trace_normalizes_messages_and_result(tmp_path: Path) -> None:
+def test_read_claude_events_normalizes_messages_and_result(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(
 		"Reading prompt from stdin...\n"
@@ -254,7 +260,9 @@ def test_parse_claude_trace_normalizes_messages_and_result(tmp_path: Path) -> No
 		encoding="utf-8",
 	)
 
-	events, usage = parse_claude_trace(trace, secrets={"TEST_TOKEN": "secret-value"})
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	usage: dict[str, int] = {}
+	events = list(read_claude_events(lines, {"TEST_TOKEN": "secret-value"}, usage))
 
 	assert [event["type"] for event in events] == [
 		"system",
@@ -275,7 +283,7 @@ def test_parse_claude_trace_normalizes_messages_and_result(tmp_path: Path) -> No
 	assert usage == {"input_tokens": 12, "output_tokens": 5}
 
 
-def test_parse_claude_trace_preserves_background_task_type(tmp_path: Path) -> None:
+def test_read_claude_events_preserves_background_task_type(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(
 		'{"type":"system","subtype":"task_started","session_id":"session-1",'
@@ -287,7 +295,8 @@ def test_parse_claude_trace_preserves_background_task_type(tmp_path: Path) -> No
 		encoding="utf-8",
 	)
 
-	events, _ = parse_claude_trace(trace)
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	events = list(read_claude_events(lines, {}, {}))
 
 	assert [event["subtype"] for event in events] == [
 		"task_started",
@@ -550,7 +559,7 @@ def test_export_trace_site_reads_dsh_runs(tmp_path: Path) -> None:
 	assert record["summary"]["num_turns"] == 1
 
 
-def test_parse_dsh_trace_reads_fields_newer_dsh_versions_add(tmp_path: Path) -> None:
+def test_read_dsh_events_reads_fields_newer_dsh_versions_add(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(
 		'{"type":"session","sessionId":"dsh-2","cwd":"/repo"}\n'
@@ -567,7 +576,9 @@ def test_parse_dsh_trace_reads_fields_newer_dsh_versions_add(tmp_path: Path) -> 
 		encoding="utf-8",
 	)
 
-	events, usage = parse_dsh_trace(trace)
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	usage: dict[str, int] = {}
+	events = list(read_dsh_events(lines, {}, usage))
 
 	assert events[1]["blocks"][0]["input"] == {"arguments": "1e400"}
 	result = events[2]["blocks"][0]
@@ -582,7 +593,7 @@ def test_parse_dsh_trace_reads_fields_newer_dsh_versions_add(tmp_path: Path) -> 
 	assert usage == {"input_tokens": 15, "output_tokens": 5, "cache_read_input_tokens": 6}
 
 
-def test_parse_dsh_trace_ends_a_failed_run_on_its_error_event(tmp_path: Path) -> None:
+def test_read_dsh_events_ends_a_failed_run_on_its_error_event(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(
 		'{"type":"session","sessionId":"dsh-3","cwd":"/repo"}\n'
@@ -590,7 +601,8 @@ def test_parse_dsh_trace_ends_a_failed_run_on_its_error_event(tmp_path: Path) ->
 		encoding="utf-8",
 	)
 
-	events, _ = parse_dsh_trace(trace)
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	events = list(read_dsh_events(lines, {}, {}))
 
 	assert events[-1]["type"] == "result"
 	assert events[-1]["stop_reason"] == "SESSION_NOT_FOUND"
@@ -646,7 +658,7 @@ def test_export_never_runs_a_converter_named_in_the_run_record(tmp_path: Path) -
 	assert record["events"][0]["blocks"] == [{"type": "text", "text": "custom output"}]
 
 
-def test_parse_zcode_trace_keeps_unknown_events_and_reads_new_fields(tmp_path: Path) -> None:
+def test_read_zcode_events_keeps_unknown_events_and_reads_new_fields(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(
 		_zcode_stream("m1", "tool_call", toolCallId="c1", toolName="Bash", input="1e400")
@@ -663,7 +675,9 @@ def test_parse_zcode_trace_keeps_unknown_events_and_reads_new_fields(tmp_path: P
 		encoding="utf-8",
 	)
 
-	events, usage = parse_zcode_trace(trace)
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	usage: dict[str, int] = {}
+	events = list(read_zcode_events(lines, {}, usage))
 
 	assert events[1]["blocks"][0]["input"] == {"arguments": "1e400"}
 	assert events[2]["blocks"][0]["is_error"] is True
@@ -675,7 +689,7 @@ def test_parse_zcode_trace_keeps_unknown_events_and_reads_new_fields(tmp_path: P
 	assert usage == {"input_tokens": 5, "output_tokens": 1}
 
 
-def test_parse_zcode_trace_ends_a_failed_turn_on_its_error(tmp_path: Path) -> None:
+def test_read_zcode_events_ends_a_failed_turn_on_its_error(tmp_path: Path) -> None:
 	trace = tmp_path / "runner_output.log"
 	trace.write_text(
 		_zcode_stream("m1", "text_delta", delta="Starting.")
@@ -687,7 +701,8 @@ def test_parse_zcode_trace_ends_a_failed_turn_on_its_error(tmp_path: Path) -> No
 		encoding="utf-8",
 	)
 
-	events, _ = parse_zcode_trace(trace)
+	lines = trace.read_text(encoding="utf-8").splitlines()
+	events = list(read_zcode_events(lines, {}, {}))
 
 	assert events[1]["blocks"] == [{"type": "text", "text": "Starting."}]
 	assert events[-1]["type"] == "result"

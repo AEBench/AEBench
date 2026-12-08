@@ -100,12 +100,6 @@ def split_trace_line(raw_line: str) -> tuple[str | None, str, dict[str, Any] | N
 	return timestamp, line, payload if isinstance(payload, dict) else None
 
 
-def parse_codex_trace(
-	path: Path, *, secrets: Mapping[str, str] | None = None
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-	return _parse_with(read_codex_events, path, secrets)
-
-
 def read_codex_events(
 	lines: Iterable[str],
 	secrets: Mapping[str, str],
@@ -135,12 +129,6 @@ def read_codex_events(
 					if key in {"input_tokens", "output_tokens"} and isinstance(value, int)
 				}
 			)
-
-
-def parse_claude_trace(
-	path: Path, *, secrets: Mapping[str, str] | None = None
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-	return _parse_with(read_claude_events, path, secrets)
 
 
 def read_claude_events(
@@ -263,12 +251,6 @@ def _codex_event(
 	return event
 
 
-def parse_dsh_trace(
-	path: Path, *, secrets: Mapping[str, str] | None = None
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-	return _parse_with(read_dsh_events, path, secrets)
-
-
 def read_dsh_events(
 	lines: Iterable[str], secrets: Mapping[str, str], usage: dict[str, int]
 ) -> Iterator[dict[str, Any]]:
@@ -372,12 +354,6 @@ def _dsh_event(
 	else:
 		event.update(type="system", subtype=event_type, raw=_redact_value(payload, secrets))
 	return event
-
-
-def parse_zcode_trace(
-	path: Path, *, secrets: Mapping[str, str] | None = None
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-	return _parse_with(read_zcode_events, path, secrets)
 
 
 def read_zcode_events(
