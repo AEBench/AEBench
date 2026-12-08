@@ -471,6 +471,24 @@ class DockerRuntime:
 			["docker", "-H", host, *args], capture_output=True, check=False, **kwargs
 		)
 
+	def export_docker_images(self, images: list[str]) -> None:
+		"""Copies images the agent built in the run's own daemon to the host's, for the oracle."""
+		if self.docker_sidecar is None:
+			return
+		for image in images:
+			if self._inner_docker(["image", "inspect", image]).returncode != 0:
+				logger.warning("the run's Docker daemon has no image %s for the oracle", image)
+				continue
+			host = f"unix://{self.docker_socket_dir}/docker.sock"
+			save = subprocess.Popen(["docker", "-H", host, "save", image], stdout=subprocess.PIPE)
+			assert save.stdout is not None
+			load = subprocess.run(
+				["docker", "load", "-q"], stdin=save.stdout, capture_output=True, check=False
+			)
+			save.stdout.close()
+			if save.wait() != 0 or load.returncode != 0:
+				raise RuntimeError(f"failed to copy image {image} from the run's Docker daemon")
+
 	def _remove_docker_sidecar(self) -> None:
 		if self.docker_sidecar is not None:
 			result = subprocess.run(

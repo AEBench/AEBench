@@ -21,6 +21,7 @@ from models import (
 	CaseRunResult,
 	CaseStatus,
 	CommandMonitorInfo,
+	DockerImageOracleTargetConfig,
 	OracleFailureMode,
 	OracleResult,
 	OracleStatus,
@@ -49,7 +50,7 @@ from .agent_runner import (
 	run_agent,
 )
 from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secrets
-from .backend import BenchRuntime, get_runtime
+from .backend import BenchRuntime, DockerRuntime, get_runtime
 from .cases import task_from_case
 from .monitors.aeshell.monitor import AeshellMonitor
 from .monitors.aeshell.recorder import WorkdirSnapshotTarget
@@ -349,6 +350,15 @@ class _CaseRunner:
 			# Capture before the oracle mounts the workspace read-write. Stopping the
 			# runtime ensures the agent can no longer change what is captured.
 			self._capture_monitors()
+			# The oracle runs images the agent built, which live in the run's own daemon.
+			if isinstance(runtime, DockerRuntime):
+				runtime.export_docker_images(
+					[
+						target.image
+						for target in self.case.oracle.targets.values()
+						if isinstance(target, DockerImageOracleTargetConfig)
+					]
+				)
 
 			if (
 				self.task.runtime.mode == RuntimeMode.DOCKER
