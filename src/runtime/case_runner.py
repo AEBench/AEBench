@@ -21,6 +21,7 @@ from models import (
 	CaseRunResult,
 	CaseStatus,
 	CommandMonitorInfo,
+	DockerImageOracleTargetConfig,
 	OracleFailureMode,
 	OracleResult,
 	OracleStatus,
@@ -49,7 +50,7 @@ from .agent_runner import (
 	run_agent,
 )
 from .agents import AgentDefinition, load_agent
-from .backend import BenchRuntime, get_runtime
+from .backend import BenchRuntime, DockerRuntime, get_runtime
 from .cases import task_from_case
 from .monitoring import (
 	COMMAND_SOCKET_BASENAME,
@@ -390,6 +391,15 @@ class _CaseRunner:
 			# Stopping the runtime ensures the agent can no longer modify them.
 			self._check_tracked_files()
 			self._check_system_files()
+			# The oracle runs images the agent built, which live in the run's own daemon.
+			if isinstance(runtime, DockerRuntime):
+				runtime.export_docker_images(
+					[
+						target.image
+						for target in self.case.oracle.targets.values()
+						if isinstance(target, DockerImageOracleTargetConfig)
+					]
+				)
 
 			if (
 				self.task.runtime.mode == RuntimeMode.DOCKER
