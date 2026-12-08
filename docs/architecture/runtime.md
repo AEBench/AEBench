@@ -42,15 +42,21 @@ pinned in the AEBench image.
 
 `DockerRuntime` mounts the artifact workspace and a temporary credential directory
 in `agent-env:latest`. The agent uses `/home/agent` as its home directory so
-dependencies installed during the run remain available to the task oracle. If the artifact uses Docker, AEBench
-also mounts the host Docker socket. It uses the absolute host workspace path so
-Docker can resolve bind mounts created by the artifact. This mode requires
+dependencies installed during the run remain available to the task oracle. If the artifact uses Docker
+(`docker = true`), AEBench starts a Docker daemon for the run in a `docker:dind`
+sidecar and mounts its socket at `/var/run/docker.sock`; the agent cannot reach
+the host's daemon or files through it. The workspace keeps its absolute host path
+in both containers, so the artifact's own bind mounts (`-v $PWD:...`) resolve.
+After the agent stops, the images that `docker_image` oracle targets name are
+copied to the host's daemon for the oracle, and the sidecar is removed during
+cleanup. Cases that set `host_docker = true` (kind needs privileged containers,
+and wali measures Docker itself) get the host Docker socket instead, which needs
 `--allow-host-docker` and a disposable Chameleon instance.
 
 Nothing the agent can see names the benchmark or the case: the mounts
 (`/run/agent`, `/run/cmd`, `/run/agent-hooks`), the variables `agent.sh` reads
 (`AGENT_*`, which the entry script un-exports before the CLI starts), and,
-through the host Docker socket, the container (`run-<random>`), snapshot image
+through the host Docker socket of a `host_docker` case, the container (`run-<random>`), snapshot image
 (`run-snapshots:<random>`) and oracle check container (`check-<time>`) names.
 
 `run.runtime.timeout_ms` sets the agent time limit. GNU `timeout` sends `TERM`
