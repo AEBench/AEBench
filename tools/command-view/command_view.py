@@ -24,7 +24,7 @@ CODEX_WRAPPER = re.compile(r"__CODEX_SNAPSHOT_.*?\nexec (.*)$", re.DOTALL)
 # ZCode: . '<snapshot>' 2>/dev/null || true, . '<startup>', the command, then (unless backgrounded) its status and cwd lines
 ZCODE_WRAPPER = re.compile(r"^\. '[^']*/shell-snapshots/[^']*' 2>/dev/null \|\| true\n(?:\. '[^']*'\n)*(.*?)(?:\n__zcode_status=\$\?\n.*)?$", re.DOTALL)
 # Harness probe, Claude's env check and login-shell snapshot, Codex's snapshot write and check
-SETUP = re.compile(r"^(echo AEBENCH_SHIM_PROBE_OK|env|SNAPSHOT_FILE=.*|set -e; \. \S+/shell_snapshots/\S+|.*echo '# Snapshot file'.*)$", re.DOTALL)
+SETUP = re.compile(r"^(echo SHELL_CHECK_OK|env|SNAPSHOT_FILE=.*|set -e; \. \S+/shell_snapshots/\S+|.*echo '# Snapshot file'.*)$", re.DOTALL)
 COMMAND_WIDTH = 80
 MIN_WIDTH = 4
 COLUMNS = (("#", 4, ">"), ("START", 8, "<"), ("STATUS", 6, "<"), ("EXIT", 5, "<"), ("TIME", 7, "<"), ("FILES", 5, "<"), ("NESTED", 6, "<"))
