@@ -479,6 +479,10 @@ class DockerRuntime:
 			if self._inner_docker(["image", "inspect", image]).returncode != 0:
 				logger.warning("the run's Docker daemon has no image %s for the oracle", image)
 				continue
+			size = self._inner_docker(
+				["image", "inspect", "--format", "{{.Size}}", image], text=True
+			)
+			started = time.monotonic()
 			host = f"unix://{self.docker_socket_dir}/docker.sock"
 			save = subprocess.Popen(["docker", "-H", host, "save", image], stdout=subprocess.PIPE)
 			assert save.stdout is not None
@@ -488,6 +492,13 @@ class DockerRuntime:
 			save.stdout.close()
 			if save.wait() != 0 or load.returncode != 0:
 				raise RuntimeError(f"failed to copy image {image} from the run's Docker daemon")
+			# Copying is the cheap option while images stay a few GB; this tracks it.
+			logger.info(
+				"copied image %s (%s bytes) from the run's Docker daemon in %.0f s",
+				image,
+				size.stdout.strip() or "unknown",
+				time.monotonic() - started,
+			)
 
 	def _remove_docker_sidecar(self) -> None:
 		if self.docker_sidecar is not None:
