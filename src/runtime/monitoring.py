@@ -63,7 +63,7 @@ REAL_SHELL_PATH = "/usr/lib/shell-wrapper/bash.real"
 # truncated rather than rejected, so it is checked before binding.
 MAX_SOCKET_PATH_BYTES = 107
 
-PROBE_SENTINEL = "AEBENCH_SHIM_PROBE_OK"
+PROBE_SENTINEL = "SHELL_CHECK_OK"
 
 # Workdir snapshots (`case monitor --workdir-snapshots`). The frame types and the
 # index basename mirror monitor.py's WORKDIR_SNAPSHOT, WORKDIR_SNAPSHOT_DONE and
