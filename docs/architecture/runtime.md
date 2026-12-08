@@ -24,9 +24,15 @@ pinned in the AEBench image.
 
 `DockerRuntime` mounts the artifact workspace and a temporary credential directory
 in `aebench-agent:latest`. The agent uses `/home/agent` as its home directory so
-dependencies installed during the run remain available to the task oracle. If the artifact uses Docker, AEBench
-also mounts the host Docker socket. It uses the absolute host workspace path so
-Docker can resolve bind mounts created by the artifact. This mode requires
+dependencies installed during the run remain available to the task oracle. If the artifact uses Docker
+(`docker = true`), AEBench starts a Docker daemon for the run in a `docker:dind`
+sidecar and mounts its socket at `/var/run/docker.sock`; the agent cannot reach
+the host's daemon or files through it. The workspace keeps its absolute host path
+in both containers, so the artifact's own bind mounts (`-v $PWD:...`) resolve.
+After the agent stops, the images that `docker_image` oracle targets name are
+copied to the host's daemon for the oracle, and the sidecar is removed during
+cleanup. Cases that set `host_docker = true` (kind needs privileged containers,
+and wali measures Docker itself) get the host Docker socket instead, which needs
 `--allow-host-docker` and a disposable Chameleon instance.
 
 `run.runtime.timeout_ms` sets the agent time limit. GNU `timeout` sends `TERM`
