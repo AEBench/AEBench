@@ -5,9 +5,11 @@ import re
 import shutil
 import subprocess
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -113,6 +115,39 @@ def test_a_failed_build_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 	with pytest.raises(RuntimeError, match="build"):
 		file_events.ensure_image("ebpf-recorder:t", log=tmp_path / "infra.log")
+
+
+@pytest.mark.parametrize(
+	("poll", "wait", "error"),
+	[
+		(137, [], "exited .* before stop"),
+		(None, [subprocess.TimeoutExpired("docker run", 1), -9], "timed out during shutdown"),
+		(None, [137], "exited .* during shutdown"),
+		(None, [0], None),
+	],
+)
+def test_recorder_stop_reports_incomplete_recordings(
+	tmp_path: Path,
+	monkeypatch: pytest.MonkeyPatch,
+	poll: int | None,
+	wait: list[int | Exception],
+	error: str | None,
+) -> None:
+	calls = _fake_docker(monkeypatch, present=True)
+	recorder = file_events.FileEventsRecorder(tmp_path / file_events.RAW_BASENAME)
+	recorder.name = "recorder"
+	recorder._process = Mock(poll=Mock(return_value=poll), wait=Mock(side_effect=wait))
+	with recorder.raw_path.open("w", encoding="utf-8") as raw:
+		raw.write("partial trace")
+		recorder._raw = raw
+		with pytest.raises(RuntimeError, match=error) if error else nullcontext():
+			recorder.stop(timeout=1)
+		assert raw.closed
+	assert calls == [["docker", "rm", "-f", "recorder"]]
+	# The trace is kept, followed by the lost-event line stop() always appends.
+	assert recorder.raw_path.read_text(encoding="utf-8") == (
+		"partial trace" + file_events.lost_line(recorder.log_path)
+	)
 
 
 _MONITOR = ["case", "monitor", "c", "--agent", "a", "--model", "m"]
