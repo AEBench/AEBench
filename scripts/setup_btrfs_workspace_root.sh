@@ -49,7 +49,7 @@ if [ -e "$image" ]; then
 	echo "reusing the existing image $image"
 else
 	truncate --size "$size" "$image"
-	mkfs.btrfs --quiet --label aebench "$image"
+	mkfs.btrfs --quiet --label workspaces "$image"
 fi
 
 mkdir -p "$mount_point"
