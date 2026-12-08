@@ -35,7 +35,7 @@ EVALUATION:
 
 [run.runtime]
 mode = "docker"
-image = "aebench-agent:latest"
+image = "agent-env:latest"
 timeout_ms = 43200000
 gpu = false
 interactive = false
