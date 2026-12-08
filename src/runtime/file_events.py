@@ -223,14 +223,19 @@ class FileEventsRecorder:
 		"""SIGINT (bpftrace flushes and reports lost events), then kill and remove."""
 		process = self._process
 		try:
-			if process is not None and process.poll() is None:
+			if process is not None:
+				if (code := process.poll()) is not None:
+					raise RuntimeError(f"the recorder exited ({code}) before stop")
 				# docker run proxies the signal to bpftrace.
 				process.send_signal(signal.SIGINT)
 				try:
-					process.wait(timeout=timeout)
-				except subprocess.TimeoutExpired:
+					code = process.wait(timeout=timeout)
+				except subprocess.TimeoutExpired as exc:
 					process.kill()
 					process.wait(timeout=10)
+					raise RuntimeError("the recorder timed out during shutdown") from exc
+				if code != 0:
+					raise RuntimeError(f"the recorder exited ({code}) during shutdown")
 		finally:
 			if self.name is not None:
 				subprocess.run(
