@@ -39,7 +39,7 @@ LONG = "cd /repo/kondoPrototypes && ./verify-all > /tmp/verify-all.log 2>&1; ech
 
 # Written as each command finishes, in the format without start records or parent links.
 OLD = [
-	record("p", "03:18:40", ["/bin/bash", "-c", "echo AEBENCH_SHIM_PROBE_OK"], 3, out="AEBENCH_SHIM_PROBE_OK\n"),
+	record("p", "03:18:40", ["/bin/bash", "-c", "echo SHELL_CHECK_OK"], 3, out="SHELL_CHECK_OK\n"),
 	record("e", "03:18:44", ["/bin/bash", "-c", "env"], 46, out="PATH=/usr/bin\n"),
 	record("m", "03:19:05", claude("make\n&& echo done"), 400, exit_code=2, err="\n".join(f"error {i}" for i in range(8)), modified=["build/a.o"]),
 	record("v", "03:19:10", claude(LONG), 441000, out="rc=0\nVerifying A\nok A\nVerifying B\nok B\nVerifying C\nok C", created=["verify-all.log"]),
@@ -133,14 +133,14 @@ def test_expanded_splits_the_command_and_shows_files_and_the_ends_of_each_stream
 	assert "\t-> rc=0" in out[verify:] and "\t   ... 3 more lines ..." in out[verify:]
 	# The Codex wrapper and the shell it execs are one command.
 	assert sum(row.endswith("ls /repo") for row in out) == 1 and "\tls /repo" in out and "\tnested" not in "\n".join(out)
-	assert "AEBENCH_SHIM_PROBE_OK" not in "\n".join(out)
+	assert "SHELL_CHECK_OK" not in "\n".join(out)
 
 
 def test_verbose_prints_setup_commands_process_context_and_every_field(run):
 	out = run(OLD, "--verbose")
 	assert out[0] == "=" * 79
-	assert out[1].startswith("setup  03:18:40  ok  exit 0") and out[1].endswith("echo AEBENCH_SHIM_PROBE_OK")
-	assert "\t\tAEBENCH_SHIM_PROBE_OK" in out
+	assert out[1].startswith("setup  03:18:40  ok  exit 0") and out[1].endswith("echo SHELL_CHECK_OK")
+	assert "\t\tSHELL_CHECK_OK" in out
 	assert all(f"\t\terror {i}" in out for i in range(8))
 	assert "\t\tmonitors.file_snapshot.modified: [\"build/a.o\"]" in out
 	new_out = run(NEW, "--verbose")
