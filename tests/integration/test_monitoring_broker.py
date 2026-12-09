@@ -183,7 +183,7 @@ def test_a_command_is_recorded_with_its_output(broker: BrokerProcess) -> None:
 	assert record["argv"] == argv
 	assert record["exit_code"] == 0
 	assert record["complete"] is True
-	# The shape aebench audit-trace reads.
+	# The shape cupola audit-trace reads.
 	assert record["monitors"]["timing"]["duration_ms"] >= 0
 	captured = broker.trace_dir / record["stdout"]["path"]
 	assert captured.read_bytes() == b"hello\n"

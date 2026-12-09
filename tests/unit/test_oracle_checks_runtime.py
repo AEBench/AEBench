@@ -337,7 +337,7 @@ def test_local_executor_merges_environment_overrides(
 	tmp_path: Path,
 	monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-	monkeypatch.setenv("AEBENCH_PARENT_VALUE", "parent")
+	monkeypatch.setenv("CUPOLA_PARENT_VALUE", "parent")
 	executor = LocalRuntimeCheckExecutor(default_cwd=tmp_path)
 
 	result = executor.run_process_capture(
@@ -345,11 +345,11 @@ def test_local_executor_merges_environment_overrides(
 			sys.executable,
 			"-c",
 			"import os; "
-			"print(os.environ['AEBENCH_PARENT_VALUE']); "
-			"print(os.environ['AEBENCH_CHILD_VALUE'])",
+			"print(os.environ['CUPOLA_PARENT_VALUE']); "
+			"print(os.environ['CUPOLA_CHILD_VALUE'])",
 		),
 		cwd=None,
-		env={"AEBENCH_CHILD_VALUE": "child"},
+		env={"CUPOLA_CHILD_VALUE": "child"},
 		timeout_seconds=5.0,
 	)
 
@@ -372,7 +372,7 @@ def test_session_executor_translates_cwd_and_shell_command(
 	result = executor.run_process_capture(
 		cmd=("printf", "hello world"),
 		cwd=context.workspace_dir / "nested",
-		env={"AEBENCH_VALUE": "configured"},
+		env={"CUPOLA_VALUE": "configured"},
 		timeout_seconds=3.0,
 		use_shell=True,
 	)
@@ -388,7 +388,7 @@ def test_session_executor_translates_cwd_and_shell_command(
 				"printf 'hello world'",
 			],
 			"cwd": "/workspace/nested",
-			"env": {"AEBENCH_VALUE": "configured"},
+			"env": {"CUPOLA_VALUE": "configured"},
 			"timeout": 3.0,
 		}
 	]

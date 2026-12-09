@@ -96,7 +96,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 	try:
 		runtime.prepare(session)  # type: ignore[arg-type]
 
-		# Dormant until installed: `aebench case run` must see a stock image.
+		# Dormant until installed: `cupola case run` must see a stock image.
 		before = runtime.run_process(["bash", "-c", "echo $BASH_VERSION"])
 		assert before.returncode == 0 and before.stdout.strip()
 		assert broker.command_count() == 0

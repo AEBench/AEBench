@@ -45,36 +45,36 @@ def resolve_settings(
 	config = project_state.config
 
 	tmp_workspace_root = _resolve_path(
-		env.get("AEBENCH_EPHEMERAL_WORKSPACE_ROOT", DEFAULT_EPHEMERAL_WORKSPACE_ROOT),
+		env.get("CUPOLA_EPHEMERAL_WORKSPACE_ROOT", DEFAULT_EPHEMERAL_WORKSPACE_ROOT),
 		base=project_state.root,
 	)
 	default_outputs_dir = _resolve_path(
-		env.get("AEBENCH_DEFAULT_OUTPUTS_DIR", DEFAULT_OUTPUTS_DIR),
+		env.get("CUPOLA_DEFAULT_OUTPUTS_DIR", DEFAULT_OUTPUTS_DIR),
 		base=project_state.root,
 	)
 	command_socket_root = _resolve_path(
-		env.get("AEBENCH_COMMAND_SOCKET_ROOT", DEFAULT_MONITOR_SOCKET_ROOT_DIR),
+		env.get("CUPOLA_COMMAND_SOCKET_ROOT", DEFAULT_MONITOR_SOCKET_ROOT_DIR),
 		base=project_state.root,
 	)
 
-	btrfs_root = env.get("AEBENCH_BTRFS_WORKSPACE_ROOT")
+	btrfs_root = env.get("CUPOLA_BTRFS_WORKSPACE_ROOT")
 	btrfs_workspace_root = (
 		_resolve_path(btrfs_root, base=project_state.root) if btrfs_root else None
 	)
 
 	return Config(
-		default_timeout_ms=int(env.get("AEBENCH_DEFAULT_TIMEOUT_MS", DEFAULT_TIMEOUT_MS)),
-		default_docker_image=env.get("AEBENCH_DEFAULT_DOCKER_IMAGE", DEFAULT_DOCKER_IMAGE),
-		default_prompt_profile=env.get("AEBENCH_DEFAULT_PROMPT_PROFILE", DEFAULT_PROMPT_PROFILE),
+		default_timeout_ms=int(env.get("CUPOLA_DEFAULT_TIMEOUT_MS", DEFAULT_TIMEOUT_MS)),
+		default_docker_image=env.get("CUPOLA_DEFAULT_DOCKER_IMAGE", DEFAULT_DOCKER_IMAGE),
+		default_prompt_profile=env.get("CUPOLA_DEFAULT_PROMPT_PROFILE", DEFAULT_PROMPT_PROFILE),
 		default_outputs_dir=str(default_outputs_dir),
 		tmp_workspace_root=tmp_workspace_root,
 		command_socket_root=command_socket_root,
-		preserve_failed_workspace=_bool_env(env, "AEBENCH_PRESERVE_FAILED_WORKSPACE", False),
+		preserve_failed_workspace=_bool_env(env, "CUPOLA_PRESERVE_FAILED_WORKSPACE", False),
 		log_level=LogLevel(
-			env.get("AEBENCH_LOG_LEVEL", (config.logging.level or LogLevel.INFO).value)
+			env.get("CUPOLA_LOG_LEVEL", (config.logging.level or LogLevel.INFO).value)
 		),
 		log_renderer=LogRenderer(
-			env.get("AEBENCH_LOG_RENDERER", (config.logging.renderer or LogRenderer.CONSOLE).value)
+			env.get("CUPOLA_LOG_RENDERER", (config.logging.renderer or LogRenderer.CONSOLE).value)
 		),
 		btrfs_workspace_root=btrfs_workspace_root,
 	)

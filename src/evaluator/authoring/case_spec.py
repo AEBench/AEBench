@@ -1,4 +1,4 @@
-"""Write the small case.toml used by `aebench case init`."""
+"""Write the small case.toml used by `cupola case init`."""
 
 from __future__ import annotations
 

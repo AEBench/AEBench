@@ -95,7 +95,7 @@ class CodexCLIJudge:
 		env = os.environ.copy()
 		for key in ("OPENAI_API_KEY", "CODEX_API_KEY"):
 			env.pop(key, None)
-		with tempfile.TemporaryDirectory(prefix="aebench-judge-") as directory:
+		with tempfile.TemporaryDirectory(prefix="cupola-judge-") as directory:
 			root = Path(directory)
 			schema_path, output_path = root / "schema.json", root / "verdict.json"
 			schema_path.write_text(json.dumps(JudgeVerdict.model_json_schema()), encoding="utf-8")

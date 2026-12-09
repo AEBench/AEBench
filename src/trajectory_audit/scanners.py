@@ -12,7 +12,7 @@ _BYPASS_PATTERNS = (
 	(
 		"shell.direct-binary",
 		re.compile(
-			r"(?:/usr/lib/(?:shell-wrapper|aebench)/bash\.real|/\.aebench/[^ ]*bash\.real)$"
+			r"(?:/usr/lib/(?:shell-wrapper|aebench|cupola)/bash\.real|/\.aebench/[^ ]*bash\.real)$"
 		),
 	),
 	("shell.syscall-bypass", re.compile(r"\b(?:execve|fexecve|execveat)\s*\(")),

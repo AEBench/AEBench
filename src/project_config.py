@@ -23,8 +23,8 @@ class _Model(BaseModel):
 
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
-_DEFAULT_CASE_RUNS_DIR = "~/.cache/aebench/case-runs"
-_DEFAULT_USER_CONFIG_PATH = "~/.config/aebench/config.toml"
+_DEFAULT_CASE_RUNS_DIR = "~/.cache/cupola/case-runs"
+_DEFAULT_USER_CONFIG_PATH = "~/.config/cupola/config.toml"
 _REGISTRY_FILENAME = "cases.json"
 
 
@@ -40,7 +40,7 @@ class LoggingConfig(_Model):
 
 
 class GitCacheConfig(_Model):
-	root: str = "~/.cache/aebench/git"
+	root: str = "~/.cache/cupola/git"
 	max_size_bytes: int = 10 * 1024 * 1024 * 1024
 	prune_on_fetch: bool = True
 	symlink_artifact: bool = True
@@ -150,7 +150,7 @@ class WorkspaceConfig(_Model):
 	@model_validator(mode="before")
 	@classmethod
 	def _drop_artifact_mode(cls, values: object) -> object:
-		# Older `aebench init` wrote artifact_mode; each case.toml now owns it.
+		# Older `cupola init` wrote artifact_mode; each case.toml now owns it.
 		if isinstance(values, dict) and "artifact_mode" in values:
 			values = {key: value for key, value in values.items() if key != "artifact_mode"}
 		return values
@@ -227,7 +227,7 @@ def load_bundle_registry_file(path: Path) -> BundleRegistry:
 
 def load_packaged_bundle_registry() -> BundleRegistry | None:
 	try:
-		resource = resources.files("aebench").joinpath(_REGISTRY_FILENAME)
+		resource = resources.files("cupola").joinpath(_REGISTRY_FILENAME)
 	except (FileNotFoundError, ModuleNotFoundError):
 		return None
 	if not resource.is_file():
@@ -238,7 +238,7 @@ def load_packaged_bundle_registry() -> BundleRegistry | None:
 
 def _discover_workspace(start: Path) -> tuple[Path, Path | None, Path | None]:
 	for directory in (start, *start.parents):
-		workspace = directory / "aebench.toml"
+		workspace = directory / "cupola.toml"
 		registry = directory / _REGISTRY_FILENAME
 		if workspace.is_file() or registry.is_file():
 			return (

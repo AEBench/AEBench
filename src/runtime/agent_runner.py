@@ -1,4 +1,4 @@
-"""Run agent harnesses inside an AEBench runtime.
+"""Run agent harnesses inside an Cupola runtime.
 
 Nothing here is specific to one agent: everything an agent needs is declared in
 its directory (``agent.sh`` and ``agent.toml``, see runtime.agents).
@@ -6,7 +6,7 @@ its directory (``agent.sh`` and ``agent.toml``, see runtime.agents).
 The per-run support directory, mounted at ``$AGENT_SUPPORT_DIR`` (RUNTIME_SUPPORT_DIR
 in Docker):
 
-	support/    entry script, output timestamper, prompt, secrets (AEBench-owned)
+	support/    entry script, output timestamper, prompt, secrets (Cupola-owned)
 	agent/      agent.sh and the agent's data files ($AGENT_DIR)
 	state/      the harness's config and sessions ($AGENT_STATE_DIR)
 
@@ -211,7 +211,7 @@ def run_agent(
 			output_path=output_path,
 			cwd=cwd,
 			env=env,
-			# Closes stdin; the agent never reads from the terminal that started AEBench.
+			# Closes stdin; the agent never reads from the terminal that started Cupola.
 			stdin_text="",
 			timeout=(
 				timeout_seconds + _AGENT_TERMINATION_GRACE_SECONDS + _HOST_PROCESS_GRACE_SECONDS

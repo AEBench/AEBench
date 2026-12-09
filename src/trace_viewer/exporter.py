@@ -569,7 +569,7 @@ def _build_record(
 		"run_id": run_id,
 		"case_id": case_id,
 		"trace_format": trace_format,
-		"prompt_profile": run_result.get("prompt_profile") or "aebench",
+		"prompt_profile": run_result.get("prompt_profile") or "cupola",
 		"status": (
 			oracle.get("status")
 			if was_reevaluated
@@ -605,7 +605,7 @@ def _build_record(
 		"total_cost_usd": total_cost,
 		"started_at": started_at,
 	}
-	prompt_path = next(run_dir.glob("aebench_prompt_*.md"), None)
+	prompt_path = next(run_dir.glob("run_prompt_*.md"), None)
 	prompt = prompt_path.read_text(encoding="utf-8") if prompt_path else ""
 	summary: dict[str, Any] = {
 		"agent_exit_code": agent.get("exit_code"),

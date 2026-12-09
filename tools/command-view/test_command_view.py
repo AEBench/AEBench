@@ -168,7 +168,7 @@ def test_a_monitor_folder_or_the_run_folder_next_to_it_finds_the_log(run, tmp_pa
 
 
 def test_a_run_folder_finds_the_log_its_result_names_under_the_case_monitor_folder(run, tmp_path, capsys):
-	"""aebench writes <case>/<stamp>/result.jsonl and the log to <case>/monitor/<run_token>/commands.jsonl."""
+	"""cupola writes <case>/<stamp>/result.jsonl and the log to <case>/monitor/<run_token>/commands.jsonl."""
 	direct = run(OLD)
 	trace = tmp_path / "case" / "monitor" / "9f2c1ab4"
 	trace.mkdir(parents=True)

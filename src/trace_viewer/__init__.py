@@ -1,4 +1,4 @@
-"""Export AEBench agent runs for the trace viewer."""
+"""Export Cupola agent runs for the trace viewer."""
 
 from .exporter import export_trace_site
 from .follow import follow_latest, follow_trace

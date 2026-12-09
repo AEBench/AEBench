@@ -157,7 +157,7 @@ class BrokerProcess:
 			if length > MAX_SOCKET_PATH_BYTES:
 				raise RuntimeError(
 					f"the command socket path is {length} bytes and AF_UNIX allows "
-					f"{MAX_SOCKET_PATH_BYTES}; set AEBENCH_COMMAND_SOCKET_ROOT to a shorter path"
+					f"{MAX_SOCKET_PATH_BYTES}; set CUPOLA_COMMAND_SOCKET_ROOT to a shorter path"
 				)
 
 			with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:

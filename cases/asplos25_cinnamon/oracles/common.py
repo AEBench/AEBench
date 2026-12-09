@@ -133,7 +133,7 @@ class PdfCreatedDuringRunCheck(BaseCheck):
         if created is None:
             return CheckResult.failure(f"no CreationDate found in {self.pdf_path}")
 
-        # AEBench records run times in UTC
+        # Cupola records run times in UTC
         started, finished = (
             t if t.tzinfo else t.replace(tzinfo=timezone.utc)
             for t in (self.started_at, self.finished_at)

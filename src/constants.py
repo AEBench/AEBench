@@ -32,10 +32,10 @@ DEFAULT_ORACLE_CHECK_TIMEOUT: float = 5.0
 DEFAULT_ORACLE_BUILD_TIMEOUT: float = 60.0
 SUBPROCESS_WAIT_TIMEOUT: float = 5.0
 
-SUMMARY_BASENAME_TEMPLATE = "aebench_summary_{safe_id}.md"
-PROMPT_BASENAME_TEMPLATE = "aebench_prompt_{safe_id}.md"
-LOG_BASENAME_TEMPLATE = "aebench_log_{safe_id}.log"
-REPORT_BASENAME_TEMPLATE = "aebench_report_{safe_id}.md"
+SUMMARY_BASENAME_TEMPLATE = "run_summary_{safe_id}.md"
+PROMPT_BASENAME_TEMPLATE = "run_prompt_{safe_id}.md"
+LOG_BASENAME_TEMPLATE = "run_log_{safe_id}.log"
+REPORT_BASENAME_TEMPLATE = "run_report_{safe_id}.md"
 TRANSCRIPT_BASENAME = "agent_transcript.jsonl"
 RENDERED_LOG_BASENAME = "agent_rendered.log"
 RUNNER_LOG_BASENAME = "runner_output.log"
@@ -43,7 +43,7 @@ INFRA_LOG_BASENAME = "infra.log"
 PROGRESS_LOG_BASENAME = "progress.log"
 TOOL_OUTPUT_DIRNAME = "artifacts/tool-output"
 MONITOR_DIRNAME = "monitor"
-LIVE_EVENT_DIRNAME = ".aebench-live"
+LIVE_EVENT_DIRNAME = ".cupola-live"
 LIVE_TRANSCRIPT_BASENAME = "agent_events.jsonl"
 LIVE_RENDERED_BASENAME = "agent_rendered.log"
 

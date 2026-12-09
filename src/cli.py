@@ -16,11 +16,11 @@ from runtime.oracle_runner import DirectOracleRunner
 
 def _build_parser() -> argparse.ArgumentParser:
 	parser = argparse.ArgumentParser(
-		prog="aebench", description="AEBench benchmark, case, and runtime CLI."
+		prog="cupola", description="Cupola benchmark, case, and runtime CLI."
 	)
 	sub = parser.add_subparsers(dest="command")
 
-	init_p = sub.add_parser("init", help="Initialize an AEBench workspace.")
+	init_p = sub.add_parser("init", help="Initialize an Cupola workspace.")
 	init_p.add_argument("--workspace", default=None)
 
 	_add_unavailable(sub, "run", "Run benchmark cases.", "benchmark runner")
@@ -90,7 +90,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	trace_follow.add_argument("run_dir", nargs="?")
 
 	sub.add_parser(
-		"console", help="Open AEBench full screen: a prompt over the agent's live trace and output."
+		"console", help="Open Cupola full screen: a prompt over the agent's live trace and output."
 	)
 
 	log_p = sub.add_parser("log", help="Print a log file, or list a directory's files.")
@@ -126,7 +126,7 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
 	parser.add_argument(
 		"--agent",
 		default=None,
-		help="Agent harness to run (an agents/<name> directory; see `aebench agent list`).",
+		help="Agent harness to run (an agents/<name> directory; see `cupola agent list`).",
 	)
 	parser.add_argument("--model", default=None, help="Model name passed to the agent CLI.")
 	parser.add_argument("--interactive", action="store_true")
@@ -184,7 +184,7 @@ def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 		help=(
 			"Take a btrfs snapshot of the workspace before every tool call the agent "
 			"makes (agents with tool hooks only). The workspace is created under "
-			"$AEBENCH_BTRFS_WORKSPACE_ROOT (see scripts/setup_btrfs_workspace_root.sh), "
+			"$CUPOLA_BTRFS_WORKSPACE_ROOT (see scripts/setup_btrfs_workspace_root.sh), "
 			"and the snapshots are kept there after the run."
 		),
 	)
@@ -247,7 +247,7 @@ def _handle_case(args: argparse.Namespace) -> int:
 		}.get(case_command)
 	if handler is None:
 		print(
-			"usage: aebench case {run,monitor,init,template,validate,export,summarize,oracle}",
+			"usage: cupola case {run,monitor,init,template,validate,export,summarize,oracle}",
 			file=sys.stderr,
 		)
 		return 1
@@ -255,14 +255,14 @@ def _handle_case(args: argparse.Namespace) -> int:
 
 
 def _handle_runtime(args: argparse.Namespace) -> int:
-	print("usage: aebench runtime {run}", file=sys.stderr)
+	print("usage: cupola runtime {run}", file=sys.stderr)
 	return 1
 
 
 def _handle_agent(args: argparse.Namespace) -> int:
 	if getattr(args, "agent_command", None) == "list":
 		return _agent_list()
-	print("usage: aebench agent {list}", file=sys.stderr)
+	print("usage: cupola agent {list}", file=sys.stderr)
 	return 1
 
 
@@ -307,7 +307,7 @@ def _handle_trace(args: argparse.Namespace) -> int:
 		state = _build_context().project_state
 		follow_latest(state.config.resolve_case_runs_dir(state.root))
 		return 0
-	print("usage: aebench trace {export,serve,follow}", file=sys.stderr)
+	print("usage: cupola trace {export,serve,follow}", file=sys.stderr)
 	return 1
 
 
@@ -316,7 +316,7 @@ def _open_console(_args: argparse.Namespace) -> int:
 
 	state = _build_context().project_state
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
-	return console.launch_shell(Path("~/.cache/aebench/console").expanduser(), runs_dir)
+	return console.launch_shell(Path("~/.cache/cupola/console").expanduser(), runs_dir)
 
 
 def _show_log(args: argparse.Namespace) -> int:

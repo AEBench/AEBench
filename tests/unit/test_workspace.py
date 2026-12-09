@@ -46,7 +46,7 @@ def test_the_default_workspace_root_does_not_name_the_benchmark(tmp_path: Path) 
 def test_the_workspace_root_can_still_be_overridden(tmp_path: Path) -> None:
 	settings = resolve_settings(
 		load_project_config(tmp_path),
-		environ={"AEBENCH_EPHEMERAL_WORKSPACE_ROOT": str(tmp_path / "fast-ssd")},
+		environ={"CUPOLA_EPHEMERAL_WORKSPACE_ROOT": str(tmp_path / "fast-ssd")},
 	)
 
 	assert settings.tmp_workspace_root == tmp_path / "fast-ssd"

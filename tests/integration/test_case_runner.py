@@ -90,7 +90,7 @@ def test_missing_agent_cli_fails_setup_before_the_agent_starts(tmp_path: Path) -
 	shutil.copytree(_FIXTURE, project)
 	agent_dir = project / "agents" / "needs_cli"
 	agent_dir.mkdir(parents=True)
-	(agent_dir / "agent.toml").write_text('requires = ["aebench-no-such-cli"]\n', encoding="utf-8")
+	(agent_dir / "agent.toml").write_text('requires = ["run-no-such-cli"]\n', encoding="utf-8")
 	(agent_dir / "agent.sh").write_text("echo started\n", encoding="utf-8")
 	state = load_project_config(project)
 	context = AppState(project_state=state, settings=resolve_settings(state))
@@ -104,8 +104,8 @@ def test_missing_agent_cli_fails_setup_before_the_agent_starts(tmp_path: Path) -
 	)
 
 	error = result.runtime_result.error or ""
-	assert "requires aebench-no-such-cli, which is not installed" in error
-	assert "requires aebench-no-such-cli" in (output_dir / "infra.log").read_text(encoding="utf-8")
+	assert "requires run-no-such-cli, which is not installed" in error
+	assert "requires run-no-such-cli" in (output_dir / "infra.log").read_text(encoding="utf-8")
 	# The check fails during setup, so the agent step never begins: its start
 	# and finish timestamps were never recorded, and agent.sh never ran.
 	assert result.runtime_result.finished_at == result.runtime_result.started_at
@@ -202,7 +202,7 @@ def test_case_runner_executes_agent_then_oracle(
 	assert runtime_paths["support"].endswith("/agent-support")
 	assert runtime_paths["support"] != runtime_paths["home"]
 	assert (output_dir / "runner_output.log").is_file()
-	prompt = next(output_dir.glob("aebench_prompt_*.md")).read_text(encoding="utf-8")
+	prompt = next(output_dir.glob("run_prompt_*.md")).read_text(encoding="utf-8")
 	assert "Acceptable Evidence" in prompt
 	assert "Expected variation" in prompt
 	assert "Allowed Tolerance" not in prompt
@@ -545,7 +545,7 @@ def test_monitored_case_orders_the_broker_and_shim(
 		"audit",
 		"cleanup",
 	]
-	# AEBench's own shells bypass the shim; the agent's do not.
+	# Cupola's own shells bypass the shim; the agent's do not.
 	assert captured["shell_path"] == REAL_SHELL_PATH
 
 	monitor = result.runtime_result.command_monitor
@@ -649,7 +649,7 @@ def test_delete_image_flag_sets_the_effective_runtime_config(
 def test_a_case_that_uses_docker_sees_a_workspace_path_that_does_not_name_the_case(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monkeypatch.setenv("AEBENCH_EPHEMERAL_WORKSPACE_ROOT", str(tmp_path / "workspaces"))
+	monkeypatch.setenv("CUPOLA_EPHEMERAL_WORKSPACE_ROOT", str(tmp_path / "workspaces"))
 	runner = _docker_case_runner(tmp_path, "--allow-host-docker")
 	case_toml = runner.case_dir / "case.toml"
 	case_toml.write_text(
@@ -688,7 +688,7 @@ def test_a_case_that_uses_docker_sees_a_workspace_path_that_does_not_name_the_ca
 def test_failed_snapshot_keeps_the_workspace_despite_cleanup(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monkeypatch.delenv("AEBENCH_PRESERVE_FAILED_WORKSPACE", raising=False)
+	monkeypatch.delenv("CUPOLA_PRESERVE_FAILED_WORKSPACE", raising=False)
 	runner = _docker_case_runner(tmp_path, "--allow-host-docker", "--cleanup-workspace")
 
 	class FailingSnapshotRuntime:

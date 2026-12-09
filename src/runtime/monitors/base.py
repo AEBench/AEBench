@@ -26,7 +26,7 @@ class AgentSetup:
 	# (host directory, runtime path), each mounted read-only into the container.
 	socket_mount: tuple[Path, str] | None = None
 	tool_hooks_mount: tuple[Path, str] | None = None
-	# The shell AEBench starts the agent with, and the agent's tool hook settings.
+	# The shell Cupola starts the agent with, and the agent's tool hook settings.
 	shell_path: str | None = None
 	tool_hook_settings: str | None = None
 

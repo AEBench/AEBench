@@ -60,8 +60,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
 
 	case_dir = tmp_path / "project" / "cases" / "demo"
 	case_dir.mkdir(parents=True)
-	cache_root = tmp_path / "cache" / "aebench" / "git"
-	(tmp_path / "project" / "aebench.toml").write_text(
+	cache_root = tmp_path / "cache" / "cupola" / "git"
+	(tmp_path / "project" / "cupola.toml").write_text(
 		f'[cache.git]\nroot = "{cache_root}"\n', encoding="utf-8"
 	)
 	(case_dir / "case.toml").write_text('id = "demo"\n', encoding="utf-8")

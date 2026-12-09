@@ -86,7 +86,7 @@ class AeshellMonitor(Monitor):
 		self.broker.start()
 		setup = AgentSetup(
 			socket_mount=(cast(Path, self.broker.socket_dir), RUNTIME_SOCKET_DIR),
-			# AEBench's own shells bypass the shim; the agent's do not.
+			# Cupola's own shells bypass the shim; the agent's do not.
 			shell_path=REAL_SHELL_PATH,
 		)
 		if self.workdir_snapshots is None:

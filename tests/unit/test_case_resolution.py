@@ -22,7 +22,7 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 	monkeypatch.setenv("HOME", str(tmp_path / "home"))
 	root = tmp_path / "ws"
 	root.mkdir()
-	(root / "aebench.toml").write_text("", encoding="utf-8")
+	(root / "cupola.toml").write_text("", encoding="utf-8")
 	(root / "cases.json").write_text(
 		json.dumps(
 			{

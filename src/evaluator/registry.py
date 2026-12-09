@@ -17,7 +17,7 @@ from project_config import (
 	load_bundle_registry_file,
 )
 
-_WORKSPACE_CONFIG_TEXT = "# AEBench workspace configuration.\n"
+_WORKSPACE_CONFIG_TEXT = "# Cupola workspace configuration.\n"
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,7 +31,7 @@ def initialize_workspace(workspace: Path) -> WorkspaceInitResult:
 
 	created: list[Path] = []
 
-	config_path = root / "aebench.toml"
+	config_path = root / "cupola.toml"
 	if not config_path.exists():
 		config_path.write_text(_WORKSPACE_CONFIG_TEXT, encoding="utf-8")
 		created.append(config_path)

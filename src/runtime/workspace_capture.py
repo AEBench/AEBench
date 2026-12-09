@@ -161,7 +161,7 @@ def capture_final_workspace(
 	# Unchanged since the baseline, even if its bytes differ from the commit's
 	# (git converts line endings on checkout); git keeps the commit's version.
 	changed = [rel for rel in present if not _unchanged(workspace / rel, before.get(rel))]
-	with tempfile.TemporaryDirectory(prefix="aebench-final-") as scratch:
+	with tempfile.TemporaryDirectory(prefix="cupola-final-") as scratch:
 		git = _GitCall(Path(scratch), workspace, objects)
 		git("read-tree", commit)
 		baseline = {os.fsdecode(item) for item in git("ls-files", "-z").split(b"\0") if item}
