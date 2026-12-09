@@ -208,3 +208,26 @@ def test_cli_shell_opens_the_session_under_the_cache(monkeypatch: pytest.MonkeyP
 	state = load_project_config(Path.cwd())
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
 	assert opened == [(Path("~/.cache/aebench/shell").expanduser(), runs_dir)]
+
+
+def test_page_keys_scroll_the_timeline_and_new_lines_do_not_pull_it_down(tmp_path: Path) -> None:
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		timeline = app.query_one(shell.RichLog)
+		for n in range(100):
+			app.show(None, "text", f"line {n}")
+		await pilot.pause()
+		bottom = timeline.scroll_y
+		await pilot.press("pageup")
+		await pilot.pause()
+		assert timeline.scroll_y < bottom
+		reading = timeline.scroll_y
+		app.show(None, "text", "a new line")
+		await pilot.pause()
+		assert timeline.scroll_y == reading
+		await pilot.press("ctrl+end")
+		await pilot.pause()
+		app.show(None, "text", "another")
+		await pilot.pause()
+		assert timeline.is_vertical_scroll_end
+
+	_drive(tmp_path, script)
