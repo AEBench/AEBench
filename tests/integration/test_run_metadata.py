@@ -50,6 +50,7 @@ def test_run_metadata_is_written_before_the_agent_starts(
 	assert seen_by_agent["model"] == "gpt-test"
 	assert seen_by_agent["trace_format"] == "raw"
 	assert seen_by_agent["monitors"] == []
+	assert seen_by_agent["monitor_dir"] is None
 	assert seen_by_agent["file_events"] is None
 	assert seen_by_agent["runtime"] == {
 		"mode": "local",
