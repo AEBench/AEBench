@@ -38,6 +38,7 @@ default-groups = []
 py-modules = [
   "cli",
   "config",
+  "console",
   "constants",
   "git",
   "log",
@@ -45,7 +46,6 @@ py-modules = [
   "models",
   "project_config",
   "prompting",
-  "shell",
   "settings",
   "sources",
   "task_loader",
