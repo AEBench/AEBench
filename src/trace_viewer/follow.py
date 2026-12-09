@@ -31,24 +31,39 @@ _DETECT_LINES = 20
 Show = Callable[[str | None, str, Any], None]
 
 
-def follow_latest(runs_dir: Path, *, poll_seconds: float = 0.5) -> None:
+def follow_latest(
+	runs_dir: Path,
+	*,
+	poll_seconds: float = 0.5,
+	show: Show | None = None,
+	stop: Callable[[], bool] = lambda: False,
+) -> None:
 	"""Follows the newest run under runs_dir, and each run started after it.
 
 	A run that finished before this started is not replayed. A newer run takes
 	over from one that is still going, so a run that died without a result does
-	not hold the view.
+	not hold the view. Without ``show``, events are printed; with it, each run's
+	name comes as a "run" event. Following ends when ``stop`` returns True.
 	"""
-	print(f"Waiting for a run under {runs_dir}", file=sys.stderr, flush=True)
+	if show is None:
+		print(f"Waiting for a run under {runs_dir}", file=sys.stderr, flush=True)
 	followed: Path | None = None
-	while True:
+	while not stop():
 		newest = _newest_run(runs_dir)
 		if newest is None or newest == followed or (newest / CASE_RESULT).is_file():
 			time.sleep(poll_seconds)
 			continue
 		followed = newest
-		print(f"=== {newest.parent.name}/{newest.name}", flush=True)
+		name = f"{newest.parent.name}/{newest.name}"
+		if show is None:
+			print(f"=== {name}", flush=True)
+		else:
+			show(None, "run", name)
 		follow_trace(
-			newest, poll_seconds=poll_seconds, stop=lambda: _newest_run(runs_dir) != newest
+			newest,
+			poll_seconds=poll_seconds,
+			stop=lambda: stop() or _newest_run(runs_dir) != newest,
+			show=show,
 		)
 
 
@@ -63,6 +78,7 @@ def follow_trace(
 	*,
 	poll_seconds: float = 0.5,
 	stop: Callable[[], bool] | None = None,
+	show: Show | None = None,
 ) -> None:
 	"""Prints the run's agent log, then follows it until the case result appears.
 
@@ -70,6 +86,8 @@ def follow_trace(
 		run_dir: The run's directory.
 		poll_seconds: How long to wait for new output.
 		stop: Checked while waiting; following ends when it returns True.
+		show: Called with each event's timestamp, label and summary in place of
+			printing a line cut to the terminal width.
 	"""
 	run_dir = run_dir.expanduser()
 	log_path = run_dir / RUNNER_LOG
@@ -78,12 +96,7 @@ def follow_trace(
 	while not log_path.is_file():
 		time.sleep(poll_seconds)
 	secrets = _environment_secrets()
-	width = shutil.get_terminal_size((120, 24)).columns
-
-	def show(timestamp: str | None, label: str, summary: Any) -> None:
-		clock = timestamp[11:19] if timestamp else ""
-		print(f"{clock:<8}  {label:<6} {' '.join(str(summary).split())}"[:width], flush=True)
-
+	show = show or _printer(shutil.get_terminal_size((120, 24)).columns)
 	lines = _tail_lines(run_dir, poll_seconds, stop or (lambda: False))
 	trace_format, first = _trace_format_of(run_dir, lines, show, secrets)
 	reader = trace_reader(trace_format, live=True)
@@ -95,6 +108,14 @@ def follow_trace(
 	for event in reader(source, secrets, {}):
 		for label, summary in _event_parts(event):
 			show(event.get("ts"), label, summary)
+
+
+def _printer(width: int) -> Show:
+	def show(timestamp: str | None, label: str, summary: Any) -> None:
+		clock = timestamp[11:19] if timestamp else ""
+		print(f"{clock:<8}  {label:<6} {' '.join(str(summary).split())}"[:width], flush=True)
+
+	return show
 
 
 def _tail_lines(run_dir: Path, poll_seconds: float, stop: Callable[[], bool]) -> Iterator[str]:
