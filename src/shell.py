@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -29,6 +30,20 @@ from textual.widgets import Footer, RichLog, Static, TextArea
 from trace_viewer import follow_latest
 
 _AEBENCH = [sys.executable, "-m", "cli"]
+HISTORY = "history"
+_LABEL_STYLES = {
+	"shell": "blue",
+	"Bash": "blue",
+	"edit": "yellow",
+	"Edit": "yellow",
+	"Write": "yellow",
+	"error": "red",
+	"done": "green",
+	"run": "bold",
+	"aebench": "magenta",
+}
+# Python logging and structlog lines at info level or below.
+_QUIET_LINE = re.compile(r"(INFO|DEBUG):|\S+ \[(info|debug) *\]")
 
 
 def launch_shell(session_dir: Path, runs_dir: Path) -> int:
@@ -37,12 +52,31 @@ def launch_shell(session_dir: Path, runs_dir: Path) -> int:
 
 
 class CommandLine(TextArea):
-	"""The command being typed; Enter runs it instead of starting a new line."""
+	"""The command being typed; Enter runs it instead of starting a new line.
+
+	Up and Down walk through the commands typed before, kept in history_path.
+	"""
+
+	BINDINGS = [Binding("up", "history(-1)", show=False), Binding("down", "history(1)", show=False)]
 
 	class Submitted(Message):
 		def __init__(self, text: str) -> None:
 			super().__init__()
 			self.text = text
+
+	def __init__(self, history_path: Path, **kwargs: Any) -> None:
+		super().__init__(soft_wrap=True, compact=True, **kwargs)
+		self.history_path = history_path
+		try:
+			self.typed = history_path.read_text(encoding="utf-8").splitlines()[-1000:]
+		except OSError:
+			self.typed = []
+		self.position = len(self.typed)
+
+	def action_history(self, step: int) -> None:
+		self.position = min(max(self.position + step, 0), len(self.typed))
+		self.load_text(self.typed[self.position] if self.position < len(self.typed) else "")
+		self.move_cursor(self.document.end)
 
 	async def _on_key(self, event: events.Key) -> None:
 		if event.key != "enter":
@@ -50,7 +84,14 @@ class CommandLine(TextArea):
 			return
 		event.stop()
 		event.prevent_default()
-		self.post_message(self.Submitted(" ".join(self.text.splitlines())))
+		text = " ".join(self.text.split())
+		if text and self.typed[-1:] != [text]:
+			self.typed.append(text)
+			self.history_path.parent.mkdir(parents=True, exist_ok=True)
+			with self.history_path.open("a", encoding="utf-8") as handle:
+				handle.write(text + "\n")
+		self.position = len(self.typed)
+		self.post_message(self.Submitted(text))
 		self.clear()
 
 
@@ -82,8 +123,8 @@ class AEBenchShell(App[int]):
 
 	def compose(self) -> ComposeResult:
 		with Horizontal(id="command-box"):
-			yield Static("aebench> ", id="prompt")
-			yield CommandLine(soft_wrap=True, compact=True, id="command")
+			yield Static("[bold $accent]aebench[/][dim]>[/] ", id="prompt")
+			yield CommandLine(self.session_dir / HISTORY, id="command")
 		yield Static(id="status")
 		yield RichLog(id="timeline", wrap=True)
 		yield Footer()
@@ -201,11 +242,15 @@ class AEBenchShell(App[int]):
 		if label == "run":
 			self.run_dir = self.runs_dir / str(summary)
 		row = Table.grid(padding=(0, 1), expand=True)
-		row.add_column(width=8)
-		row.add_column(width=7)
+		row.add_column(width=8, style="dim")
+		row.add_column(width=8, no_wrap=True, overflow="crop", style=_LABEL_STYLES.get(label, ""))
 		row.add_column(ratio=1, overflow="fold")
-		clock = timestamp[11:19] if timestamp else ""
-		row.add_row(clock, label, Text.from_ansi(str(summary)))
+		text = Text.from_ansi(str(summary))
+		if label == "error":
+			text.stylize("red")
+		elif label == "aebench" and _QUIET_LINE.match(text.plain):
+			text.stylize("dim")
+		row.add_row(timestamp[11:19] if timestamp else "", label, text)
 		self.query_one(RichLog).write(row, expand=True)
 
 
