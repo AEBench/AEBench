@@ -90,7 +90,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	trace_follow.add_argument("run_dir", nargs="?")
 
 	sub.add_parser(
-		"shell", help="Open AEBench in tmux: the agent's live trace, output, and a prompt."
+		"shell", help="Open AEBench full screen: a prompt over the agent's live trace and output."
 	)
 
 	audit_p = sub.add_parser("audit-trace", help="Audit an aeshell commands.jsonl trace.")
