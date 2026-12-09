@@ -302,11 +302,11 @@ def _handle_trace(args: argparse.Namespace) -> int:
 
 
 def _open_shell(_args: argparse.Namespace) -> int:
-	import shell
+	import console
 
 	state = _build_context().project_state
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
-	return shell.launch_shell(Path("~/.cache/aebench/shell").expanduser(), runs_dir)
+	return console.launch_shell(Path("~/.cache/aebench/shell").expanduser(), runs_dir)
 
 
 def _show_log(args: argparse.Namespace) -> int:
