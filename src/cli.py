@@ -90,7 +90,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	trace_follow.add_argument("run_dir", nargs="?")
 
 	sub.add_parser(
-		"shell", help="Open AEBench in tmux: the agent's live trace, output, and a prompt."
+		"shell", help="Open AEBench full screen: a prompt over the agent's live trace and output."
 	)
 
 	audit_p = sub.add_parser("audit-trace", help="Audit an aeshell commands.jsonl trace.")
@@ -293,7 +293,9 @@ def _handle_trace(args: argparse.Namespace) -> int:
 def _open_shell(_args: argparse.Namespace) -> int:
 	import shell
 
-	return shell.launch_shell(Path("~/.cache/aebench/shell").expanduser())
+	state = _build_context().project_state
+	runs_dir = state.config.resolve_case_runs_dir(state.root)
+	return shell.launch_shell(Path("~/.cache/aebench/shell").expanduser(), runs_dir)
 
 
 def _init_workspace(args: argparse.Namespace) -> int:
