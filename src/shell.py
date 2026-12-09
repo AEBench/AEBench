@@ -25,6 +25,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.message import Message
+from textual.theme import Theme
 from textual.widgets import Footer, RichLog, Static, TextArea
 
 from trace_viewer import follow_latest
@@ -33,16 +34,31 @@ _AEBENCH = [sys.executable, "-m", "cli"]
 HISTORY = "history"
 # An agent event's summary, such as a failed command's output, is cut after this many characters.
 _EVENT_CHARS = 500
+# A dark slate background with off-white text is easier to read than the terminal's black.
+_ORANGE, _TEAL, _PINK = "#ffa62b", "#4fd1c5", "#ff8fa3"
+_THEME = Theme(
+	name="aebench",
+	primary=_ORANGE,
+	accent=_ORANGE,
+	foreground="#e6e8ec",
+	background="#23272e",
+	surface="#23272e",
+	panel="#2d323b",
+	error=_PINK,
+	warning="#e0af68",
+	success="#9ece6a",
+	dark=True,
+)
 _LABEL_STYLES = {
-	"shell": "blue",
-	"Bash": "blue",
-	"edit": "yellow",
-	"Edit": "yellow",
-	"Write": "yellow",
-	"error": "red",
-	"done": "green",
+	"shell": "#7aa2f7",
+	"Bash": "#7aa2f7",
+	"edit": "#e0af68",
+	"Edit": "#e0af68",
+	"Write": "#e0af68",
+	"error": _PINK,
+	"done": "#9ece6a",
 	"run": "bold",
-	"aebench": "magenta",
+	"aebench": _TEAL,
 }
 # Python logging and structlog lines at info level or below.
 _QUIET_LINE = re.compile(r"(INFO|DEBUG):|\S+ \[(info|debug) *\]")
@@ -113,11 +129,11 @@ class _Exited(Message):
 
 class AEBenchShell(App[int]):
 	CSS = """
-	#command-box { height: auto; border: round $accent; padding: 0 1; }
+	#command-box { height: auto; border: round $accent; padding: 0 1; background: $panel; }
 	#prompt { width: auto; }
-	#command { height: auto; border: none; padding: 0; }
+	#command { height: auto; border: none; padding: 0; background: $panel; }
 	#status { padding: 0 1; height: 1; background: $boost; text-wrap: nowrap; text-overflow: ellipsis; }
-	#timeline { height: 1fr; }
+	#timeline { height: 1fr; background: $background; }
 	"""
 	AUTO_FOCUS = "#command"
 	BINDINGS = [
@@ -146,6 +162,8 @@ class AEBenchShell(App[int]):
 		yield Footer()
 
 	def on_mount(self) -> None:
+		self.register_theme(_THEME)
+		self.theme = "aebench"
 		threading.Thread(target=self._follow_runs, daemon=True).start()
 		self.update_status()
 		self.set_interval(1, self.update_status)
@@ -271,7 +289,7 @@ class AEBenchShell(App[int]):
 		row.add_column(ratio=1, overflow="fold")
 		text = Text.from_ansi(str(summary))
 		if label == "error":
-			text.stylize("red")
+			text.stylize(_PINK)
 		elif label == "aebench" and _QUIET_LINE.match(text.plain):
 			text.stylize("dim")
 		row.add_row(timestamp[11:19] if timestamp else "", label, text)
