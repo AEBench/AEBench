@@ -1,6 +1,7 @@
 """AEBench full screen: a command line on top, and below it one timeline.
 
-The timeline shows what the commands typed above print, as "aebench" lines.
+The timeline merges the agent's events from the newest run, as `aebench trace
+follow` shows them, with what the commands typed above print, as "aebench" lines.
 """
 
 from __future__ import annotations
@@ -24,12 +25,14 @@ from textual.containers import Horizontal
 from textual.message import Message
 from textual.widgets import Footer, RichLog, Static, TextArea
 
+from trace_viewer import follow_latest
+
 _AEBENCH = [sys.executable, "-m", "cli"]
 
 
-def launch_shell(session_dir: Path) -> int:
-	"""Runs the shell in this terminal until it is quit."""
-	return AEBenchShell(session_dir).run() or 0
+def launch_shell(session_dir: Path, runs_dir: Path) -> int:
+	"""Runs the shell in this terminal until it is quit, following runs under runs_dir."""
+	return AEBenchShell(session_dir, runs_dir).run() or 0
 
 
 class CommandLine(TextArea):
@@ -63,9 +66,10 @@ class AEBenchShell(App[int]):
 		Binding("ctrl+q", "leave", "Quit", priority=True),
 	]
 
-	def __init__(self, session_dir: Path) -> None:
+	def __init__(self, session_dir: Path, runs_dir: Path) -> None:
 		super().__init__()
-		self.session_dir = session_dir
+		self.session_dir, self.runs_dir = session_dir, runs_dir
+		self.closing = threading.Event()
 		self.running: list[subprocess.Popen[bytes]] = []
 		# Set by a quit or Ctrl-C that only warned; the next one quits.
 		self.quit_armed = False
@@ -76,6 +80,21 @@ class AEBenchShell(App[int]):
 			yield CommandLine(soft_wrap=True, compact=True, id="command")
 		yield RichLog(id="timeline", wrap=True)
 		yield Footer()
+
+	def on_mount(self) -> None:
+		threading.Thread(target=self._follow_runs, daemon=True).start()
+
+	def on_unmount(self) -> None:
+		self.closing.set()
+
+	def _follow_runs(self) -> None:
+		def show(timestamp: str | None, label: str, summary: Any) -> None:
+			try:
+				self.call_from_thread(self.show, timestamp, label, summary)
+			except RuntimeError:
+				self.closing.set()  # the shell has quit
+
+		follow_latest(self.runs_dir, show=show, stop=self.closing.is_set)
 
 	def on_command_line_submitted(self, message: CommandLine.Submitted) -> None:
 		self.quit_armed = False
