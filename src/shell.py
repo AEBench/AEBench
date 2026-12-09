@@ -32,7 +32,7 @@ from trace_viewer import follow_latest
 _AEBENCH = [sys.executable, "-m", "cli"]
 HISTORY = "history"
 # An agent event's summary, such as a failed command's output, is cut after this many characters.
-_EVENT_CHARS = 2000
+_EVENT_CHARS = 500
 _LABEL_STYLES = {
 	"shell": "blue",
 	"Bash": "blue",
@@ -116,7 +116,7 @@ class AEBenchShell(App[int]):
 	#command-box { height: auto; border: round $accent; padding: 0 1; }
 	#prompt { width: auto; }
 	#command { height: auto; border: none; padding: 0; }
-	#status { padding: 0 1; height: 1; background: $boost; }
+	#status { padding: 0 1; height: 1; background: $boost; text-wrap: nowrap; text-overflow: ellipsis; }
 	#timeline { height: 1fr; }
 	"""
 	AUTO_FOCUS = "#command"
