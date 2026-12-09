@@ -139,6 +139,10 @@ class AEBenchShell(App[int]):
 	BINDINGS = [
 		Binding("ctrl+c", "interrupt", "Interrupt", priority=True),
 		Binding("ctrl+q", "leave", "Quit", priority=True),
+		Binding("pageup", "scroll('page_up')", "Scroll", priority=True),
+		Binding("pagedown", "scroll('page_down')", show=False, priority=True),
+		Binding("ctrl+home", "scroll('home')", show=False, priority=True),
+		Binding("ctrl+end", "scroll('end')", show=False, priority=True),
 	]
 
 	def __init__(self, session_dir: Path, runs_dir: Path) -> None:
@@ -293,7 +297,12 @@ class AEBenchShell(App[int]):
 		elif label == "aebench" and _QUIET_LINE.match(text.plain):
 			text.stylize("dim")
 		row.add_row(timestamp[11:19] if timestamp else "", label, text)
-		self.query_one(RichLog).write(row, expand=True)
+		timeline = self.query_one(RichLog)
+		# Follow new lines only when already at the bottom, so reading back is not interrupted.
+		timeline.write(row, expand=True, scroll_end=timeline.is_vertical_scroll_end)
+
+	def action_scroll(self, where: str) -> None:
+		getattr(self.query_one(RichLog), f"scroll_{where}")(animate=False)
 
 
 class _LineCounter:
