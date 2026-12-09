@@ -353,6 +353,8 @@ def _case_run(args: argparse.Namespace) -> int:
 
 		print(f"Docker snapshot: {snapshot_status(result.runtime_result.runtime)}")
 	print(f"Case status: {result.status.value}")
+	if result.runtime_result.error:
+		print(f"Error: {result.runtime_result.error}")
 	print(f"Oracle score: {result.oracle_result.score}")
 	return 0 if result.status.value == "success" else 1
 
