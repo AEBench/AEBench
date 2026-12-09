@@ -1,164 +1,258 @@
 from __future__ import annotations
 
+import asyncio
 import os
-import signal
 import sys
-import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from textual.pilot import Pilot
 
 import shell
 from cli import cli_main
+from project_config import load_project_config
+
+Script = Callable[[shell.AEBenchShell, Pilot[int]], Awaitable[None]]
 
 
-class _Exec(Exception):
-	pass
+def _drive(tmp_path: Path, script: Script, size: tuple[int, int] = (100, 24)) -> None:
+	async def run() -> None:
+		app = shell.AEBenchShell(tmp_path / "session", tmp_path / "runs")
+		async with app.run_test(size=size) as pilot:
+			await script(app, pilot)
+
+	asyncio.run(run())
 
 
-def _fake_tmux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, running: bool) -> Path:
-	"""Puts a tmux on PATH that records its arguments and prints a pane id."""
-	calls = tmp_path / "tmux_calls"
-	bin_dir = tmp_path / "bin"
-	bin_dir.mkdir()
-	script = bin_dir / "tmux"
-	script.write_text(
-		"#!/bin/sh\n"
-		f'echo "$*" >> {calls}\n'
-		f'[ "$1" = has-session ] && exit {0 if running else 1}\n'
-		'n=$(wc -l < "' + str(calls) + '"); echo "%$n"\n'
-	)
-	script.chmod(0o755)
-	monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-	monkeypatch.delenv("TMUX", raising=False)
-
-	def fake_exec(_file: str, argv: list[str]) -> None:
-		calls.open("a").write(" ".join(argv[1:]) + "\n")
-		raise _Exec
-
-	monkeypatch.setattr(shell.os, "execvp", fake_exec)
-	return calls
+def _timeline(app: shell.AEBenchShell) -> str:
+	return "\n".join(line.text.rstrip() for line in app.query_one(shell.RichLog).lines)
 
 
-def test_launch_shell_puts_the_agent_on_the_left_output_on_the_right_and_prompt_below(
-	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-	calls = _fake_tmux(tmp_path, monkeypatch, running=False)
-	(tmp_path / "session").mkdir()
-	(tmp_path / "session" / shell.OUTPUT_LOG).write_text("old output\n")
-
-	with pytest.raises(_Exec):
-		shell.launch_shell(tmp_path / "session")
-
-	lines = calls.read_text().splitlines()
-	new, agent, output = lines[1], lines[2], lines[3]
-	assert "-d -s aebench" in new and "shell " in new
-	# The agent pane is split off above the prompt (%2), then output goes to its right.
-	assert "-v -b" in agent and "-t %2" in agent and "cli trace follow" in agent
-	assert "-h -t %3" in output and "tail -n +1 -F" in output
-	assert lines[-1] == "attach-session -t aebench"
-	assert (tmp_path / "session" / shell.OUTPUT_LOG).read_text() == ""
+async def _until(pilot: Pilot[int], done: Callable[[], bool]) -> None:
+	for _ in range(200):
+		if done():
+			return
+		await pilot.pause(0.05)
+	raise AssertionError("timed out")
 
 
-def test_launch_shell_reattaches_to_a_running_session(
-	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-	calls = _fake_tmux(tmp_path, monkeypatch, running=True)
-
-	with pytest.raises(_Exec):
-		shell.launch_shell(tmp_path / "session")
-
-	assert calls.read_text().splitlines() == ["has-session -t aebench", "attach-session -t aebench"]
+async def _enter(app: shell.AEBenchShell, pilot: Pilot[int], command: str) -> None:
+	app.query_one(shell.CommandLine).load_text(command)
+	await pilot.press("enter")
 
 
-def test_launch_shell_without_tmux_says_to_install_it(
-	monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-	monkeypatch.setattr(shell.shutil, "which", lambda _name: None)
-
-	assert shell.launch_shell(tmp_path) == 1
-	assert "install tmux" in capsys.readouterr().err
-
-
-def _typed(monkeypatch: pytest.MonkeyPatch, *lines: str | type[BaseException]) -> None:
-	pending = list(lines)
-
-	def fake_input(_prompt: str) -> str:
-		if not pending:
-			raise EOFError
-		line = pending.pop(0)
-		if isinstance(line, type):
-			raise line
-		return line
-
-	monkeypatch.setattr("builtins.input", fake_input)
-
-
-def _echo_cli(monkeypatch: pytest.MonkeyPatch, code: str) -> None:
+def _fake_cli(monkeypatch: pytest.MonkeyPatch, code: str) -> None:
 	monkeypatch.setattr(shell, "_AEBENCH", [sys.executable, "-c", code])
 
 
-def _log_once(session_dir: Path, done: Callable[[str], bool]) -> str:
-	deadline = time.monotonic() + 10
-	while not done(text := (session_dir / shell.OUTPUT_LOG).read_text()):
-		assert time.monotonic() < deadline, text
-		time.sleep(0.05)
-	return text
-
-
-def test_repl_runs_each_command_and_writes_its_output_to_the_log(
+def test_shell_runs_a_typed_command_and_shows_its_output(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	# One write per line, so lines of commands running together do not mix.
-	_echo_cli(
-		monkeypatch, "import os, sys; os.write(1, f'args {sys.argv[1:]}\\n'.encode()); sys.exit(3)"
+	_fake_cli(monkeypatch, "import sys; print('args', sys.argv[1:]); sys.exit(3)")
+
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		await _enter(app, pilot, "aebench case run 'my case'")
+		# The command line is free again while the command runs.
+		assert app.query_one(shell.CommandLine).text == ""
+		await _until(pilot, lambda: "[exit 3]" in _timeline(app))
+		lines = _timeline(app).splitlines()
+		# A leading "aebench" is dropped, and quotes group words as in a shell.
+		assert lines[0].endswith("aebench  $ aebench case run 'my case'")
+		assert lines[1].endswith("aebench  args ['case', 'run', 'my case']")
+		assert lines[2].endswith("error    [exit 3]")
+
+	_drive(tmp_path, script)
+
+
+def test_shell_wraps_long_lines_instead_of_cutting_them(tmp_path: Path) -> None:
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		app.show("2026-12-09T03:25:10Z", "text", "word " * 30)
+		await pilot.pause()
+		assert _timeline(app).count("word") == 30
+		assert _timeline(app).splitlines()[0].startswith("03:25:10 text     word")
+
+	_drive(tmp_path, script, size=(60, 24))
+
+
+def test_shell_reports_a_line_it_cannot_split(tmp_path: Path) -> None:
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		await _enter(app, pilot, "case run 'unclosed")
+		await pilot.pause()
+		assert "quotation" in _timeline(app)
+		assert not app.running
+
+	_drive(tmp_path, script)
+
+
+def test_ctrl_c_interrupts_the_newest_command_and_quits_when_none_runs(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	_fake_cli(monkeypatch, "import time; print('started', flush=True); time.sleep(30)")
+
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		await _enter(app, pilot, "case run x")
+		await _until(pilot, lambda: "started" in _timeline(app))
+		await pilot.press("ctrl+c")
+		await _until(pilot, lambda: not app.running)
+		assert "Interrupt sent" in _timeline(app) and "[exit" in _timeline(app)
+		# With nothing running, the first Ctrl-C only says how to quit.
+		await pilot.press("ctrl+c")
+		assert app.is_running and "Ctrl-C again" in _timeline(app)
+		await pilot.press("ctrl+c")
+		assert not app.is_running
+
+	_drive(tmp_path, script)
+
+
+def test_ctrl_q_asks_again_while_a_command_runs_then_stops_it(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	_fake_cli(monkeypatch, "import time; time.sleep(30)")
+	sent: list[int] = []
+	monkeypatch.setattr(shell.os, "killpg", lambda pid, _sig: sent.append(pid))
+
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		await _enter(app, pilot, "case run x")
+		process = app.running[0]
+		await pilot.press("ctrl+q")
+		assert app.is_running and "Ctrl-Q again" in _timeline(app)
+		await pilot.press("ctrl+q")
+		assert not app.is_running
+		assert sent == [process.pid]
+		process.kill()
+
+	_drive(tmp_path, script)
+
+
+def test_up_and_down_walk_the_saved_history(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	_fake_cli(monkeypatch, "pass")
+	history = tmp_path / "session" / shell.HISTORY
+	history.parent.mkdir()
+	history.write_text("agent list\n")
+
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		line = app.query_one(shell.CommandLine)
+		await _enter(app, pilot, "case validate x")
+		await _enter(app, pilot, "case validate x")
+		texts = []
+		for key in ("up", "up", "up", "down", "down"):
+			await pilot.press(key)
+			texts.append(line.text)
+		assert texts == ["case validate x", "agent list", "agent list", "case validate x", ""]
+		await _until(pilot, lambda: not app.running)
+
+	_drive(tmp_path, script)
+	# A command typed twice in a row is kept once.
+	assert history.read_text().splitlines() == ["agent list", "case validate x"]
+
+
+def test_shell_shows_the_newest_runs_agent_events(tmp_path: Path) -> None:
+	run_dir = tmp_path / "runs" / "case_x" / "2026-12-09_01-00-00_000000"
+
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		await pilot.pause(0.1)
+		run_dir.mkdir(parents=True)
+		(run_dir / "runner_output.log").write_text(
+			'[2026-10-23T02:38:46Z] {"type":"item.started","item":{"type":"command_execution",'
+			'"command":"make","status":"in_progress"}}\n'
+		)
+		await _until(pilot, lambda: "make" in _timeline(app))
+		assert _timeline(app).splitlines() == [
+			"         run      case_x/2026-12-09_01-00-00_000000",
+			"02:38:46 shell    make",
+		]
+
+	_drive(tmp_path, script)
+
+
+def test_status_line_counts_the_runs_commands_and_snapshots(tmp_path: Path) -> None:
+	app = shell.AEBenchShell(tmp_path, tmp_path / "runs")
+	assert app.status().startswith("Waiting for a run under")
+	started = datetime.now(timezone.utc) - timedelta(seconds=75)
+	case_dir = tmp_path / "runs" / "case_x"
+	monitor = case_dir / "monitor" / "f1c69d40"
+	monitor.mkdir(parents=True)
+	(monitor / "trace_meta.json").write_text("{}")
+	# The monitor of an older run of the same case is not counted.
+	(case_dir / "monitor" / "old").mkdir()
+	(case_dir / "monitor" / "old" / "trace_meta.json").write_text("{}")
+	os.utime(case_dir / "monitor" / "old" / "trace_meta.json", (0, 0))
+	commands = monitor / "commands.jsonl"
+	commands.write_text('{"event": "start"}\n{"event": "end"}\n{"event": "en')
+	(monitor / "workdir_snapshots.jsonl").write_text("{}\n")
+	app.case_command = ["case", "monitor", "cases/case_x", "--agent", "claude"]
+	app.run_dir = case_dir / started.strftime("%Y-%m-%d_%H-%M-%S_%f")
+
+	assert app.status().startswith("case_x · claude · running 01:1")
+	assert app.status().endswith("1 commands · 1 snapshots")
+	with commands.open("a") as handle:
+		handle.write('d"}\n')
+	assert app.status().endswith("2 commands · 1 snapshots")
+	(app.run_dir / "case_result.json").parent.mkdir()
+	finished = (started + timedelta(minutes=14, seconds=29)).isoformat()
+	(app.run_dir / "case_result.json").write_text(
+		f'{{"status": "success", "finished_at": "{finished}"}}'
 	)
-	_typed(monkeypatch, "agent list", "", "aebench case run 'my case'", "exit")
-
-	assert shell.repl(tmp_path) == 0
-
-	log = _log_once(tmp_path, lambda text: text.count("[exit 3]") == 2)
-	lines = log.splitlines()
-	# Commands run at the same time, so their lines may interleave.
-	assert "$ aebench agent list" in lines and "args ['agent', 'list']" in lines
-	# A leading "aebench" is dropped, and quotes group words as in a shell.
-	assert "$ aebench case run 'my case'" in lines
-	assert "args ['case', 'run', 'my case']" in lines
-	assert (tmp_path / shell.HISTORY).is_file()
-
-
-def test_repl_keeps_going_while_a_command_runs_and_ctrl_c_interrupts_it(
-	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-	_echo_cli(monkeypatch, "import time; time.sleep(30)")
-	sent: list[tuple[int, int]] = []
-	monkeypatch.setattr(shell.os, "killpg", lambda pid, sig: sent.append((pid, sig)))
-	_typed(monkeypatch, "case run x", "exit", KeyboardInterrupt)
-
-	shell.repl(tmp_path)
-
-	out = capsys.readouterr().out
-	# Exit is refused while the run goes on; Ctrl-C reaches the run, not the prompt.
-	assert "still running" in out
-	assert len(sent) == 1 and sent[0][1] == signal.SIGINT
-	os.killpg(sent[0][0], signal.SIGKILL)
-
-
-def test_repl_reports_a_line_it_cannot_split(
-	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-	_typed(monkeypatch, "case run 'unclosed")
-
-	shell.repl(tmp_path)
-
-	assert "quotation" in capsys.readouterr().out
-	assert not (tmp_path / shell.OUTPUT_LOG).exists()
+	assert app.status() == ("case_x · claude · success after 14:29 · 2 commands · 1 snapshots")
 
 
 def test_cli_shell_opens_the_session_under_the_cache(monkeypatch: pytest.MonkeyPatch) -> None:
-	opened: list[Path] = []
-	monkeypatch.setattr(shell, "launch_shell", lambda session_dir: opened.append(session_dir) or 0)
+	opened: list[tuple[Path, Path]] = []
+	monkeypatch.setattr(shell, "launch_shell", lambda *dirs: opened.append(dirs) or 0)
 
 	assert cli_main(["shell"]) == 0
-	assert opened == [Path("~/.cache/aebench/shell").expanduser()]
+	state = load_project_config(Path.cwd())
+	runs_dir = state.config.resolve_case_runs_dir(state.root)
+	assert opened == [(Path("~/.cache/aebench/shell").expanduser(), runs_dir)]
+
+
+def test_page_keys_scroll_the_timeline_and_new_lines_do_not_pull_it_down(tmp_path: Path) -> None:
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		timeline = app.query_one(shell.RichLog)
+		for n in range(100):
+			app.show(None, "text", f"line {n}")
+		await pilot.pause()
+		bottom = timeline.scroll_y
+		await pilot.press("pageup")
+		await pilot.pause()
+		assert timeline.scroll_y < bottom
+		reading = timeline.scroll_y
+		app.show(None, "text", "a new line")
+		await pilot.pause()
+		assert timeline.scroll_y == reading
+		await pilot.press("ctrl+end")
+		await pilot.pause()
+		app.show(None, "text", "another")
+		await pilot.pause()
+		assert timeline.is_vertical_scroll_end
+
+	_drive(tmp_path, script)
+
+
+def test_tab_completes_paths_and_bare_log_names_from_the_newest_run(tmp_path: Path) -> None:
+	run = tmp_path / "runs" / "case_a" / "2026-02-01_00-00"
+	run.mkdir(parents=True)
+	for name in ("infra.log", "info.md", "result.jsonl"):
+		(run / name).write_text("", encoding="utf-8")
+	runs = tmp_path / "runs"
+
+	assert shell.complete(f"log {tmp_path}/ru", runs) == (f"log {tmp_path}/runs/", ["runs/"])
+	assert shell.complete("log res", runs) == ("log result.jsonl", ["result.jsonl"])
+	assert shell.complete("log inf", runs) == ("log inf", ["info.md", "infra.log"])
+	assert shell.complete("case run zzz", runs) == ("case run zzz", [])
+
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		command = app.query_one(shell.CommandLine)
+		command.load_text("log res")
+		await pilot.press("tab")
+		assert command.text == "log result.jsonl"
+		command.load_text("log inf")
+		await pilot.press("tab")
+		assert command.text == "log inf"
+		assert "info.md  infra.log" in _timeline(app)
+
+	_drive(tmp_path, script)
