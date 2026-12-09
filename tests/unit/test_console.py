@@ -200,14 +200,14 @@ def test_status_line_counts_the_runs_commands_and_snapshots(tmp_path: Path) -> N
 	assert app.status() == ("case_x · claude · success after 14:29 · 2 commands · 1 snapshots")
 
 
-def test_cli_shell_opens_the_session_under_the_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_console_opens_the_session_under_the_cache(monkeypatch: pytest.MonkeyPatch) -> None:
 	opened: list[tuple[Path, Path]] = []
 	monkeypatch.setattr(console, "launch_shell", lambda *dirs: opened.append(dirs) or 0)
 
-	assert cli_main(["shell"]) == 0
+	assert cli_main(["console"]) == 0
 	state = load_project_config(Path.cwd())
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
-	assert opened == [(Path("~/.cache/aebench/shell").expanduser(), runs_dir)]
+	assert opened == [(Path("~/.cache/aebench/console").expanduser(), runs_dir)]
 
 
 def test_page_keys_scroll_the_timeline_and_new_lines_do_not_pull_it_down(tmp_path: Path) -> None:
