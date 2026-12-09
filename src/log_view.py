@@ -9,6 +9,7 @@ from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
+from constants import RUN_METADATA_BASENAME
 from trace_viewer.exporter import RUNNER_LOG
 from trace_viewer.follow import follow_trace
 
@@ -46,6 +47,14 @@ def newest_run(runs_dir: Path) -> Path | None:
 
 
 def monitor_dir(run: Path) -> Path | None:
+	"""The run's monitor directory, from its run metadata (written before the agent
+	starts, so a live run has it) or else from its result (written at the end)."""
+	try:
+		metadata = json.loads((run / RUN_METADATA_BASENAME).read_text(encoding="utf-8"))
+		if isinstance(metadata, dict) and metadata.get("monitor_dir"):
+			return Path(metadata["monitor_dir"])
+	except (OSError, ValueError):
+		pass
 	try:
 		result = json.loads((run / "case_result.json").read_text(encoding="utf-8"))
 		return Path(result["runtime_result"]["command_monitor"]["trace_path"]).parent

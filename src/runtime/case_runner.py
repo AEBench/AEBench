@@ -114,6 +114,8 @@ class _CaseRunner:
 		self.runtime: BenchRuntime | None = None
 		self.session: RunSession | None = None
 		self.monitor: BrokerProcess | None = None
+		# Where the monitor writes; recorded in the run metadata before the agent starts.
+		self.monitor_dir: Path | None = None
 		self.monitor_info: CommandMonitorInfo | None = None
 		self.task_context = ""
 
@@ -263,12 +265,13 @@ class _CaseRunner:
 			# socket that is not yet listening.
 			if self.monitor_commands:
 				run_token = secrets.token_hex(4)
+				self.monitor_dir = monitor_trace_dir(
+					self.case.id,
+					root=self.case_runs_root,
+					run_token=run_token,
+				)
 				self.monitor = BrokerProcess(
-					trace_dir=monitor_trace_dir(
-						self.case.id,
-						root=self.case_runs_root,
-						run_token=run_token,
-					),
+					trace_dir=self.monitor_dir,
 					workspace_dir=self.workspace,
 					socket_root=self._monitor_socket_root(),
 					workdir_snapshots=(
@@ -593,6 +596,7 @@ class _CaseRunner:
 			"reasoning_effort": self.agent_definition.config.reasoning_effort,
 			"trace_format": self.agent_definition.config.trace_format.value,
 			"monitors": [] if self.monitor is None else ["command broker"],
+			"monitor_dir": None if self.monitor_dir is None else str(self.monitor_dir),
 			# This runner records no eBPF file events.
 			"file_events": None,
 			"workdir_snapshots": self.workdir_snapshots,
