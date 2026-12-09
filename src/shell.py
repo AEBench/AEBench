@@ -133,7 +133,7 @@ class AEBenchShell(App[int]):
 	#prompt { width: auto; }
 	#command { height: auto; border: none; padding: 0; background: $panel; }
 	#status { padding: 0 1; height: 1; background: $boost; text-wrap: nowrap; text-overflow: ellipsis; }
-	#timeline { height: 1fr; background: $background; }
+	#timeline { height: 1fr; background: $background; border-top: solid $foreground 25%; }
 	"""
 	AUTO_FOCUS = "#command"
 	BINDINGS = [
