@@ -6,13 +6,14 @@ follow` shows them, with what the commands typed above print, as "aebench" lines
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import signal
 import subprocess
 import sys
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,7 @@ class AEBenchShell(App[int]):
 	#command-box { height: auto; border: round $accent; padding: 0 1; }
 	#prompt { width: auto; }
 	#command { height: auto; border: none; padding: 0; }
+	#status { padding: 0 1; }
 	#timeline { height: 1fr; }
 	"""
 	AUTO_FOCUS = "#command"
@@ -73,16 +75,23 @@ class AEBenchShell(App[int]):
 		self.running: list[subprocess.Popen[bytes]] = []
 		# Set by a quit or Ctrl-C that only warned; the next one quits.
 		self.quit_armed = False
+		self.run_dir: Path | None = None
+		self.case_command: list[str] = []
+		self.commands = _LineCounter(b'"event": "end"')
+		self.snapshots = _LineCounter(b"\n")
 
 	def compose(self) -> ComposeResult:
 		with Horizontal(id="command-box"):
 			yield Static("aebench> ", id="prompt")
 			yield CommandLine(soft_wrap=True, compact=True, id="command")
+		yield Static(id="status")
 		yield RichLog(id="timeline", wrap=True)
 		yield Footer()
 
 	def on_mount(self) -> None:
 		threading.Thread(target=self._follow_runs, daemon=True).start()
+		self.update_status()
+		self.set_interval(1, self.update_status)
 
 	def on_unmount(self) -> None:
 		self.closing.set()
@@ -110,6 +119,8 @@ class AEBenchShell(App[int]):
 			self.start(args)
 
 	def start(self, args: list[str]) -> None:
+		if args[:2] in (["case", "run"], ["case", "monitor"]):
+			self.case_command = args
 		self.show(_now(), "aebench", f"$ aebench {shlex.join(args)}")
 		# Its own session, so a Ctrl-C reaches it only when forwarded.
 		process = subprocess.Popen(
@@ -159,7 +170,36 @@ class AEBenchShell(App[int]):
 			os.killpg(process.pid, signal.SIGINT)
 		self.exit(0)
 
+	def update_status(self) -> None:
+		self.query_one("#status", Static).update(Text(self.status()))
+
+	def status(self) -> str:
+		if self.run_dir is None:
+			return f"No run yet; the newest run under {self.runs_dir} shows here."
+		case, parts = self.run_dir.parent.name, []
+		agent = _option(self.case_command, "--agent")
+		if agent and len(self.case_command) > 2 and Path(self.case_command[2]).name == case:
+			parts.append(agent)
+		try:
+			started = datetime.strptime(self.run_dir.name[:19], "%Y-%m-%d_%H-%M-%S")
+		except ValueError:
+			return case
+		started = started.replace(tzinfo=timezone.utc)
+		try:
+			result = json.loads((self.run_dir / "case_result.json").read_text())
+			ended = datetime.fromisoformat(result["finished_at"].replace("Z", "+00:00"))
+			parts.append(f"{result['status']} after {_clock(ended - started)}")
+		except (OSError, ValueError, KeyError, TypeError):
+			parts.append(f"running {_clock(datetime.now(timezone.utc) - started)}")
+		monitor = _monitor_dir(self.run_dir, started)
+		if monitor is not None:
+			parts.append(f"{self.commands(monitor / 'commands.jsonl')} commands")
+			parts.append(f"{self.snapshots(monitor / 'workdir_snapshots.jsonl')} snapshots")
+		return " \u00b7 ".join([case, *parts])
+
 	def show(self, timestamp: str | None, label: str, summary: Any) -> None:
+		if label == "run":
+			self.run_dir = self.runs_dir / str(summary)
 		row = Table.grid(padding=(0, 1), expand=True)
 		row.add_column(width=8)
 		row.add_column(width=7)
@@ -167,6 +207,53 @@ class AEBenchShell(App[int]):
 		clock = timestamp[11:19] if timestamp else ""
 		row.add_row(clock, label, Text.from_ansi(str(summary)))
 		self.query_one(RichLog).write(row, expand=True)
+
+
+class _LineCounter:
+	"""Counts lines holding a marker in a growing file, reading only what was added."""
+
+	def __init__(self, marker: bytes) -> None:
+		self.marker, self.path, self.offset, self.count = marker, Path(), 0, 0
+
+	def __call__(self, path: Path) -> int:
+		if path != self.path:
+			self.path, self.offset, self.count = path, 0, 0
+		try:
+			with path.open("rb") as handle:
+				handle.seek(self.offset)
+				chunk = handle.read()
+		except OSError:
+			return self.count
+		end = chunk.rfind(b"\n") + 1
+		self.count += chunk[:end].count(self.marker)
+		self.offset += end
+		return self.count
+
+
+def _monitor_dir(run_dir: Path, started: datetime) -> Path | None:
+	"""The command monitor's directory of the run: the newest one begun after it."""
+	metas = [
+		meta
+		for meta in (run_dir.parent / "monitor").glob("*/trace_meta.json")
+		if meta.stat().st_mtime >= started.timestamp()
+	]
+	newest = max(metas, key=lambda meta: meta.stat().st_mtime, default=None)
+	return newest.parent if newest else None
+
+
+def _option(args: list[str], name: str) -> str | None:
+	for index, arg in enumerate(args):
+		if arg == name and index + 1 < len(args):
+			return args[index + 1]
+		if arg.startswith(f"{name}="):
+			return arg.partition("=")[2]
+	return None
+
+
+def _clock(elapsed: timedelta) -> str:
+	minutes, seconds = divmod(max(int(elapsed.total_seconds()), 0), 60)
+	hours, minutes = divmod(minutes, 60)
+	return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes:02}:{seconds:02}"
 
 
 def _now() -> str:
