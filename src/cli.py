@@ -93,6 +93,14 @@ def _build_parser() -> argparse.ArgumentParser:
 		"shell", help="Open AEBench full screen: a prompt over the agent's live trace and output."
 	)
 
+	log_p = sub.add_parser("log", help="Print a log file, or list a directory's files.")
+	log_p.add_argument("path")
+	log_p.add_argument("--format", choices=("raw", "agent"), default="raw")
+	log_p.add_argument(
+		"--follow", action="store_true", help="Keep showing lines as they are added."
+	)
+	log_p.add_argument("--lines", type=int, default=1000, help="Last lines to print; 0 for all.")
+
 	audit_p = sub.add_parser("audit-trace", help="Audit an aeshell commands.jsonl trace.")
 	audit_p.add_argument("trace_path")
 	audit_p.add_argument("--instructions", default=None)
@@ -201,6 +209,7 @@ def cli_main(argv: list[str] | None = None) -> int:
 			"agent": _handle_agent,
 			"trace": _handle_trace,
 			"shell": _open_shell,
+			"log": _show_log,
 			"audit-trace": _audit_trace,
 		}[args.command](args)
 	except KeyboardInterrupt:
@@ -296,6 +305,12 @@ def _open_shell(_args: argparse.Namespace) -> int:
 	state = _build_context().project_state
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
 	return shell.launch_shell(Path("~/.cache/aebench/shell").expanduser(), runs_dir)
+
+
+def _show_log(args: argparse.Namespace) -> int:
+	from log_view import show_log
+
+	return show_log(Path(args.path), fmt=args.format, follow=args.follow, lines=args.lines)
 
 
 def _init_workspace(args: argparse.Namespace) -> int:
