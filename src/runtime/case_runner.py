@@ -110,6 +110,8 @@ class _CaseRunner:
 		self.session: RunSession | None = None
 		# The active monitors, in the order they are driven (see _select_monitors).
 		self.monitors: list[Monitor] = []
+		# Where the monitors write; recorded in the run metadata before the agent starts.
+		self.monitor_dir: Path | None = None
 		self.monitor_info: CommandMonitorInfo | None = None
 		self.task_context = ""
 
@@ -567,6 +569,7 @@ class _CaseRunner:
 			"reasoning_effort": self.agent_definition.config.reasoning_effort,
 			"trace_format": self.agent_definition.config.trace_format.value,
 			"monitors": [monitor.name for monitor in self.monitors],
+			"monitor_dir": None if self.monitor_dir is None else str(self.monitor_dir),
 			"file_events": self.options.file_events if self.monitors else None,
 			"workdir_snapshots": self.workdir_snapshots,
 			"runtime": {
@@ -599,6 +602,7 @@ class _CaseRunner:
 		trace_dir = monitor_trace_dir(
 			self.case.id, root=self.case_runs_root, run_token=secrets.token_hex(4)
 		)
+		self.monitor_dir = trace_dir
 		commands = AeshellMonitor(
 			trace_dir=trace_dir,
 			workspace=cast(Path, self.workspace),

@@ -84,3 +84,17 @@ def test_a_bare_name_is_found_in_the_newest_run_or_its_monitor_directory(tmp_pat
 	assert find_log("commands.jsonl", runs) == monitor / "commands.jsonl"
 	assert find_log(str(old / "infra.log"), runs) == old / "infra.log"
 	assert find_log("nope.log", runs) == Path("nope.log")
+
+
+def test_a_live_runs_monitor_files_are_found_from_its_run_metadata(tmp_path: Path) -> None:
+	# A live run has its run metadata but no case_result.json yet.
+	runs, monitor = tmp_path / "runs", tmp_path / "monitor"
+	run = runs / "case_a" / "2026-02-01_00-00"
+	run.mkdir(parents=True)
+	monitor.mkdir()
+	(monitor / "commands.jsonl").write_text("", encoding="utf-8")
+	(run / "run_metadata.json").write_text(
+		json.dumps({"monitor_dir": str(monitor)}), encoding="utf-8"
+	)
+
+	assert find_log("commands.jsonl", runs) == monitor / "commands.jsonl"
