@@ -36,6 +36,8 @@ SUMMARY_BASENAME_TEMPLATE = "run_summary_{safe_id}.md"
 PROMPT_BASENAME_TEMPLATE = "run_prompt_{safe_id}.md"
 LOG_BASENAME_TEMPLATE = "run_log_{safe_id}.log"
 REPORT_BASENAME_TEMPLATE = "run_report_{safe_id}.md"
+# What a run is, written to its output directory before the agent starts.
+RUN_METADATA_BASENAME = "run_metadata.json"
 TRANSCRIPT_BASENAME = "agent_transcript.jsonl"
 RENDERED_LOG_BASENAME = "agent_rendered.log"
 RUNNER_LOG_BASENAME = "runner_output.log"
