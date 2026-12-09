@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ from textual.message import Message
 from textual.theme import Theme
 from textual.widgets import Footer, RichLog, Static, TextArea
 
+from log_view import monitor_dir, newest_run
 from trace_viewer import follow_latest
 
 _AEBENCH = [sys.executable, "-m", "cli"]
@@ -69,10 +71,36 @@ def launch_shell(session_dir: Path, runs_dir: Path) -> int:
 	return AEBenchShell(session_dir, runs_dir).run() or 0
 
 
+def complete(line: str, runs_dir: Path) -> tuple[str, list[str]]:
+	"""Completes the line's last word as a path; returns the new line and the names that fit.
+
+	After log, a name without "/" is also looked up in the newest run and its monitor directory.
+	"""
+	head, space, word = line.rpartition(" ")
+	folder, slash, prefix = word.rpartition("/")
+	bases: list[Path | None] = [Path(folder or "/").expanduser() if slash else Path.cwd()]
+	run = newest_run(runs_dir)
+	if not slash and run is not None and line.split()[:1] in (["log"], ["aebench"]):
+		bases += [run, monitor_dir(run)]
+	names = sorted(
+		{
+			entry.name + ("/" if entry.is_dir() else "")
+			for base in bases
+			if base is not None and base.is_dir()
+			for entry in base.iterdir()
+			if entry.name.startswith(prefix) and (prefix or not entry.name.startswith("."))
+		}
+	)
+	if not names:
+		return line, []
+	return head + space + folder + slash + os.path.commonprefix(names), names
+
+
 class CommandLine(TextArea):
 	"""The command being typed; Enter runs it instead of starting a new line.
 
-	Up and Down walk through the commands typed before, kept in history_path.
+	Up and Down walk through the commands typed before, kept in history_path, and Tab
+	completes a path.
 	"""
 
 	BINDINGS = [Binding("up", "history(-1)", show=False), Binding("down", "history(1)", show=False)]
@@ -82,9 +110,11 @@ class CommandLine(TextArea):
 			super().__init__()
 			self.text = text
 
-	def __init__(self, history_path: Path, **kwargs: Any) -> None:
+	def __init__(
+		self, history_path: Path, complete: Callable[[str], str] = str, **kwargs: Any
+	) -> None:
 		super().__init__(soft_wrap=True, compact=True, **kwargs)
-		self.history_path = history_path
+		self.history_path, self.complete = history_path, complete
 		try:
 			self.typed = history_path.read_text(encoding="utf-8").splitlines()[-1000:]
 		except OSError:
@@ -97,11 +127,15 @@ class CommandLine(TextArea):
 		self.move_cursor(self.document.end)
 
 	async def _on_key(self, event: events.Key) -> None:
-		if event.key != "enter":
+		if event.key not in ("enter", "tab"):
 			await super()._on_key(event)
 			return
 		event.stop()
 		event.prevent_default()
+		if event.key == "tab":
+			self.load_text(self.complete(self.text))
+			self.move_cursor(self.document.end)
+			return
 		text = " ".join(self.text.split())
 		if text and self.typed[-1:] != [text]:
 			self.typed.append(text)
@@ -160,7 +194,7 @@ class AEBenchShell(App[int]):
 	def compose(self) -> ComposeResult:
 		with Horizontal(id="command-box"):
 			yield Static("[bold $accent]aebench[/][dim]>[/] ", id="prompt")
-			yield CommandLine(self.session_dir / HISTORY, id="command")
+			yield CommandLine(self.session_dir / HISTORY, self.complete_command, id="command")
 		yield Static(id="status")
 		yield RichLog(id="timeline", wrap=True)
 		yield Footer()
@@ -200,6 +234,13 @@ class AEBenchShell(App[int]):
 			self.action_leave()
 		elif args:
 			self.start(args)
+
+	def complete_command(self, text: str) -> str:
+		"""Tab: completes the last word, and lists the names that fit when it cannot go further."""
+		completed, names = complete(text, self.runs_dir)
+		if completed == text and len(names) > 1:
+			self.show(None, "aebench", "  ".join(names))
+		return completed
 
 	def start(self, args: list[str]) -> None:
 		if args[:2] in (["case", "run"], ["case", "monitor"]):

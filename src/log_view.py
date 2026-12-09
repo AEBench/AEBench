@@ -34,7 +34,7 @@ def find_log(name: str, runs_dir: Path) -> Path:
 	path, run = Path(name).expanduser(), newest_run(runs_dir)
 	if run is None or (name and (path.exists() or "/" in name)):
 		return path
-	for folder in (run, _monitor_dir(run)) if name else ():
+	for folder in (run, monitor_dir(run)) if name else ():
 		if folder is not None and (folder / name).exists():
 			return folder / name
 	return path if name else run
@@ -45,7 +45,7 @@ def newest_run(runs_dir: Path) -> Path | None:
 	return max(runs_dir.glob("*/20*"), key=lambda run: run.name, default=None)
 
 
-def _monitor_dir(run: Path) -> Path | None:
+def monitor_dir(run: Path) -> Path | None:
 	try:
 		result = json.loads((run / "case_result.json").read_text(encoding="utf-8"))
 		return Path(result["runtime_result"]["command_monitor"]["trace_path"]).parent
