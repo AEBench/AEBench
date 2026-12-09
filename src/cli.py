@@ -90,7 +90,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	trace_follow.add_argument("run_dir", nargs="?")
 
 	sub.add_parser(
-		"shell", help="Open AEBench full screen: a prompt over the agent's live trace and output."
+		"console", help="Open AEBench full screen: a prompt over the agent's live trace and output."
 	)
 
 	log_p = sub.add_parser("log", help="Print a log file, or list a directory's files.")
@@ -220,7 +220,7 @@ def cli_main(argv: list[str] | None = None) -> int:
 			"runtime": _handle_runtime,
 			"agent": _handle_agent,
 			"trace": _handle_trace,
-			"shell": _open_shell,
+			"console": _open_console,
 			"log": _show_log,
 			"audit-trace": _audit_trace,
 		}[args.command](args)
@@ -311,12 +311,12 @@ def _handle_trace(args: argparse.Namespace) -> int:
 	return 1
 
 
-def _open_shell(_args: argparse.Namespace) -> int:
+def _open_console(_args: argparse.Namespace) -> int:
 	import console
 
 	state = _build_context().project_state
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
-	return console.launch_shell(Path("~/.cache/aebench/shell").expanduser(), runs_dir)
+	return console.launch_shell(Path("~/.cache/aebench/console").expanduser(), runs_dir)
 
 
 def _show_log(args: argparse.Namespace) -> int:
