@@ -171,7 +171,7 @@ def test_shell_shows_the_newest_runs_agent_events(tmp_path: Path) -> None:
 
 def test_status_line_counts_the_runs_commands_and_snapshots(tmp_path: Path) -> None:
 	app = shell.AEBenchShell(tmp_path, tmp_path / "runs")
-	assert app.status().startswith("No run yet")
+	assert app.status().startswith("Waiting for a run under")
 	started = datetime.now(timezone.utc) - timedelta(seconds=75)
 	case_dir = tmp_path / "runs" / "case_x"
 	monitor = case_dir / "monitor" / "f1c69d40"

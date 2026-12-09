@@ -31,6 +31,8 @@ from trace_viewer import follow_latest
 
 _AEBENCH = [sys.executable, "-m", "cli"]
 HISTORY = "history"
+# An agent event's summary, such as a failed command's output, is cut after this many characters.
+_EVENT_CHARS = 2000
 _LABEL_STYLES = {
 	"shell": "blue",
 	"Bash": "blue",
@@ -114,7 +116,7 @@ class AEBenchShell(App[int]):
 	#command-box { height: auto; border: round $accent; padding: 0 1; }
 	#prompt { width: auto; }
 	#command { height: auto; border: none; padding: 0; }
-	#status { padding: 0 1; }
+	#status { padding: 0 1; height: 1; background: $boost; }
 	#timeline { height: 1fr; }
 	"""
 	AUTO_FOCUS = "#command"
@@ -153,7 +155,10 @@ class AEBenchShell(App[int]):
 
 	def _follow_runs(self) -> None:
 		def show(timestamp: str | None, label: str, summary: Any) -> None:
-			self.post_message(_Shown(timestamp, label, summary))
+			text = " ".join(str(summary).split())
+			if len(text) > _EVENT_CHARS:
+				text = text[:_EVENT_CHARS] + " ..."
+			self.post_message(_Shown(timestamp, label, text))
 
 		follow_latest(self.runs_dir, show=show, stop=self.closing.is_set)
 
@@ -231,7 +236,11 @@ class AEBenchShell(App[int]):
 
 	def status(self) -> str:
 		if self.run_dir is None:
-			return f"No run yet; the newest run under {self.runs_dir} shows here."
+			home = str(Path.home())
+			runs_dir = str(self.runs_dir)
+			if runs_dir.startswith(home + os.sep):
+				runs_dir = "~" + runs_dir[len(home) :]
+			return f"Waiting for a run under {runs_dir}"
 		case, parts = self.run_dir.parent.name, []
 		agent = _option(self.case_command, "--agent")
 		if agent and len(self.case_command) > 2 and Path(self.case_command[2]).name == case:
