@@ -94,7 +94,9 @@ def _build_parser() -> argparse.ArgumentParser:
 	)
 
 	log_p = sub.add_parser("log", help="Print a log file, or list a directory's files.")
-	log_p.add_argument("path")
+	log_p.add_argument(
+		"path", nargs="?", default="", help="A file name alone is looked up in the newest run."
+	)
 	log_p.add_argument("--format", choices=("raw", "agent"), default="raw")
 	log_p.add_argument(
 		"--follow", action="store_true", help="Keep showing lines as they are added."
@@ -308,9 +310,11 @@ def _open_shell(_args: argparse.Namespace) -> int:
 
 
 def _show_log(args: argparse.Namespace) -> int:
-	from log_view import show_log
+	from log_view import find_log, show_log
 
-	return show_log(Path(args.path), fmt=args.format, follow=args.follow, lines=args.lines)
+	state = _build_context().project_state
+	path = find_log(args.path, state.config.resolve_case_runs_dir(state.root))
+	return show_log(path, fmt=args.format, follow=args.follow, lines=args.lines)
 
 
 def _init_workspace(args: argparse.Namespace) -> int:

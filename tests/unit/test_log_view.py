@@ -1,10 +1,11 @@
 """Tests that aebench log prints files, lists directories and formats agent logs."""
 
+import json
 from pathlib import Path
 
 import pytest
 
-from log_view import show_log
+from log_view import find_log, show_log
 
 _AGENT_LOG = (
 	'[2026-11-21T09:11:50Z] {"type":"assistant","session_id":"s1","message":{"content":['
@@ -66,3 +67,20 @@ def test_only_the_last_lines_are_printed_unless_lines_is_zero(
 		"three",
 		"four",
 	]
+
+
+def test_a_bare_name_is_found_in_the_newest_run_or_its_monitor_directory(tmp_path: Path) -> None:
+	runs, monitor = tmp_path / "runs", tmp_path / "monitor"
+	old, new = runs / "case_b" / "2026-01-01_00-00", runs / "case_a" / "2026-02-01_00-00"
+	for folder in (old, new, monitor):
+		folder.mkdir(parents=True)
+		(folder / "infra.log").write_text("", encoding="utf-8")
+	(monitor / "commands.jsonl").write_text("", encoding="utf-8")
+	trace = {"runtime_result": {"command_monitor": {"trace_path": str(monitor / "commands.jsonl")}}}
+	(new / "case_result.json").write_text(json.dumps(trace), encoding="utf-8")
+
+	assert find_log("", runs) == new
+	assert find_log("infra.log", runs) == new / "infra.log"
+	assert find_log("commands.jsonl", runs) == monitor / "commands.jsonl"
+	assert find_log(str(old / "infra.log"), runs) == old / "infra.log"
+	assert find_log("nope.log", runs) == Path("nope.log")
