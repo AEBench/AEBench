@@ -44,7 +44,6 @@ py-modules = [
   "models",
   "project_config",
   "prompting",
-  "run_control",
   "shell",
   "settings",
   "sources",
