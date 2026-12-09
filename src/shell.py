@@ -35,7 +35,7 @@ HISTORY = "history"
 # An agent event's summary, such as a failed command's output, is cut after this many characters.
 _EVENT_CHARS = 500
 # A dark slate background with off-white text is easier to read than the terminal's black.
-_ORANGE, _TEAL, _PINK = "#d97757", "#4fd1c5", "#ff8fa3"
+_ORANGE, _TEAL, _PINK = "#ffa62b", "#4fd1c5", "#ff8fa3"
 _THEME = Theme(
 	name="aebench",
 	primary=_ORANGE,
