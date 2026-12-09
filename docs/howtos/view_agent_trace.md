@@ -34,7 +34,7 @@ Open `http://127.0.0.1:8766`. Export more run directories to
 under the case-runs directory as it happens, and moves on to each run started
 after it. Pass a run directory to follow that run instead.
 
-`aebench shell` shows the same events full screen, in the current terminal:
+`aebench console` shows the same events full screen, in the current terminal:
 
 ```text
 ╭──────────────────────────────────────────────────────────────╮
@@ -54,7 +54,7 @@ the followed run's case, elapsed time, and, for `case monitor`, the commands and
 snapshots recorded so far. Keys:
 
 * Enter runs the command; Up and Down walk through earlier commands, which are
-  kept in `~/.cache/aebench/shell/history`.
+  kept in `~/.cache/aebench/console/history`.
 * Ctrl-C interrupts the newest command still running. With none running, a
   second Ctrl-C quits.
 * Ctrl-Q quits; while commands run, it asks for a second Ctrl-Q, which also
