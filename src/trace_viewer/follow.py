@@ -12,11 +12,14 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
+from constants import RUN_METADATA_BASENAME
+
 from .exporter import (
 	CASE_RESULT,
 	RUN_RESULT,
 	RUNNER_LOG,
 	_environment_secrets,
+	_read_json_if_present,
 	_read_last_jsonl,
 	_redact,
 	_trace_format,
@@ -141,11 +144,14 @@ def _trace_format_of(
 ) -> tuple[str, list[str]]:
 	"""Returns the run's trace format and the JSON lines read to find it.
 
-	A finished run records its format; a live one is known by its first JSON
-	events, and is read as raw if none of the first few is recognized.
+	A run records its format in its run metadata before the agent starts, and in its
+	result when it ends. A run without either is known by its first JSON events,
+	and is read as raw if none of the first few is recognized.
 	"""
 	if (run_dir / RUN_RESULT).is_file():
 		return _trace_format(_read_last_jsonl(run_dir / RUN_RESULT)), []
+	if trace_format := _read_json_if_present(run_dir / RUN_METADATA_BASENAME).get("trace_format"):
+		return str(trace_format), []
 	read: list[str] = []
 	for line in lines:
 		timestamp, text, payload = split_trace_line(line)
