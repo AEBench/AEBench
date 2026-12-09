@@ -20,7 +20,7 @@ from typing import Any
 
 from rich.table import Table
 from rich.text import Text
-from textual import events
+from textual import events, on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
@@ -95,6 +95,20 @@ class CommandLine(TextArea):
 		self.clear()
 
 
+class _Shown(Message):
+	"""An event or output line, sent from the threads that read them."""
+
+	def __init__(self, timestamp: str | None, label: str, summary: Any) -> None:
+		super().__init__()
+		self.timestamp, self.label, self.summary = timestamp, label, summary
+
+
+class _Exited(Message):
+	def __init__(self, process: subprocess.Popen[bytes]) -> None:
+		super().__init__()
+		self.process = process
+
+
 class AEBenchShell(App[int]):
 	CSS = """
 	#command-box { height: auto; border: round $accent; padding: 0 1; }
@@ -139,12 +153,13 @@ class AEBenchShell(App[int]):
 
 	def _follow_runs(self) -> None:
 		def show(timestamp: str | None, label: str, summary: Any) -> None:
-			try:
-				self.call_from_thread(self.show, timestamp, label, summary)
-			except RuntimeError:
-				self.closing.set()  # the shell has quit
+			self.post_message(_Shown(timestamp, label, summary))
 
 		follow_latest(self.runs_dir, show=show, stop=self.closing.is_set)
+
+	@on(_Shown)
+	def _show_message(self, message: _Shown) -> None:
+		self.show(message.timestamp, message.label, message.summary)
 
 	def on_command_line_submitted(self, message: CommandLine.Submitted) -> None:
 		self.quit_armed = False
@@ -177,16 +192,16 @@ class AEBenchShell(App[int]):
 
 	def _read_output(self, process: subprocess.Popen[bytes]) -> None:
 		assert process.stdout is not None
-		try:
-			for raw in process.stdout:
-				line = raw.decode(errors="replace").rstrip("\n").split("\r")[-1]
-				self.call_from_thread(self.show, _now(), "aebench", line)
-			self.call_from_thread(self._finished, process, process.wait())
-		except RuntimeError:
-			pass  # the shell has quit
+		for raw in process.stdout:
+			line = raw.decode(errors="replace").rstrip("\n").split("\r")[-1]
+			self.post_message(_Shown(_now(), "aebench", line))
+		process.wait()
+		self.post_message(_Exited(process))
 
-	def _finished(self, process: subprocess.Popen[bytes], code: int) -> None:
-		self.running.remove(process)
+	@on(_Exited)
+	def _finished(self, message: _Exited) -> None:
+		self.running.remove(message.process)
+		code = message.process.returncode
 		self.show(_now(), "aebench" if code == 0 else "error", f"[exit {code}]")
 
 	def action_interrupt(self) -> None:
