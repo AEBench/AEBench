@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import secrets
+import shlex
 import shutil
+import subprocess
+import sys
 import traceback
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -12,7 +16,7 @@ from pathlib import Path
 from typing import cast
 
 from config import AppState
-from constants import SUMMARY_BASENAME_TEMPLATE
+from constants import RUN_METADATA_BASENAME, SUMMARY_BASENAME_TEMPLATE
 from evaluator import artifact_dir_for
 from evaluator.loader import load_case_spec
 from evaluator.oracles.discovery import discover_oracle_classes
@@ -247,9 +251,10 @@ class _CaseRunner:
 			)
 			write_prompt_file(self.paths.prompt_path, prompt)
 
+			image = self.task.runtime.image or self.context.settings.default_docker_image
 			self.runtime = get_runtime(
 				self.task.runtime.mode,
-				image=(self.task.runtime.image or self.context.settings.default_docker_image),
+				image=image,
 				gpu=self.task.runtime.gpu,
 				workspace=str(self.workspace),
 			)
@@ -276,6 +281,7 @@ class _CaseRunner:
 					),
 				)
 				self.monitor.start()
+			self._write_run_metadata(image)
 
 			summary_path = self.workspace / SUMMARY_BASENAME_TEMPLATE.format(
 				safe_id=safe_name(self.case.id)
@@ -570,6 +576,37 @@ class _CaseRunner:
 			)
 		return root
 
+	def _write_run_metadata(self, image: str) -> None:
+		"""Records run metadata (args, agent, model, relevant paths, etc.) before the agent starts.
+		Excludes keys, credentials, and the like."""
+		local = self.task.runtime.mode == RuntimeMode.LOCAL
+		metadata = {
+			"case": self.case.id,
+			# The command exactly as it was started.
+			"command_line": shlex.join(sys.argv),
+			"artifact": None
+			if self.task.source is None
+			else self.task.source.model_dump(mode="json"),
+			"workspace": str(self.workspace),
+			"agent": self.agent_definition.name,
+			"model": self.model,
+			"reasoning_effort": self.agent_definition.config.reasoning_effort,
+			"trace_format": self.agent_definition.config.trace_format.value,
+			"monitors": [] if self.monitor is None else ["command broker"],
+			# This runner records no eBPF file events.
+			"file_events": None,
+			"workdir_snapshots": self.workdir_snapshots,
+			"runtime": {
+				"mode": self.task.runtime.mode.value,
+				"image": None if local else image,
+				"timeout_ms": self.task.runtime.timeout_ms,
+			},
+			"framework": _framework_commit(self.context.project_state.root),
+			"started_at": self.started.isoformat(),
+		}
+		text = json.dumps(metadata, indent=1) + "\n"
+		(self.output_dir / RUN_METADATA_BASENAME).write_text(text, encoding="utf-8")
+
 	def _monitor_socket_root(self) -> Path:
 		"""Returns where the per-run command socket directory is allocated."""
 		if self.options.monitor_socket_root:
@@ -688,6 +725,25 @@ class _CaseRunner:
 					handle.write("\n" + traceback.format_exc())
 			finally:
 				self._agent_support_cleanup_done = True
+
+
+def _framework_commit(root: Path) -> dict[str, object] | None:
+	"""The framework checkout's commit and whether it has uncommitted changes, if known."""
+	try:
+		git = ["git", "-C", str(root)]
+		commit = subprocess.run(
+			[*git, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=True
+		).stdout.strip()
+		changes = subprocess.run(
+			[*git, "status", "--porcelain", "--untracked-files=no"],
+			capture_output=True,
+			text=True,
+			timeout=10,
+			check=True,
+		).stdout
+	except (OSError, subprocess.SubprocessError):
+		return None
+	return {"commit": commit, "modified": bool(changes.strip())}
 
 
 def run_case(
