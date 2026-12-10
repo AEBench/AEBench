@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from identity_names import identifying_names_in
 
 from cli import _build_parser, _run_options
 from config import AppState, resolve_settings
@@ -685,7 +686,7 @@ def test_a_case_that_uses_docker_sees_a_workspace_path_that_does_not_name_the_ca
 	for path in (workspace, runner.agent_support_dir):
 		relative = str(path.relative_to(tmp_path / "workspaces")).lower()
 		assert "mock" not in relative and "apt" not in relative
-		assert "workspace" not in relative and "aebench" not in relative
+		assert "workspace" not in relative and not identifying_names_in(relative)
 
 
 def test_failed_snapshot_keeps_the_workspace_despite_cleanup(

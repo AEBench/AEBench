@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from identity_names import identifying_names_in
 
 from models import (
 	ArtifactRequirementsConfig,
@@ -405,7 +406,7 @@ def test_entry_script_keeps_the_runner_variables_from_the_agent_cli(tmp_path: Pa
 
 	assert (tmp_path / "model.txt").read_text(encoding="utf-8") == "model-x"
 	child_env = (tmp_path / "env.txt").read_text(encoding="utf-8").replace(str(tmp_path), "")
-	assert "aebench" not in child_env.lower()
+	assert not identifying_names_in(child_env)
 	names = {line.split("=", 1)[0] for line in child_env.splitlines() if "=" in line}
 	assert names & set(runtime.env) == {"HOME"}
 	assert "PROMPT=do the task" in child_env
@@ -455,9 +456,9 @@ def test_support_dir_of_every_builtin_agent_does_not_name_the_benchmark(
 	assert not {"agent.toml", "install.sh"} & {path.name for path in support_dir.rglob("*")}
 	for path in support_dir.rglob("*"):
 		relative = str(path.relative_to(support_dir))
-		assert "aebench" not in relative.lower(), relative
+		assert not identifying_names_in(relative), relative
 		if path.is_file():
-			assert "aebench" not in path.read_text(encoding="utf-8").lower(), relative
+			assert not identifying_names_in(path.read_text(encoding="utf-8")), relative
 
 
 def test_local_runtime_streams_combined_output_to_file(tmp_path: Path) -> None:

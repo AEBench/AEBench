@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
 import pytest
+from identity_names import IDENTIFYING_NAMES, identifying_names_in
 
 import constants
 from evaluator.oracles.oracle_checks_runtime import DockerRuntimeCheckExecutor
@@ -70,7 +71,9 @@ def test_the_agent_image_copies_nothing_from_the_cupola_checkout() -> None:
 def test_the_agent_image_has_no_benchmark_named_paths() -> None:
 	instructions = "\n".join(_final_stage(_instructions(_DOCKERFILE.read_text(encoding="utf-8"))))
 
-	assert not re.findall(r"/[\w./-]*(?:aebench|artevalbench)[\w./-]*", instructions, re.IGNORECASE)
+	assert not re.findall(
+		rf"/[\w./-]*(?:{'|'.join(IDENTIFYING_NAMES)})[\w./-]*", instructions, re.IGNORECASE
+	)
 	assert not re.search(r"^WORKDIR\s+/opt/", instructions, re.MULTILINE)
 
 
@@ -81,9 +84,9 @@ def test_the_shell_shim_paths_do_not_name_the_benchmark() -> None:
 	default = re.search(r'const DEFAULT_REAL_SHELL: &str = "([^"]+)";', main_rs)
 
 	for path in (SHIM_IMAGE_PATH, REAL_SHELL_PATH):
-		assert "aebench" not in path.lower()
+		assert not identifying_names_in(path)
 	assert default is not None and default.group(1) == REAL_SHELL_PATH
-	assert "aebench" not in _INSTALL_SHIM.lower()
+	assert not identifying_names_in(_INSTALL_SHIM)
 
 
 def test_the_shell_shim_binary_strings_do_not_name_the_benchmark() -> None:
@@ -92,7 +95,7 @@ def test_the_shell_shim_binary_strings_do_not_name_the_benchmark() -> None:
 	for source in sorted((shim / "src").glob("*.rs")):
 		code = re.sub(r"^\s*//.*$", "", source.read_text(encoding="utf-8"), flags=re.MULTILINE)
 		for literal in re.findall(r'"(?:[^"\\]|\\.)*"', code):
-			assert "aebench" not in literal.lower(), (source.name, literal)
+			assert not identifying_names_in(literal), (source.name, literal)
 			assert "aeshell:" not in literal, (source.name, literal)
 	cargo = (shim / "Cargo.toml").read_text(encoding="utf-8")
 	assert re.search(r"^\[profile\.release\][^[]*^strip = true$", cargo, re.MULTILINE)
@@ -103,8 +106,8 @@ def test_agent_scripts_copied_into_runs_do_not_name_the_benchmark() -> None:
 	# where `docker history` shows the variables the install step sets.
 	agents = _DOCKERFILE.parent / "agents"
 	for script in sorted([*agents.glob("*/agent.sh"), *agents.glob("*/install.sh")]):
-		assert "aebench" not in script.read_text(encoding="utf-8").lower(), script
-	assert "aebench" not in _DOCKERFILE.read_text(encoding="utf-8").lower()
+		assert not identifying_names_in(script.read_text(encoding="utf-8")), script
+	assert not identifying_names_in(_DOCKERFILE.read_text(encoding="utf-8"))
 
 
 def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
@@ -148,7 +151,7 @@ def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
 		*(shlex.join(call) for call in calls),
 	]
 	for name in names:
-		assert "aebench" not in name.lower(), name
+		assert not identifying_names_in(name), name
 		assert "secret_case" not in name, name
 
 

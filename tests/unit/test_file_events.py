@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from identity_names import identifying_names_in
 
 from cli import _build_parser, _run_options
 from models import CommandMonitorInfo, FileEventsInfo, RunOptions
@@ -178,8 +179,8 @@ def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 		file_events.recorder_name(42),
 		*file_events.recorder_command(42, "img:x", "filtered", file_events.MAP_CAP),
 	]
-	assert not [name for name in names if "aebench" in name.lower()]
-	assert "/opt/aebench" not in dockerfile
+	assert not [name for name in names if identifying_names_in(name)]
+	assert "/opt/aebench" not in dockerfile and "/opt/cupola" not in dockerfile
 
 
 def test_only_the_recorder_image_installs_bpftrace() -> None:

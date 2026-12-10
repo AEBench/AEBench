@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 import pytest
+from identity_names import identifying_names_in
 
 from config import resolve_settings
 from models import (
@@ -33,7 +34,7 @@ _NO_OVERRIDES = {"HOME": "/nonexistent"}
 
 def _names_the_benchmark(text: str) -> bool:
 	lowered = text.lower()
-	return "aebench" in lowered or "ae_" in lowered or "artevalbench" in lowered
+	return bool(identifying_names_in(lowered)) or "ae_" in lowered
 
 
 def test_the_default_workspace_root_does_not_name_the_benchmark(tmp_path: Path) -> None:
