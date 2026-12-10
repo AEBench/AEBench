@@ -555,8 +555,7 @@ class _CaseRunner:
 			"trace_format": self.agent_definition.config.trace_format.value,
 			"monitors": [monitor.name for monitor in self.monitors],
 			"monitor_dir": None if self.monitor_dir is None else str(self.monitor_dir),
-			# This runner records no eBPF file events.
-			"file_events": None,
+			"file_events": self.options.file_events if self.monitors else None,
 			"workdir_snapshots": self.workdir_snapshots,
 			"runtime": {
 				"mode": self.task.runtime.mode.value,
