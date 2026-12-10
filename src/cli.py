@@ -7,9 +7,9 @@ from pathlib import Path
 
 from config import AppState, resolve_settings
 from evaluator.loader import load_case_spec
-from evaluator.registry import resolve_case_dir
+from evaluator.registry import CaseResolutionError, new_case_dir, resolve_case_ref
 from log import configure_logging
-from models import OracleFailureMode, RunOptions
+from models import FILE_EVENTS_MODES, OracleFailureMode, RunOptions
 from project_config import load_project_config
 from runtime.oracle_runner import DirectOracleRunner
 
@@ -23,11 +23,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	init_p = sub.add_parser("init", help="Initialize an AEBench workspace.")
 	init_p.add_argument("--workspace", default=None)
 
-	run_p = sub.add_parser("run", help="Run benchmark cases.")
-	_add_run_options(run_p)
-	run_p.add_argument("case_refs", nargs="*", default=[])
-	run_p.add_argument("--output-dir", default=None)
-	run_p.add_argument("--skip-incompatible", action="store_true")
+	_add_unavailable(sub, "run", "Run benchmark cases.", "benchmark runner")
 
 	case_p = sub.add_parser("case", help="Case-bundle workflows.")
 	case_sub = case_p.add_subparsers(dest="case_command")
@@ -60,17 +56,8 @@ def _build_parser() -> argparse.ArgumentParser:
 	case_validate = case_sub.add_parser("validate", help="Validate a case bundle.")
 	case_validate.add_argument("case_ref")
 
-	case_export = case_sub.add_parser("export", help="Export cases to JSONL.")
-	case_export.add_argument("case_refs", nargs="*", default=[])
-	case_export.add_argument("--output", required=True)
-
-	case_summarize = case_sub.add_parser("summarize", help="Summarize existing case outputs.")
-	case_summarize.add_argument("case_output_inputs", nargs="+")
-	case_summarize.add_argument("--output-dir", required=True)
-	case_summarize.add_argument("--run-label", default=None)
-	case_summarize.add_argument("--model-name", default=None)
-	case_summarize.add_argument("--agent-kind", default=None)
-	case_summarize.add_argument("--prompt-profile", default=None)
+	_add_unavailable(case_sub, "export", "Export cases to JSONL.", "case export")
+	_add_unavailable(case_sub, "summarize", "Summarize existing case outputs.", "case summarize")
 
 	case_oracle = case_sub.add_parser("oracle", help="Run oracle evaluation for a case.")
 	case_oracle.add_argument("case_ref")
@@ -80,10 +67,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 	runtime_p = sub.add_parser("runtime", help="Low-level runtime workflows.")
 	runtime_sub = runtime_p.add_subparsers(dest="runtime_command")
-	runtime_run = runtime_sub.add_parser("run", help="Run an explicit JSONL task file.")
-	_add_run_options(runtime_run)
-	runtime_run.add_argument("--input-file", required=True)
-	runtime_run.add_argument("--output-dir", default=None)
+	_add_unavailable(runtime_sub, "run", "Run an explicit JSONL task file.", "runtime run")
 
 	agent_p = sub.add_parser("agent", help="Agent harness workflows.")
 	agent_sub = agent_p.add_subparsers(dest="agent_command")
@@ -100,6 +84,24 @@ def _build_parser() -> argparse.ArgumentParser:
 	trace_serve.add_argument("site_dir")
 	trace_serve.add_argument("--host", default="127.0.0.1")
 	trace_serve.add_argument("--port", type=int, default=8000)
+	trace_follow = trace_sub.add_parser(
+		"follow", help="Print a run's agent events as they happen (default: the newest run)."
+	)
+	trace_follow.add_argument("run_dir", nargs="?")
+
+	sub.add_parser(
+		"console", help="Open AEBench full screen: a prompt over the agent's live trace and output."
+	)
+
+	log_p = sub.add_parser("log", help="Print a log file, or list a directory's files.")
+	log_p.add_argument(
+		"path", nargs="?", default="", help="A file name alone is looked up in the newest run."
+	)
+	log_p.add_argument("--format", choices=("raw", "agent"), default="raw")
+	log_p.add_argument(
+		"--follow", action="store_true", help="Keep showing lines as they are added."
+	)
+	log_p.add_argument("--lines", type=int, default=1000, help="Last lines to print; 0 for all.")
 
 	audit_p = sub.add_parser("audit-trace", help="Audit an aeshell commands.jsonl trace.")
 	audit_p.add_argument("trace_path")
@@ -110,6 +112,14 @@ def _build_parser() -> argparse.ArgumentParser:
 	audit_p.add_argument("--escalation-model", default=None)
 	audit_p.add_argument("--no-escalation", action="store_true")
 	return parser
+
+
+def _add_unavailable(
+	sub: argparse._SubParsersAction[argparse.ArgumentParser], name: str, help: str, label: str
+) -> None:
+	# declares no args; cli_main lets any extras through to the message
+	parser = sub.add_parser(name, help=f"{help} (unavailable)")
+	parser.set_defaults(unavailable=f"{label} is unavailable in this checkout")
 
 
 def _add_run_options(parser: argparse.ArgumentParser) -> None:
@@ -178,27 +188,48 @@ def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 			"and the snapshots are kept there after the run."
 		),
 	)
+	parser.add_argument(
+		"--file-events",
+		choices=FILE_EVENTS_MODES,
+		default="filtered",
+		help=(
+			"Record the container's file, exec and fork events with eBPF "
+			"(file_events.raw.tsv in the monitor directory): filtered (default) drops "
+			"repeats and pseudo-files in the kernel, all keeps every event, off records none."
+		),
+	)
 
 
 def cli_main(argv: list[str] | None = None) -> int:
 	parser = _build_parser()
-	args = parser.parse_args(argv)
+	# parse_known_args: unavailable commands take any args, the rest stay strict
+	args, extras = parser.parse_known_args(argv)
+	unavailable = getattr(args, "unavailable", None)
+	if unavailable is not None:
+		print(unavailable, file=sys.stderr)
+		return 1
+	if extras:
+		parser.error(f"unrecognized arguments: {' '.join(extras)}")
 	if args.command is None:
 		parser.print_help()
 		return 0
 	try:
 		return {
 			"init": _init_workspace,
-			"run": _run_benchmark,
 			"case": _handle_case,
 			"runtime": _handle_runtime,
 			"agent": _handle_agent,
 			"trace": _handle_trace,
+			"console": _open_console,
+			"log": _show_log,
 			"audit-trace": _audit_trace,
 		}[args.command](args)
 	except KeyboardInterrupt:
 		print("Interrupted", file=sys.stderr)
 		return 130
+	except CaseResolutionError as exc:
+		print(f"error: {exc}", file=sys.stderr)
+		return 2
 
 
 def _handle_case(args: argparse.Namespace) -> int:
@@ -212,8 +243,6 @@ def _handle_case(args: argparse.Namespace) -> int:
 			"init": _case_init,
 			"template": _case_template,
 			"validate": _case_validate,
-			"export": _case_export,
-			"summarize": _case_summarize,
 			"oracle": _case_oracle,
 		}.get(case_command)
 	if handler is None:
@@ -226,8 +255,6 @@ def _handle_case(args: argparse.Namespace) -> int:
 
 
 def _handle_runtime(args: argparse.Namespace) -> int:
-	if getattr(args, "runtime_command", None) == "run":
-		return _runtime_run(args)
 	print("usage: aebench runtime {run}", file=sys.stderr)
 	return 1
 
@@ -271,8 +298,33 @@ def _handle_trace(args: argparse.Namespace) -> int:
 
 		serve_trace_site(Path(args.site_dir), host=args.host, port=args.port)
 		return 0
-	print("usage: aebench trace {export,serve}", file=sys.stderr)
+	if trace_command == "follow":
+		from trace_viewer import follow_latest, follow_trace
+
+		if args.run_dir is not None:
+			follow_trace(Path(args.run_dir))
+			return 0
+		state = _build_context().project_state
+		follow_latest(state.config.resolve_case_runs_dir(state.root))
+		return 0
+	print("usage: aebench trace {export,serve,follow}", file=sys.stderr)
 	return 1
+
+
+def _open_console(_args: argparse.Namespace) -> int:
+	import console
+
+	state = _build_context().project_state
+	runs_dir = state.config.resolve_case_runs_dir(state.root)
+	return console.launch_shell(Path("~/.cache/aebench/console").expanduser(), runs_dir)
+
+
+def _show_log(args: argparse.Namespace) -> int:
+	from log_view import find_log, show_log
+
+	state = _build_context().project_state
+	path = find_log(args.path, state.config.resolve_case_runs_dir(state.root))
+	return show_log(path, fmt=args.format, follow=args.follow, lines=args.lines)
 
 
 def _init_workspace(args: argparse.Namespace) -> int:
@@ -287,15 +339,11 @@ def _init_workspace(args: argparse.Namespace) -> int:
 	return 0
 
 
-def _run_benchmark(args: argparse.Namespace) -> int:
-	raise SystemExit("benchmark runner is unavailable in this checkout")
-
-
 def _case_run(args: argparse.Namespace) -> int:
 	from runtime.case_runner import run_case
 
 	context = _build_context()
-	case_dir = resolve_case_dir(args.case_ref, project_state=context.project_state)
+	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
 	result = run_case(
 		context,
 		case_dir,
@@ -321,6 +369,10 @@ def _case_run(args: argparse.Namespace) -> int:
 				f"{system.python_startup_count} Python startup hooks, {system.etc_count} in /etc "
 				f"({system.diff_path})"
 			)
+		if monitor.file_events is not None:
+			from runtime.reporting import file_events_status
+
+			print(f"File events: {file_events_status(monitor.file_events)}")
 		if monitor.workdir_snapshots is not None:
 			snapshots = monitor.workdir_snapshots
 			print(
@@ -334,6 +386,8 @@ def _case_run(args: argparse.Namespace) -> int:
 
 		print(f"Docker snapshot: {snapshot_status(result.runtime_result.runtime)}")
 	print(f"Case status: {result.status.value}")
+	if result.runtime_result.error:
+		print(f"Error: {result.runtime_result.error}")
 	print(f"Oracle score: {result.oracle_result.score}")
 	return 0 if result.status.value == "success" else 1
 
@@ -349,18 +403,12 @@ def _case_init(args: argparse.Namespace) -> int:
 	case_id = args.case_id or (infer_case_id(args.source) if args.source else None)
 	if not case_id:
 		raise SystemExit("case init requires --id when no source is provided")
-	target_root = _optional_path(args.target_dir)
 	if not args.blank and not args.source:
 		raise SystemExit("case init requires a source unless --blank is used")
-	bundle_root = (
-		target_root
-		or context.project_state.config.resolve_bundles_dir(context.project_state.root) / case_id
+	bundle_dir = new_case_dir(
+		case_id, project_state=context.project_state, target_dir=_optional_path(args.target_dir)
 	)
-	bundle_dir = create_case_bundle(
-		bundle_root,
-		CaseInitOptions(case_id=case_id),
-		overwrite=False,
-	)
+	create_case_bundle(bundle_dir, CaseInitOptions(case_id=case_id), overwrite=False)
 	print(f"Initialized case bundle: {bundle_dir}")
 	return 0
 
@@ -369,7 +417,7 @@ def _case_template(args: argparse.Namespace) -> int:
 	from evaluator.authoring import write_oracle_templates
 
 	context = _build_context()
-	case_dir = resolve_case_dir(args.case_ref, project_state=context.project_state)
+	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
 	write_oracle_templates(case_dir, expected_output_path=args.expected_output)
 	print(f"Wrote oracle templates: {case_dir / 'oracles'}")
 	return 0
@@ -379,7 +427,7 @@ def _case_validate(args: argparse.Namespace) -> int:
 	from evaluator.authoring.validate import validate_case_bundle
 
 	context = _build_context()
-	case_dir = resolve_case_dir(args.case_ref, project_state=context.project_state)
+	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
 	result = validate_case_bundle(case_dir)
 	if result.ok:
 		print(f"Case bundle is valid: {case_dir}")
@@ -390,19 +438,11 @@ def _case_validate(args: argparse.Namespace) -> int:
 	return 1
 
 
-def _case_export(args: argparse.Namespace) -> int:
-	raise SystemExit("case export is unavailable in this checkout")
-
-
-def _case_summarize(args: argparse.Namespace) -> int:
-	raise SystemExit("case summarize is unavailable in this checkout")
-
-
 def _case_oracle(args: argparse.Namespace) -> int:
 	from models import RunResult
 
 	context = _build_context()
-	case_dir = resolve_case_dir(args.case_ref, project_state=context.project_state)
+	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
 	case = load_case_spec(case_dir)
 	output_dir = _optional_path(args.output_dir) or (case_dir / "output")
 	output_dir.mkdir(parents=True, exist_ok=True)
@@ -431,10 +471,6 @@ def _case_oracle(args: argparse.Namespace) -> int:
 	if result.error:
 		print(f"Error: {result.error}", file=sys.stderr)
 	return 0 if result.status.value != "error" else 1
-
-
-def _runtime_run(args: argparse.Namespace) -> int:
-	raise SystemExit("runtime run is unavailable in this checkout")
 
 
 def _audit_trace(args: argparse.Namespace) -> int:
@@ -535,10 +571,10 @@ def _run_options(args: argparse.Namespace) -> RunOptions:
 		prompt_append=getattr(args, "prompt_append", None),
 		cleanup_workspace=bool(getattr(args, "cleanup_workspace", False)),
 		delete_image=bool(getattr(args, "delete_image", False)),
-		skip_incompatible=bool(getattr(args, "skip_incompatible", False)),
 		monitor_commands=bool(getattr(args, "monitor_commands", False)) or trajectory_audit,
 		monitor_socket_root=getattr(args, "socket_dir", None),
 		workdir_snapshots=bool(getattr(args, "workdir_snapshots", False)),
+		file_events=getattr(args, "file_events", "filtered"),
 		trajectory_audit=trajectory_audit,
 		oracle_fail_fast=bool(getattr(args, "oracle_fail_fast", False)),
 	)

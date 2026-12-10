@@ -18,7 +18,7 @@ import pytest
 from .fake_broker import FakeBroker
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SHIM_DIR = _REPO_ROOT / "src" / "runtime" / "shim"
+_SHIM_DIR = _REPO_ROOT / "src" / "runtime" / "monitors" / "aeshell" / "shim"
 _BINARY = _SHIM_DIR / "target" / "release" / "aeshell"
 
 #: The shell the shim execs. Recorded so a test can tell it apart from argv[0].
@@ -96,7 +96,7 @@ def _run_shim(shim: Path, broker: FakeBroker) -> ShimRunner:
 
 	The environment is built from scratch rather than inherited, so a test only
 	ever sees variables it asked for. Pass ``socket_path=None`` to leave
-	``AEBENCH_COMMAND_SOCKET`` unset, or a path of your own to point the shim
+	``SHELL_WRAPPER_SOCKET`` unset, or a path of your own to point the shim
 	somewhere else.
 	"""
 
@@ -112,13 +112,13 @@ def _run_shim(shim: Path, broker: FakeBroker) -> ShimRunner:
 		child_env = {
 			"PATH": _clean_path(),
 			"HOME": os.environ.get("HOME", "/tmp"),
-			"AEBENCH_REAL_SHELL": REAL_SHELL,
+			"SHELL_WRAPPER_REAL_SHELL": REAL_SHELL,
 			**(env or {}),
 		}
 		if socket_path is _BROKER_SOCKET:
-			child_env["AEBENCH_COMMAND_SOCKET"] = str(broker.socket_path)
+			child_env["SHELL_WRAPPER_SOCKET"] = str(broker.socket_path)
 		elif socket_path is not None:
-			child_env["AEBENCH_COMMAND_SOCKET"] = str(socket_path)
+			child_env["SHELL_WRAPPER_SOCKET"] = str(socket_path)
 
 		return subprocess.run(
 			[str(shim), *args],

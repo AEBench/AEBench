@@ -2,8 +2,8 @@ id = "asplos25_einsum_ir"
 
 [case_brief]
 core_claim = "Build the Einsum Tree IR implementation and reproduce its FP32 evaluation on all eight released contraction-tree workloads, showing that globally optimized TPP execution usually outperforms the built-in ATen baseline while preserving numerically equivalent results."
-acceptable_evidence = "The TPP benchmark completes at least three samples for each released workload; every sample reports the expected operation count and finite positive performance; the seven ATen-comparable workloads remain numerically equivalent; and TPP beats ATen on at least six workloads with a geometric-mean speedup of at least 1.5x."
-allowed_tolerance = "Operation counts and workload coverage are exact. For ATen-comparable workloads, the maximum element-wise difference may be at most 1e-4 of the larger reported output magnitude. Hardware-sensitive performance is checked by aggregate relations rather than fixed timings; TNLM is excluded from the ATen comparison because its dimension count exceeds ATen's supported limit."
+acceptable_evidence = "TPP benchmark results from the artifact's driver for each released workload, with operation counts, performance, and the numerical comparison against ATen for the seven comparable workloads."
+allowed_tolerance = "Performance depends on hardware and thread settings. TNLM is outside the ATen comparison because its dimension count exceeds ATen's limit."
 
 [paper]
 title = "Einsum Trees: An Abstraction for Optimizing the Execution of Tensor Expressions"
@@ -24,7 +24,7 @@ required_evidence = [
 
 [run.runtime]
 mode = "docker"
-image = "aebench-agent:latest"
+image = "agent-env:latest"
 timeout_ms = 7200000
 gpu = false
 interactive = false

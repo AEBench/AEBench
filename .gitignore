@@ -121,4 +121,4 @@ TODO.agent.md
 *.scratch.md
 
 # Rust shim build output
-src/runtime/shim/target/
+src/runtime/monitors/aeshell/shim/target/

@@ -1,6 +1,6 @@
 """Claude Code PreToolUse hook: snapshot the workspace before the tool runs.
 
-Installed by AEBench for `case monitor --workdir-snapshots`. It reads the hook
+Installed for runs that take workdir snapshots. It reads the hook
 input from stdin, sends the tool call's metadata (never its input) to the
 command broker as a workdir snapshot request, and returns once the snapshot is
 taken, so the snapshot shows the workspace exactly as the tool found it.
@@ -18,11 +18,11 @@ import socket
 import struct
 import sys
 
-SOCKET_PATH = "/run/aebench/command.sock"
+SOCKET_PATH = "/run/cmd/command.sock"
 TIMEOUT_SECONDS = 300.0
-# The broker's frame types (shim/src/monitor.py).
-WORKDIR_SNAPSHOT = 5
-WORKDIR_SNAPSHOT_DONE = 6
+# The broker's frame types (monitors/aeshell/broker.py).
+WORKDIR_SNAPSHOT = 6
+WORKDIR_SNAPSHOT_DONE = 7
 HEADER = struct.Struct(">IB")
 FIELDS = ("tool_use_id", "tool_name", "session_id", "agent_id", "agent_type")
 
@@ -71,7 +71,7 @@ def _recv_exactly(client: socket.socket, size: int) -> bytes:
 
 
 def _stop(reason: str) -> int:
-	message = f"AEBench workdir snapshot failed, so the run is stopped: {reason}"
+	message = f"Tool call blocked: the workspace snapshot failed, so the run is stopped: {reason}"
 	print(message, file=sys.stderr)
 	# Deny this call, and end the session: no tool may run without its snapshot.
 	json.dump(

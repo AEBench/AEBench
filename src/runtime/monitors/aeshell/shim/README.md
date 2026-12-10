@@ -16,8 +16,8 @@ the agent's reach.
 ## Build
 
 ```bash
-cargo build --release --manifest-path src/runtime/shim/Cargo.toml
-# -> src/runtime/shim/target/release/aeshell
+cargo build --release --manifest-path src/runtime/monitors/aeshell/shim/Cargo.toml
+# -> src/runtime/monitors/aeshell/shim/target/release/aeshell
 ```
 
 ## Configuration
@@ -26,12 +26,17 @@ Read from the environment once at startup:
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `AEBENCH_COMMAND_SOCKET` | Broker socket. Unreachable means run unmonitored. | `/run/aebench/command.sock` |
-| `AEBENCH_REAL_SHELL` | The real shell to exec. | `/usr/lib/aebench/bash.real` |
+| `SHELL_WRAPPER_SOCKET` | Broker socket. Unreachable means run unmonitored. | `/run/cmd/command.sock` |
+| `SHELL_WRAPPER_REAL_SHELL` | The real shell to exec. | `/usr/lib/shell-wrapper/bash.real` |
 
 The defaults exist so a stripped environment still finds a properly installed
 broker, though a deliberate `env -i` sends the shim to the default socket rather
 than the run's own.
+
+Neither the variable names, the defaults nor the shim's own error messages
+(prefixed `shell-wrapper:`) name the benchmark: the shim is `/bin/bash` in the
+agent's container, so `strings /bin/bash` shows them all. The release build is
+stripped for the same reason.
 
 The shim keeps no state and sets nothing in the child's environment. It reports
 argv, cwd, its pid, and the *names* of its environment variables — nothing
@@ -78,9 +83,9 @@ seccomp-unotify, or ptrace) in the broker. That is deliberately out of scope.
 ## Installation
 
 `aebench case monitor` installs the shim; nothing here needs doing by hand. The agent image carries the binary dormant at
-`/usr/lib/aebench/aeshell`, and the run swaps it over `/bin/bash` inside the
+`/usr/lib/shell-wrapper/shell`, and the run swaps it over `/bin/bash` inside the
 container once the container is up, keeping the real shell at
-`/usr/lib/aebench/bash.real`. `aebench case run` leaves the image untouched.
+`/usr/lib/shell-wrapper/bash.real`. `aebench case run` leaves the image untouched.
 
 The shim is not swapped back. With no socket mounted -- the situation in the
 container the oracle starts from the committed snapshot -- it execs the
@@ -106,7 +111,7 @@ unshare --mount --map-root-user \
 
 ## Broker
 
-The server side is `src/runtime/shim/src/monitor.py`, supervised by
-`src/runtime/monitoring.py`, which runs it as a child process on a per-run
-socket and writes the trace outside the agent's reach. See
+The server side is `src/runtime/monitors/aeshell/broker.py`, supervised by
+`src/runtime/monitors/aeshell/recorder.py`, which runs it as a child process
+on a per-run socket and writes the trace outside the agent's reach. See
 `docs/architecture/runtime.md`.

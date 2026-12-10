@@ -19,12 +19,20 @@ from constants import (
 	TRANSCRIPT_BASENAME,
 	OraclePhaseName,
 )
-from project_config import ArtifactMode
 from utils import safe_name
 
 
 class _Model(BaseModel):
 	model_config = ConfigDict(extra="forbid")
+
+
+class ArtifactMode(str, Enum):
+	"""Select local artifacts, an upstream checkout, or an upstream overlay."""
+
+	LOCAL = "local"
+	UPSTREAM = "upstream"
+	# Case bundles may include local artifacts in an overlay when enabled.
+	OVERLAY = "overlay"
 
 
 class SourceType(str, Enum):
@@ -51,25 +59,6 @@ class PromptProfile(str, Enum):
 	ARTIFACT_EVAL_V1 = "artifact-eval-v1"
 	ARTIFACT_EVAL_LOCAL_V1 = "artifact-eval-local-v1"
 	ARTIFACT_EVAL_DOCKER_V1 = "artifact-eval-docker-v1"
-
-
-class LiveViewMode(str, Enum):
-	AUTO = "auto"
-	COMPACT = "compact"
-	RAW = "raw"
-
-
-class LiveLayoutMode(str, Enum):
-	AUTO = "auto"
-	SINGLE = "single"
-	SPLIT = "split"
-	TRIPLE = "triple"
-
-
-class UiMode(str, Enum):
-	RICH = "rich"
-	TEXTUAL = "textual"
-	NONE = "none"
 
 
 class LocalSource(_Model):
@@ -329,6 +318,21 @@ class RuntimeInfo(_Model):
 	workspace_in_snapshot: bool = False
 
 
+FILE_EVENTS_MODES = ("filtered", "all", "off")
+FileEventsMode = Literal["filtered", "all", "off"]
+
+
+class FileEventsInfo(_Model):
+	"""The eBPF recorder of the container's file, exec and fork events."""
+
+	# disabled: --file-events off; unavailable: it could not start; failed: it broke later.
+	status: Literal["recorded", "unavailable", "failed", "disabled"]
+	reason: str | None = None
+	raw_path: str | None = None
+	events: int = 0
+	lost: int = 0
+
+
 class TrackedFilesCheck(_Model):
 	diff_path: str
 	tracked: int
@@ -343,6 +347,18 @@ class SystemFilesCheck(_Model):
 	executables_count: int = 0
 	python_startup_count: int = 0
 	etc_count: int = 0
+
+
+class FinalContentInfo(_Model):
+	diff_path: str
+	files_path: str
+	# None when the archive could not be written.
+	workspace_path: str | None = None
+	# Entries of final_files.json, and how many of them are not in the diff.
+	files: int = 0
+	omitted: int = 0
+	# Size of final.diff.
+	bytes: int = 0
 
 
 class WorkdirSnapshotsInfo(_Model):
@@ -363,9 +379,13 @@ class CommandMonitorInfo(_Model):
 	run_token: str
 	trace_path: str
 	command_count: int = 0
+	# Commands the broker flushed at stop, still running (end_reason "broker_shutdown").
+	in_flight_at_stop: int = 0
 	tracked_files: TrackedFilesCheck | None = None
 	system_files: SystemFilesCheck | None = None
+	final_content: FinalContentInfo | None = None
 	workdir_snapshots: WorkdirSnapshotsInfo | None = None
+	file_events: FileEventsInfo | None = None
 
 
 class RunResult(_Model):
@@ -429,6 +449,8 @@ class RunOptions(_Model):
 	monitor_socket_root: str | None = None
 	# Snapshot the workspace (btrfs) before every agent tool call; case monitor only.
 	workdir_snapshots: bool = False
+	# Record file events with eBPF in monitored Docker runs.
+	file_events: FileEventsMode = "filtered"
 	trajectory_audit: bool = False
 	oracle_fail_fast: bool = False
 
@@ -588,9 +610,13 @@ class UpstreamConfig(_Model):
 	ref: str | None = None
 	requested_ref: str | None = None
 	resolved_at: str | None = None
-	artifact_mode: ArtifactMode | None = None
-	overlay_artifact: bool = False
+	artifact_mode: ArtifactMode = ArtifactMode.UPSTREAM
 	notes: str | None = None
+
+	@property
+	def uses_local_artifact(self) -> bool:
+		"""Whether the case's local artifact/ directory feeds the task source."""
+		return self.artifact_mode in (ArtifactMode.LOCAL, ArtifactMode.OVERLAY)
 
 
 class PaperConfig(_Model):

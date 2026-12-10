@@ -76,7 +76,7 @@ runtime image:
 
 ```bash
 uv sync --dev
-docker build -t aebench-agent:latest .
+docker build -t agent-env:latest .
 ```
 
 The image includes the Codex and Claude Code CLIs. No agent CLI installation is
@@ -189,7 +189,7 @@ Commands recorded: 148
 
 Requirements and caveats:
 
-- Rebuild the agent image first (`docker build -t aebench-agent:latest .`).
+- Rebuild the agent image first (`docker build -t agent-env:latest .`).
   The image carries the shim; an older image fails the run with a message
   saying so rather than running unmonitored.
 - The case must use `runtime.mode = "docker"`.
@@ -207,9 +207,12 @@ workspace before every tool call the agent makes (Claude Code agents only:
 
 ```bash
 sudo apt install btrfs-progs
-sudo scripts/setup_btrfs_workspace_root.sh /data/aebench-btrfs.img 100G /mnt/aebench-btrfs "$USER"
-export AEBENCH_BTRFS_WORKSPACE_ROOT=/mnt/aebench-btrfs/workspaces
+sudo scripts/setup_btrfs_workspace_root.sh /data/btrfs-workspaces.img 100G /mnt/btrfs "$USER"
+export AEBENCH_BTRFS_WORKSPACE_ROOT=/mnt/btrfs/workspaces
 ```
+
+A case that uses Docker sees the workspace at its host path, so pick a root
+whose name does not give the benchmark away.
 
 Then:
 
@@ -219,7 +222,7 @@ uv run aebench case monitor osdi24_kondo --agent claude --model claude-opus-5-5 
 ```
 
 ```text
-Workdir snapshots: 214 taken (212 before tool calls, 0 failed, final ok) in /mnt/aebench-btrfs/workspaces/ae_workspace_osdi24_kondo_x1y2/snapshots (.../monitor/9f2c1ab4/workdir_snapshots.jsonl)
+Workdir snapshots: 214 taken (212 before tool calls, 0 failed, final ok) in /mnt/btrfs/workspaces/osdi24_kondo-3f9a1c2e/snapshots (.../monitor/9f2c1ab4/workdir_snapshots.jsonl)
 ```
 
 - Snapshot `000000` is the workspace before the agent starts, each tool call
@@ -232,6 +235,20 @@ Workdir snapshots: 214 taken (212 before tool calls, 0 failed, final ok) in /mnt
   `--cleanup-workspace`. Plain `rm -r` cannot remove read-only snapshots; use
   `sudo btrfs subvolume delete <snapshots>/* <workspace>`.
 
+
+### File events
+
+`aebench case monitor` also records the container's file opens, program runs
+and process forks with eBPF, from a recorder container next to the agent's
+(never inside it). The events land in `file_events.raw.tsv` in the monitor
+directory, and the run prints how many were recorded and lost.
+
+- `--file-events filtered` (default) drops pseudo-files, system-library reads and
+  a process's repeated opens for reading in the kernel; `all` keeps every event;
+  `off` records none.
+- The recorder needs privileged containers and builds its own image on first use.
+  If it cannot start, the run continues without file events.
+- The record's format and what each mode drops: `docs/architecture/records.md`.
 
 ## 7. Unavailable Runner Commands
 
@@ -278,8 +295,12 @@ The four standard phases are:
 export AEBENCH_DEFAULT_DOCKER_IMAGE=my-registry/my-image:latest
 export AEBENCH_PRESERVE_FAILED_WORKSPACE=true
 export AEBENCH_EPHEMERAL_WORKSPACE_ROOT=/fast-ssd/workspaces
-export AEBENCH_COMMAND_SOCKET_ROOT=/tmp/aebench-sockets
+export AEBENCH_COMMAND_SOCKET_ROOT=/tmp/run-sockets
 ```
+
+`AEBENCH_EPHEMERAL_WORKSPACE_ROOT` is where each run's workspace is created
+(default `/tmp/workspaces`, as `<root>/<random>/<upstream repository name>`). A
+case that uses Docker sees this path, so keep its name neutral.
 
 `AEBENCH_COMMAND_SOCKET_ROOT` is where `aebench case monitor` allocates its
 per-run command socket. Keep it short: a unix socket path cannot exceed 107

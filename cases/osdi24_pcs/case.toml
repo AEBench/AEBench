@@ -2,8 +2,8 @@ id = "osdi24_pcs"
 
 [case_brief]
 core_claim = "Build PCS, run the scheduling simulator across multiple workloads and policies, and reproduce the JCT and prediction error metrics reported in the paper."
-acceptable_evidence = "The oracle accepts result CSVs for each scheduling policy and workload whose average JCT and prediction error distributions correlate with the oracle's reference data at the required Pearson similarity threshold."
-allowed_tolerance = "Results may vary across environments but must preserve the reference trend."
+acceptable_evidence = "Result CSVs from the PCS simulator for each scheduling policy and workload, with average JCT and prediction-error distributions."
+allowed_tolerance = "Results can vary across environments."
 
 [paper]
 title = "When will my ML Job finish? Toward providing Completion Time Estimates through Predictability-Centric Scheduling"

@@ -2,8 +2,8 @@ id = "osdi25_bpftime"
 
 [case_brief]
 core_claim = "Build bpftime userspace eBPF runtime, run micro-benchmarks, and verify the published Table 3 kernel/userspace speedup ratios."
-acceptable_evidence = "Build succeeds with 'make benchmark', and the measured kernel/userspace ratios satisfy the paper-derived thresholds encoded in the experiment-run oracle checks. hash_map_lookup is tracked as an optional tradeoff check."
-allowed_tolerance = "Mandatory checks must retain at least 80% of the Table 3 paper ratio, while the optional hash_map_lookup tradeoff allows up to 20% regression. per_cpu map operations are excluded because the paper identifies them as a userspace weakness."
+acceptable_evidence = "A 'make benchmark' build and the micro-benchmark results for the Table 3 operations from the artifact's benchmark scripts."
+allowed_tolerance = "Ratios vary with hardware and kernel version. per_cpu map operations are outside this case."
 
 [paper]
 url = "https://www.usenix.org/system/files/osdi25-zheng-yusheng.pdf"

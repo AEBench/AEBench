@@ -28,6 +28,38 @@ uv run aebench trace serve /tmp/aebench-traces --port 8766
 Open `http://127.0.0.1:8766`. Export more run directories to
 `/tmp/aebench-traces` to add them to the same site.
 
+## Watch a Run Live
+
+`aebench trace follow` prints a short line per agent event of the newest run
+under the case-runs directory as it happens, and moves on to each run started
+after it. Pass a run directory to follow that run instead.
+
+`aebench console` shows the same events full screen, in the current terminal:
+
+```text
+╭──────────────────────────────────────────────────────────────╮
+│ aebench> case monitor osdi24_kondo --agent claude_non_api    │
+│          --model claude-opus-5-5                             │
+╰──────────────────────────────────────────────────────────────╯
+ osdi24_kondo · claude_non_api · running 06:12 · 41 commands · 7 snapshots
+ 03:24:54 aebench  Output: ~/.cache/aebench/case-runs/osdi24_kondo/...
+ 03:25:14 shell    cat README.md
+ 03:31:40 error    exit 1: make verify-all
+```
+
+Type any `aebench` command at the prompt and press Enter. The command runs in
+the background, so the prompt is free at once, and its output appears in the
+timeline as `aebench` lines, between the agent's events. The status line shows
+the followed run's case, elapsed time, and, for `case monitor`, the commands and
+snapshots recorded so far. Keys:
+
+* Enter runs the command; Up and Down walk through earlier commands, which are
+  kept in `~/.cache/aebench/console/history`.
+* Ctrl-C interrupts the newest command still running. With none running, a
+  second Ctrl-C quits.
+* Ctrl-Q quits; while commands run, it asks for a second Ctrl-Q, which also
+  interrupts them.
+
 ## View Traces From a Chameleon Instance
 
 Run the export command above on the Chameleon instance. Then start the viewer

@@ -39,6 +39,8 @@ _AGENT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 _ENV_REFERENCE_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 # Variables AEBench sets itself; a secret must not silently replace one.
 _RESERVED_ENV_NAMES = frozenset({"HOME", "PATH", "PROMPT"})
+# AGENT_* are the runner's variables for agent.sh (see runtime.agent_runner).
+_RESERVED_ENV_PREFIXES = ("AEBENCH_", "AGENT_")
 
 
 class AgentConfigError(ValueError):
@@ -50,13 +52,15 @@ class TraceFormat(str, Enum):
 
 	CLAUDE_CODE = "claude_code"
 	CODEX = "codex"
+	DSH = "dsh"
+	ZCODE = "zcode"
 	RAW = "raw"
 
 
 class ToolHookFormat(str, Enum):
 	"""How AEBench installs a hook the harness runs before every tool call."""
 
-	# Claude Code PreToolUse hooks, passed as `claude --settings "$AEBENCH_TOOL_HOOK_SETTINGS"`.
+	# Claude Code PreToolUse hooks, passed as `claude --settings "$AGENT_TOOL_HOOK_SETTINGS"`.
 	CLAUDE_CODE = "claude_code"
 
 
@@ -79,7 +83,7 @@ class AgentSecret(_Model):
 	@classmethod
 	def _validate_name(cls, value: str) -> str:
 		validate_env_var_name(value)
-		if value in _RESERVED_ENV_NAMES or value.startswith("AEBENCH_"):
+		if value in _RESERVED_ENV_NAMES or value.startswith(_RESERVED_ENV_PREFIXES):
 			raise ValueError(f"{value} is set by AEBench and cannot be a secret")
 		return value
 
@@ -97,7 +101,7 @@ class AgentSecret(_Model):
 class AgentFile(_Model):
 	"""A host file copied into the agent's state directory before the run."""
 
-	# Path relative to $AEBENCH_STATE_DIR.
+	# Path relative to $AGENT_STATE_DIR.
 	target: str
 	# Candidate host paths with ``~`` and ``${VAR}`` expansion. The first candidate
 	# whose variables are all set is used, and it must exist.
@@ -117,12 +121,12 @@ class AgentConfig(_Model):
 	description: str = ""
 	# Executables that must be on PATH in the runtime; checked before the agent starts.
 	requires: list[str] = Field(default_factory=list)
-	# Exported as $AEBENCH_REASONING_EFFORT and recorded with the result.
+	# Exported as $AGENT_REASONING_EFFORT and recorded with the result.
 	reasoning_effort: str | None = None
 	# Appended to the AEBench prompt for this agent only.
 	prompt_append: str | None = None
 	trace_format: TraceFormat = TraceFormat.RAW
-	# Set when agent.sh loads $AEBENCH_TOOL_HOOK_SETTINGS; needed for workdir snapshots.
+	# Set when agent.sh loads $AGENT_TOOL_HOOK_SETTINGS; needed for workdir snapshots.
 	tool_hooks: ToolHookFormat | None = None
 	secrets: list[AgentSecret] = Field(default_factory=list)
 	files: list[AgentFile] = Field(default_factory=list)
