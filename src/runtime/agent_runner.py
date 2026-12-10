@@ -1,4 +1,4 @@
-"""Run agent harnesses inside an Cupola runtime.
+"""Run agent harnesses inside a Cupola runtime.
 
 Nothing here is specific to one agent: everything an agent needs is declared in
 its directory (``agent.sh`` and ``agent.toml``, see runtime.agents).

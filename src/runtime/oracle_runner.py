@@ -150,7 +150,7 @@ def _worker_command(context_path: Path, result_path: Path) -> list[str]:
 def _worker() -> int:
 	import argparse
 
-	parser = argparse.ArgumentParser(description="Run an Cupola oracle worker")
+	parser = argparse.ArgumentParser(description="Run a Cupola oracle worker")
 	parser.add_argument("--worker", action="store_true")
 	parser.add_argument("--case-file", required=True)
 	parser.add_argument("--result-file", required=True)

@@ -1,4 +1,4 @@
-"""Translate an Cupola case into a runtime task."""
+"""Translate a Cupola case into a runtime task."""
 
 from __future__ import annotations
 

@@ -20,7 +20,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	)
 	sub = parser.add_subparsers(dest="command")
 
-	init_p = sub.add_parser("init", help="Initialize an Cupola workspace.")
+	init_p = sub.add_parser("init", help="Initialize a Cupola workspace.")
 	init_p.add_argument("--workspace", default=None)
 
 	_add_unavailable(sub, "run", "Run benchmark cases.", "benchmark runner")
