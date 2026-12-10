@@ -97,7 +97,6 @@ source_type = "git"
 url = "https://github.com/josephg/egwalker-paper.git"
 ref = "4d9bef55e4f2e3b3b8b0efe8f91cd35d34ed35a8"
 artifact_mode = "overlay"
-overlay_artifact = true
 
 [paper]
 url = "https://example.com/paper.pdf"
