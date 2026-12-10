@@ -20,9 +20,9 @@ def read_instruction_text(workspace: Path, relative_path: str) -> str:
 
 def compose_task_text(instructions: str, goal: Goal) -> str:
 	return (
-		"## Case Brief\n\n"
-		f"- Core Claim: {goal.claim}\n"
-		f"- Acceptable Evidence: {goal.outputs}\n"
+		"## Goal\n\n"
+		f"- Claim: {goal.claim}\n"
+		f"- Expected outputs: {goal.outputs}\n"
 		f"- Expected variation: {goal.variation}\n\n"
 		f"{instructions.strip()}"
 	)

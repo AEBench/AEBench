@@ -204,7 +204,7 @@ def test_case_runner_executes_agent_then_oracle(
 	assert runtime_paths["support"] != runtime_paths["home"]
 	assert (output_dir / "runner_output.log").is_file()
 	prompt = next(output_dir.glob("run_prompt_*.md")).read_text(encoding="utf-8")
-	assert "Acceptable Evidence" in prompt
+	assert "## Goal" in prompt and "Expected outputs" in prompt
 	assert "Expected variation" in prompt
 	assert "Allowed Tolerance" not in prompt
 	assert "Keep the installed zip executable available for inspection." in prompt

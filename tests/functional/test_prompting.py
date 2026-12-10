@@ -148,7 +148,10 @@ def _brief_task_text() -> str:
 @pytest.mark.parametrize("make_ctx", [_local_ctx, _docker_ctx], ids=["local", "docker"])
 def test_rendered_prompt_uses_neutral_wording(make_ctx) -> None:
 	prompt = build_prompt_bundle(make_ctx(task_text=_brief_task_text())).system_prompt
+	assert "## Goal\n\n- Claim: The tool reproduces the paper's table.\n" in prompt
+	assert "- Expected outputs: results/table.txt from the README's benchmark step." in prompt
 	assert "- Expected variation: Timings depend on the hardware." in prompt
+	assert "Case Brief" not in prompt
 	assert "Allowed Tolerance" not in prompt
 	assert "fix it" not in prompt
 	assert "Do not skip" not in prompt
