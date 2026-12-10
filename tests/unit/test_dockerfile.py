@@ -13,9 +13,10 @@ import pytest
 import constants
 from evaluator.oracles.oracle_checks_runtime import DockerRuntimeCheckExecutor
 from models import RuntimeConfig, TaskConfig
-from runtime import agent_runner, monitoring
+from runtime import agent_runner
 from runtime.backend import DockerRuntime
-from runtime.monitoring import _INSTALL_SHIM, REAL_SHELL_PATH, SHIM_IMAGE_PATH
+from runtime.monitors.aeshell import recorder as monitoring
+from runtime.monitors.aeshell.recorder import _INSTALL_SHIM, REAL_SHELL_PATH, SHIM_IMAGE_PATH
 
 _DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
 
@@ -74,7 +75,9 @@ def test_the_agent_image_has_no_benchmark_named_paths() -> None:
 
 
 def test_the_shell_shim_paths_do_not_name_the_benchmark() -> None:
-	main_rs = (_DOCKERFILE.parent / "src/runtime/shim/src/main.rs").read_text(encoding="utf-8")
+	main_rs = (_DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim/src/main.rs").read_text(
+		encoding="utf-8"
+	)
 	default = re.search(r'const DEFAULT_REAL_SHELL: &str = "([^"]+)";', main_rs)
 
 	for path in (SHIM_IMAGE_PATH, REAL_SHELL_PATH):
@@ -85,7 +88,7 @@ def test_the_shell_shim_paths_do_not_name_the_benchmark() -> None:
 
 def test_the_shell_shim_binary_strings_do_not_name_the_benchmark() -> None:
 	# The shim replaces /bin/bash, so `strings /bin/bash` shows every literal in it.
-	shim = _DOCKERFILE.parent / "src/runtime/shim"
+	shim = _DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim"
 	for source in sorted((shim / "src").glob("*.rs")):
 		code = re.sub(r"^\s*//.*$", "", source.read_text(encoding="utf-8"), flags=re.MULTILINE)
 		for literal in re.findall(r'"(?:[^"\\]|\\.)*"', code):

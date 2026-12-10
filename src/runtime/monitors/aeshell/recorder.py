@@ -2,55 +2,42 @@
 
 Two things are done here:
 1. `aeshell` stands in for /bin/bash inside the agent container
-2. The broker in `monitor.py` run here as a child process on a per-run socket.
+2. The broker in `broker.py` run here as a child process on a per-run socket.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import os
 import shutil
 import signal
 import socket
-import stat
 import struct
 import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from models import SystemFilesCheck, TrackedFilesCheck, WorkdirSnapshotsInfo
+from models import WorkdirSnapshotsInfo
 
-from .backend import BenchRuntime
+from ...backend import BenchRuntime
+from ...workspace_capture import write_tracked_files
 
 logger = logging.getLogger(__name__)
 
-BROKER_SCRIPT = Path(__file__).with_name("shim") / "src" / "monitor.py"
+BROKER_SCRIPT = Path(__file__).with_name("broker.py")
 
-# monitor.py owns a trace's on-disk layout; these mirror its LOG_BASENAME,
+# broker.py owns a trace's on-disk layout; these mirror its LOG_BASENAME,
 # STREAMS_DIRNAME and the basename of its default socket.
 COMMAND_TRACE_BASENAME = "commands.jsonl"
 COMMAND_SOCKET_BASENAME = "command.sock"
 BROKER_LOG_BASENAME = "broker.log"
-# The artifact's files as they were before the agent ran, and how they compare
-# afterwards. Both live in the trace directory, which is never mounted into the
-# agent's container. monitor.py mirrors TRACKED_FILES_BASENAME.
-TRACKED_FILES_BASENAME = "tracked_files.json"
-TRACKED_FILES_DIFF_BASENAME = "tracked_files_diff.json"
-
-# System files the agent's container changed. The oracle runs its checks
-# inside a snapshot of this container, so it uses the agent's copies of
-# programs like `cat` and `python3`; a replaced program or a Python startup
-# hook (.pth, sitecustomize.py) could make a check pass without real results.
-SYSTEM_FILES_DIFF_BASENAME = "system_files_diff.json"
-_EXECUTABLE_DIRS = ("/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin")
-_PYTHON_STARTUP_FILES = ("sitecustomize.py", "usercustomize.py")
-# install_shim() replaces bash with the shim.
-_SHIM_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
+# Describes the command trace; written here when the broker starts.
+TRACE_META_BASENAME = "trace_meta.json"
 
 # Compiled into the shim (see shim/src/main.rs), so neither the socket path nor
 # the real shell has to appear in the agent's environment: the agent sees the
@@ -66,10 +53,10 @@ MAX_SOCKET_PATH_BYTES = 107
 PROBE_SENTINEL = "SHELL_CHECK_OK"
 
 # Workdir snapshots (`case monitor --workdir-snapshots`). The frame types and the
-# index basename mirror monitor.py's WORKDIR_SNAPSHOT, WORKDIR_SNAPSHOT_DONE and
+# index basename mirror broker.py's WORKDIR_SNAPSHOT, WORKDIR_SNAPSHOT_DONE and
 # WORKDIR_SNAPSHOTS_BASENAME; EXIT_FINAL_SNAPSHOT_FAILED mirrors its exit status.
-WORKDIR_SNAPSHOT_FRAME = 5
-WORKDIR_SNAPSHOT_DONE_FRAME = 6
+WORKDIR_SNAPSHOT_FRAME = 6
+WORKDIR_SNAPSHOT_DONE_FRAME = 7
 WORKDIR_SNAPSHOTS_BASENAME = "workdir_snapshots.jsonl"
 _EXIT_FINAL_SNAPSHOT_FAILED = 3
 _FRAME_HEADER = struct.Struct(">IB")
@@ -82,9 +69,6 @@ _BROKER_STOP_TIMEOUT_SECONDS = 330.0
 _SHIM_INSTALL_TIMEOUT_SECONDS = 60.0
 _PROBE_TIMEOUT_SECONDS = 30.0
 _PROBE_RECORD_TIMEOUT_SECONDS = 10.0
-_GIT_TIMEOUT_SECONDS = 120.0
-_DOCKER_DIFF_TIMEOUT_SECONDS = 120.0
-_HASH_CHUNK_BYTES = 1024 * 1024
 
 # install shim onto /bin/bash
 _INSTALL_SHIM = (
@@ -160,6 +144,7 @@ class BrokerProcess:
 		self.trace_dir.mkdir(parents=True, exist_ok=True)
 		# Save a list of tracked files before actually starting the container.
 		write_tracked_files(self.workspace_dir, self.trace_dir)
+		write_trace_meta(self.trace_dir)
 		self._socket_root.mkdir(parents=True, exist_ok=True)
 		# Traversable so the container's agent can reach the socket, but not
 		# listable, and the generated name is unguessable.
@@ -215,12 +200,28 @@ class BrokerProcess:
 
 		logger.info("command broker listening on %s", socket_path)
 
-	def command_count(self) -> int:
+	def _end_records(self) -> Iterator[dict[str, object]]:
+		"""Each command's end record; start records and unreadable lines are skipped."""
 		try:
 			with self.trace_path.open("r", encoding="utf-8") as handle:
-				return sum(1 for line in handle if line.strip())
+				for line in handle:
+					try:
+						record = json.loads(line)
+					except json.JSONDecodeError:
+						continue
+					if isinstance(record, dict) and record.get("event") != "start":
+						yield record
 		except FileNotFoundError:
-			return 0
+			return
+
+	def command_count(self) -> int:
+		return sum(1 for _record in self._end_records())
+
+	def in_flight_count(self) -> int:
+		"""Commands still running when the broker stopped."""
+		return sum(
+			1 for record in self._end_records() if record.get("end_reason") == "broker_shutdown"
+		)
 
 	def request_workdir_snapshot(self, kind: str) -> dict[str, object]:
 		"""Asks the broker for a workdir snapshot, as the agent's hook does, and waits for it."""
@@ -336,196 +337,18 @@ def _broker_log_tail(trace_dir: Path) -> str:
 	return text.strip()[-2000:] or "(broker log is empty)"
 
 
-def write_tracked_files(workspace: Path, trace_dir: Path) -> Path:
-	"""Record the artifact's files size, last modification time and checksum SHA-256 before the agent runs."""
-	source, commit, paths = _list_artifact_files(workspace)
-	files: dict[str, dict[str, object]] = {}
-	for rel in paths:
-		state = _file_state(workspace / rel)
-		if state is not None:
-			files[rel] = state
-
-	target = trace_dir / TRACKED_FILES_BASENAME
+def write_trace_meta(trace_dir: Path) -> Path:
+	"""Record the run token the trace is keyed by, and that it holds start records."""
+	target = trace_dir / TRACE_META_BASENAME
 	target.write_text(
-		json.dumps({"source": source, "commit": commit, "files": files}, indent=1),
+		json.dumps(
+			{
+				# The trace directory is keyed by the token, as is each record's run_id.
+				"run_token": trace_dir.name,
+				"start_events": True,
+			},
+			indent=1,
+		),
 		encoding="utf-8",
 	)
 	return target
-
-
-def check_tracked_files(workspace: Path, trace_dir: Path) -> TrackedFilesCheck | None:
-	"""Compare every tracked file against its recorded checksum and permission bits.
-
-	A file whose content and mode both changed appears in both lists.
-	"""
-	try:
-		recorded = json.loads((trace_dir / TRACKED_FILES_BASENAME).read_text(encoding="utf-8"))
-	except FileNotFoundError:
-		return None
-
-	modified: list[str] = []
-	deleted: list[str] = []
-	mode_changed: list[str] = []
-	for rel, before in sorted(recorded["files"].items()):
-		after = _file_state(workspace / rel)
-		if after is None:
-			deleted.append(rel)
-			continue
-		if after["sha256"] != before["sha256"] or after["symlink"] != before["symlink"]:
-			modified.append(rel)
-		# A list written before modes were recorded has none to compare.
-		if "mode" in before and after["mode"] != before["mode"]:
-			mode_changed.append(rel)
-
-	diff_path = trace_dir / TRACKED_FILES_DIFF_BASENAME
-	diff_path.write_text(
-		json.dumps(
-			{
-				"tracked": len(recorded["files"]),
-				"modified": modified,
-				"deleted": deleted,
-				"mode_changed": mode_changed,
-			},
-			indent=1,
-		),
-		encoding="utf-8",
-	)
-	return TrackedFilesCheck(
-		diff_path=str(diff_path),
-		tracked=len(recorded["files"]),
-		modified_count=len(modified),
-		deleted_count=len(deleted),
-		mode_changed_count=len(mode_changed),
-	)
-
-
-def check_system_files(container: str, trace_dir: Path) -> SystemFilesCheck | None:
-	"""Record the executables, Python startup hooks and /etc files the container changed.
-
-	Each entry is `docker diff`'s kind (A added, C changed, D deleted) and path,
-	relative to the image the container started from.
-	"""
-	try:
-		result = subprocess.run(
-			["docker", "diff", container],
-			capture_output=True,
-			text=True,
-			timeout=_DOCKER_DIFF_TIMEOUT_SECONDS,
-			check=False,
-		)
-	except (OSError, subprocess.TimeoutExpired):
-		logger.warning("docker diff of %s failed", container, exc_info=True)
-		return None
-	if result.returncode != 0:
-		logger.warning("docker diff of %s failed: %s", container, result.stderr.strip())
-		return None
-
-	entries = [
-		(kind, path)
-		for kind, _, path in (line.partition(" ") for line in result.stdout.splitlines())
-		if path
-	]
-	# A directory is listed as changed whenever an entry inside it is.
-	parents = {os.path.dirname(path) for _, path in entries}
-	executables: list[str] = []
-	python_startup: list[str] = []
-	etc: list[str] = []
-	for kind, path in sorted(entries, key=lambda entry: entry[1]):
-		if path in parents or path in _SHIM_INSTALLED_PATHS:
-			continue
-		entry = f"{kind} {path}"
-		name = os.path.basename(path)
-		if os.path.dirname(path) in _EXECUTABLE_DIRS:
-			executables.append(entry)
-		elif name.endswith(".pth") or name in _PYTHON_STARTUP_FILES:
-			python_startup.append(entry)
-		elif path.startswith("/etc/"):
-			etc.append(entry)
-
-	diff_path = trace_dir / SYSTEM_FILES_DIFF_BASENAME
-	diff_path.write_text(
-		json.dumps(
-			{
-				"changed": len(entries),
-				"executables": executables,
-				"python_startup": python_startup,
-				"etc": etc,
-			},
-			indent=1,
-		),
-		encoding="utf-8",
-	)
-	return SystemFilesCheck(
-		diff_path=str(diff_path),
-		changed=len(entries),
-		executables_count=len(executables),
-		python_startup_count=len(python_startup),
-		etc_count=len(etc),
-	)
-
-
-def _list_artifact_files(workspace: Path) -> tuple[str, str | None, list[str]]:
-	"""Returns (source, commit, workspace relative paths) for the artifact's own files."""
-	try:
-		listed = subprocess.run(
-			["git", "-C", str(workspace), "ls-files", "-z"],
-			capture_output=True,
-			timeout=_GIT_TIMEOUT_SECONDS,
-			check=False,
-		)
-		# An empty listing means the workspace is not a checkout of its own, only
-		# a directory inside some enclosing repository that does not track it.
-		if listed.returncode == 0 and listed.stdout:
-			head = subprocess.run(
-				["git", "-C", str(workspace), "rev-parse", "HEAD"],
-				capture_output=True,
-				text=True,
-				timeout=_GIT_TIMEOUT_SECONDS,
-				check=False,
-			)
-			commit = head.stdout.strip() if head.returncode == 0 else None
-			# Workspace relative paths, keep like this.
-			paths = [os.fsdecode(item) for item in listed.stdout.split(b"\0") if item]
-			return "git", commit, paths
-	except (OSError, subprocess.TimeoutExpired):
-		# No usable git on the host, so track every file instead.
-		logger.warning("git ls-files failed in %s; tracking every file", workspace, exc_info=True)
-
-	paths = []
-	for directory, subdirectories, filenames in os.walk(workspace):
-		subdirectories[:] = [name for name in subdirectories if name != ".git"]
-		for filename in filenames:
-			paths.append(os.path.relpath(os.path.join(directory, filename), workspace))
-	return "tree", None, paths
-
-
-def _file_state(path: Path) -> dict[str, object] | None:
-	"""Return size, modification time, permission bits and checksum SHA-256 of the file."""
-	try:
-		info = os.lstat(path)
-	except OSError:
-		return None
-
-	symlink = stat.S_ISLNK(info.st_mode)
-	if symlink:
-		digest = hashlib.sha256(os.fsencode(os.readlink(path))).hexdigest()
-	elif stat.S_ISREG(info.st_mode):
-		digest = _sha256(path)
-	else:
-		return None
-	return {
-		"size": info.st_size,
-		"mtime_ns": info.st_mtime_ns,
-		# Permission bits only (e.g. 0o755); the checksum does not see a chmod.
-		"mode": stat.S_IMODE(info.st_mode),
-		"sha256": digest,
-		"symlink": symlink,
-	}
-
-
-def _sha256(path: Path) -> str:
-	digest = hashlib.sha256()
-	with path.open("rb") as handle:
-		while chunk := handle.read(_HASH_CHUNK_BYTES):
-			digest.update(chunk)
-	return digest.hexdigest()
