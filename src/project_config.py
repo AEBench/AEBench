@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import sys
-from importlib import resources
 from pathlib import Path
 from typing import Any, Mapping, TypeVar
 
@@ -225,17 +224,6 @@ def load_bundle_registry_file(path: Path) -> BundleRegistry:
 		return BundleRegistry.model_validate(json.load(handle))
 
 
-def load_packaged_bundle_registry() -> BundleRegistry | None:
-	try:
-		resource = resources.files("aebench").joinpath(_REGISTRY_FILENAME)
-	except (FileNotFoundError, ModuleNotFoundError):
-		return None
-	if not resource.is_file():
-		return None
-	with resource.open("r", encoding="utf-8") as handle:
-		return BundleRegistry.model_validate(json.load(handle))
-
-
 def _discover_workspace(start: Path) -> tuple[Path, Path | None, Path | None]:
 	for directory in (start, *start.parents):
 		workspace = directory / "aebench.toml"
@@ -266,8 +254,7 @@ def _load_user_config(path: Path | None) -> UserConfig:
 def _load_registry(path: Path | None) -> tuple[BundleRegistry, Path | None]:
 	if path is not None:
 		return load_bundle_registry_file(path), path
-	packaged = load_packaged_bundle_registry()
-	return (packaged, None) if packaged is not None else (BundleRegistry(), None)
+	return BundleRegistry(), None
 
 
 def _merge_project_config(
