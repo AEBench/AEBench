@@ -150,7 +150,7 @@ class WorkspaceConfig(_Model):
 	@model_validator(mode="before")
 	@classmethod
 	def _drop_artifact_mode(cls, values: object) -> object:
-		# Older `aebench init` wrote artifact_mode; each case.toml now owns it.
+		# Older `cupola init` wrote artifact_mode; each case.toml now owns it.
 		if isinstance(values, dict) and "artifact_mode" in values:
 			values = {key: value for key, value in values.items() if key != "artifact_mode"}
 		return values

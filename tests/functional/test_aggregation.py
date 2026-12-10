@@ -170,7 +170,7 @@ def _case_result(
 def _summarize_results(case_results, expected_scores=None):
 	if expected_scores is None:
 		expected_scores = {r.id: 4 for r in case_results}
-	output_dir = Path("/tmp/aebench-functional-summary")
+	output_dir = Path("/tmp/run-functional-summary")
 	output_dir.mkdir(parents=True, exist_ok=True)
 	summary = BenchmarkSummary(
 		run_label="test-run",

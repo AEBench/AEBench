@@ -528,11 +528,11 @@ class _CaseRunner:
 		return case_result
 
 	def _btrfs_workspace_root(self) -> Path:
-		"""Where workdir-snapshot workspaces go: $AEBENCH_BTRFS_WORKSPACE_ROOT."""
+		"""Where workdir-snapshot workspaces go: $CUPOLA_BTRFS_WORKSPACE_ROOT."""
 		root = self.context.settings.btrfs_workspace_root
 		if root is None:
 			raise ValueError(
-				"workdir snapshots need a btrfs directory: set AEBENCH_BTRFS_WORKSPACE_ROOT "
+				"workdir snapshots need a btrfs directory: set CUPOLA_BTRFS_WORKSPACE_ROOT "
 				"(see scripts/setup_btrfs_workspace_root.sh)"
 			)
 		return root

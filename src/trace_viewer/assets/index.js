@@ -1,8 +1,8 @@
 // UI adapted from the PostTrainBench trace viewer:
 // https://github.com/aisa-group/posttrainbench-website/tree/main/traces
 
-const DATA_BASE = (typeof window !== 'undefined' && window.AEBENCH_TRACE_DATA_BASE) || './data/';
-const CATALOG = window.AEBENCH_TraceCatalog;
+const DATA_BASE = (typeof window !== 'undefined' && window.CUPOLA_TRACE_DATA_BASE) || './data/';
+const CATALOG = window.CUPOLA_TraceCatalog;
 const { prettyAgent, prettyAgentForRun, prettyCase, prettyHarness, prettyModel } = CATALOG;
 const legacyRunId = new URLSearchParams(window.location.search).get('run');
 if (legacyRunId) {

@@ -1,4 +1,4 @@
-"""Tests that aebench log prints files, lists directories and formats agent logs."""
+"""Tests that cupola log prints files, lists directories and formats agent logs."""
 
 import json
 from pathlib import Path

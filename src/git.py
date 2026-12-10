@@ -20,8 +20,8 @@ from utils import safe_name
 if TYPE_CHECKING:
 	from models import CaseConfig
 
-_METADATA_FILE = ".aebench-git-cache.json"
-_LOCK_FILE = ".aebench-git-cache.lock"
+_METADATA_FILE = ".cupola-git-cache.json"
+_LOCK_FILE = ".cupola-git-cache.lock"
 
 
 @dataclass(frozen=True, slots=True)

@@ -402,7 +402,7 @@ class RunResult(_Model):
 	prompt_profile: PromptProfile
 	runtime: RuntimeInfo
 	agent_kind: str = "unknown"
-	# How `aebench trace export` reads runner_output.log, from the agent's agent.toml.
+	# How `cupola trace export` reads runner_output.log, from the agent's agent.toml.
 	trace_format: str | None = None
 	agent: AgentResult
 	command_monitor: CommandMonitorInfo | None = None

@@ -1,4 +1,4 @@
-"""Validate the structure of an AEBench case bundle."""
+"""Validate the structure of an Cupola case bundle."""
 
 from __future__ import annotations
 

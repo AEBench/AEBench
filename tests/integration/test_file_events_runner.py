@@ -68,7 +68,7 @@ class _Fakes:
 				events.append("container-start")
 
 			def snapshot(self, _session: Any) -> str:
-				self.saved_image = "aebench-oracle-snapshots:test"
+				self.saved_image = "run-oracle-snapshots:test"
 				return self.saved_image
 
 			def stop(self, _session: Any) -> None:

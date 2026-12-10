@@ -118,7 +118,7 @@ def test_a_start_that_fails_to_spawn_leaves_nothing_behind(
 		raise OSError("fork failed")
 
 	monkeypatch.setattr(recorder.subprocess, "Popen", refuse)
-	with tempfile.TemporaryDirectory(prefix="aebench-test-", dir="/tmp") as socket_root:
+	with tempfile.TemporaryDirectory(prefix="run-test-", dir="/tmp") as socket_root:
 		broker = BrokerProcess(
 			trace_dir=tmp_path / "trace",
 			workspace_dir=tmp_path,
@@ -358,7 +358,7 @@ def test_the_aeshell_monitor_binds_the_broker_then_swaps_and_probes_the_shell(
 	broker = monitor.broker
 
 	setup = monitor.prepare()
-	# Bound before the container exists; AEBench's own shells bypass the shim.
+	# Bound before the container exists; Cupola's own shells bypass the shim.
 	assert broker.calls == ["start"]
 	assert setup.socket_mount == (tmp_path / "sockets" / "mon-x", "/run/cmd")
 	assert setup.shell_path == REAL_SHELL_PATH

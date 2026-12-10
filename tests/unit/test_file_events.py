@@ -194,7 +194,7 @@ def test_only_the_recorder_image_installs_bpftrace() -> None:
 
 def test_the_recorder_files_ship_as_runtime_package_data() -> None:
 	# The runner builds the recorder image from these files, so an installed
-	# AEBench needs them next to the recorder module.
+	# Cupola needs them next to the recorder module.
 	root = Path(__file__).resolve().parents[2]
 	ebpf = root / "src" / "runtime" / "monitors" / "ebpf"
 	pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))

@@ -3,7 +3,7 @@
 The broker runs for real over a unix socket. Without a btrfs filesystem every
 snapshot fails, which is still enough to exercise the protocol, the index and
 the fail-closed paths; the btrfs round trip runs only when
-AEBENCH_BTRFS_WORKSPACE_ROOT names a usable directory, mounted with
+CUPOLA_BTRFS_WORKSPACE_ROOT names a usable directory, mounted with
 user_subvol_rm_allowed and with btrfs-progs installed so the test can clean up.
 """
 
@@ -239,7 +239,7 @@ _TASK = TaskConfig(
 
 
 def _btrfs_root() -> Path | None:
-	root = os.environ.get("AEBENCH_BTRFS_WORKSPACE_ROOT")
+	root = os.environ.get("CUPOLA_BTRFS_WORKSPACE_ROOT")
 	if not root or not os.path.isdir(root) or shutil.which("btrfs") is None:
 		return None
 	fs_type = subprocess.run(
@@ -267,7 +267,7 @@ def _delete_subvolumes(workspace: Path) -> None:
 	shutil.rmtree(tmp_root)
 
 
-@pytest.mark.skipif(_btrfs_root() is None, reason="AEBENCH_BTRFS_WORKSPACE_ROOT is not usable")
+@pytest.mark.skipif(_btrfs_root() is None, reason="CUPOLA_BTRFS_WORKSPACE_ROOT is not usable")
 def test_snapshots_on_btrfs_hold_the_workspace_as_each_tool_found_it(tmp_path: Path) -> None:
 	root = _btrfs_root()
 	assert root is not None

@@ -20,7 +20,7 @@ pytestmark = pytest.mark.shim
 STDIN_TEXT = "hello from stdin\n"
 
 #: Written into the child's environment to prove only names are reported.
-SECRET_NAME = "AEBENCH_TEST_SECRET"
+SECRET_NAME = "CUPOLA_TEST_SECRET"
 SECRET_VALUE = "sk-value-that-must-never-be-reported"
 
 

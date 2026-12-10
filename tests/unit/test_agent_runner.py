@@ -473,10 +473,10 @@ def test_local_runtime_streams_combined_output_to_file(tmp_path: Path) -> None:
 def test_local_agent_process_does_not_inherit_unlisted_host_environment(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monkeypatch.setenv("AEBENCH_HOST_SECRET", "must-not-leak")
+	monkeypatch.setenv("CUPOLA_HOST_SECRET", "must-not-leak")
 	output_path = tmp_path / "runner_output.log"
 	result = LocalRuntime(workspace=str(tmp_path)).run_process_to_file(
-		["sh", "-c", 'printf %s "${AEBENCH_HOST_SECRET-unset}"'],
+		["sh", "-c", 'printf %s "${CUPOLA_HOST_SECRET-unset}"'],
 		output_path=output_path,
 		env={"PATH": os.environ["PATH"]},
 	)
@@ -615,7 +615,7 @@ def test_agent_shell_command_can_bypass_the_shim() -> None:
 	Its outer shell carries the agent's whole transcript through a pipe, and the
 	shim buffers a command's output until the command ends, so routing it through
 	the shim would hold the entire run's output in container RAM -- besides
-	recording AEBench's own two shells as if the agent had run them.
+	recording Cupola's own two shells as if the agent had run them.
 	"""
 	real_shell = "/usr/lib/shell-wrapper/bash.real"
 

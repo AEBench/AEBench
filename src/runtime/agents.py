@@ -1,8 +1,8 @@
 """Agent harness definitions: discovery, ``agent.toml`` validation, and credentials.
 
 An agent is a directory holding ``agent.sh`` (starts the agent CLI) and an
-optional ``agent.toml`` (what AEBench must provide to it). Adding an agent never
-requires a change to AEBench itself; see docs/howtos/add_agent.md.
+optional ``agent.toml`` (what Cupola must provide to it). Adding an agent never
+requires a change to Cupola itself; see docs/howtos/add_agent.md.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ AGENT_CONFIG_FILE = "agent.toml"
 AGENT_SCRIPT = "agent.sh"
 INSTALL_SCRIPT = "install.sh"
 PROJECT_AGENTS_SUBDIR = "agents"
-# The agents shipped with AEBench: next to this module when AEBench is an
+# The agents shipped with Cupola: next to this module when Cupola is an
 # installed Python package (pip or uv install; see pyproject.toml), else at the
 # root of the source checkout.
 BUILTIN_AGENTS_DIR = Path(__file__).resolve().with_name("builtin_agents")
@@ -37,10 +37,10 @@ if not BUILTIN_AGENTS_DIR.is_dir():
 
 _AGENT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 _ENV_REFERENCE_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
-# Variables AEBench sets itself; a secret must not silently replace one.
+# Variables Cupola sets itself; a secret must not silently replace one.
 _RESERVED_ENV_NAMES = frozenset({"HOME", "PATH", "PROMPT"})
 # AGENT_* are the runner's variables for agent.sh (see runtime.agent_runner).
-_RESERVED_ENV_PREFIXES = ("AEBENCH_", "AGENT_")
+_RESERVED_ENV_PREFIXES = ("CUPOLA_", "AEBENCH_", "AGENT_")
 
 
 class AgentConfigError(ValueError):
@@ -58,7 +58,7 @@ class TraceFormat(str, Enum):
 
 
 class ToolHookFormat(str, Enum):
-	"""How AEBench installs a hook the harness runs before every tool call."""
+	"""How Cupola installs a hook the harness runs before every tool call."""
 
 	# Claude Code PreToolUse hooks, passed as `claude --settings "$AGENT_TOOL_HOOK_SETTINGS"`.
 	CLAUDE_CODE = "claude_code"
@@ -84,7 +84,7 @@ class AgentSecret(_Model):
 	def _validate_name(cls, value: str) -> str:
 		validate_env_var_name(value)
 		if value in _RESERVED_ENV_NAMES or value.startswith(_RESERVED_ENV_PREFIXES):
-			raise ValueError(f"{value} is set by AEBench and cannot be a secret")
+			raise ValueError(f"{value} is set by Cupola and cannot be a secret")
 		return value
 
 	@field_validator("from_env")
@@ -123,7 +123,7 @@ class AgentConfig(_Model):
 	requires: list[str] = Field(default_factory=list)
 	# Exported as $AGENT_REASONING_EFFORT and recorded with the result.
 	reasoning_effort: str | None = None
-	# Appended to the AEBench prompt for this agent only.
+	# Appended to the Cupola prompt for this agent only.
 	prompt_append: str | None = None
 	trace_format: TraceFormat = TraceFormat.RAW
 	# Set when agent.sh loads $AGENT_TOOL_HOOK_SETTINGS; needed for workdir snapshots.
@@ -169,7 +169,7 @@ class AgentCatalog:
 def agent_search_dirs(project_root: Path | None = None) -> list[Path]:
 	"""Returns the directories searched for agents.
 
-	The project's ``agents/``, then the agents shipped with AEBench. Missing
+	The project's ``agents/``, then the agents shipped with Cupola. Missing
 	directories are skipped. A name found in more than one is an error, not an
 	override (see ``discover_agents``).
 	"""

@@ -17,7 +17,7 @@ from project_config import (
 	load_bundle_registry_file,
 )
 
-_WORKSPACE_CONFIG_TEXT = "# AEBench workspace configuration.\n"
+_WORKSPACE_CONFIG_TEXT = "# Cupola workspace configuration.\n"
 
 
 @dataclass(frozen=True, slots=True)
