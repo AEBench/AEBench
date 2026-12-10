@@ -208,3 +208,51 @@ def test_cli_shell_opens_the_session_under_the_cache(monkeypatch: pytest.MonkeyP
 	state = load_project_config(Path.cwd())
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
 	assert opened == [(Path("~/.cache/aebench/shell").expanduser(), runs_dir)]
+
+
+def test_page_keys_scroll_the_timeline_and_new_lines_do_not_pull_it_down(tmp_path: Path) -> None:
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		timeline = app.query_one(shell.RichLog)
+		for n in range(100):
+			app.show(None, "text", f"line {n}")
+		await pilot.pause()
+		bottom = timeline.scroll_y
+		await pilot.press("pageup")
+		await pilot.pause()
+		assert timeline.scroll_y < bottom
+		reading = timeline.scroll_y
+		app.show(None, "text", "a new line")
+		await pilot.pause()
+		assert timeline.scroll_y == reading
+		await pilot.press("ctrl+end")
+		await pilot.pause()
+		app.show(None, "text", "another")
+		await pilot.pause()
+		assert timeline.is_vertical_scroll_end
+
+	_drive(tmp_path, script)
+
+
+def test_tab_completes_paths_and_bare_log_names_from_the_newest_run(tmp_path: Path) -> None:
+	run = tmp_path / "runs" / "case_a" / "2026-02-01_00-00"
+	run.mkdir(parents=True)
+	for name in ("infra.log", "info.md", "result.jsonl"):
+		(run / name).write_text("", encoding="utf-8")
+	runs = tmp_path / "runs"
+
+	assert shell.complete(f"log {tmp_path}/ru", runs) == (f"log {tmp_path}/runs/", ["runs/"])
+	assert shell.complete("log res", runs) == ("log result.jsonl", ["result.jsonl"])
+	assert shell.complete("log inf", runs) == ("log inf", ["info.md", "infra.log"])
+	assert shell.complete("case run zzz", runs) == ("case run zzz", [])
+
+	async def script(app: shell.AEBenchShell, pilot: Pilot[int]) -> None:
+		command = app.query_one(shell.CommandLine)
+		command.load_text("log res")
+		await pilot.press("tab")
+		assert command.text == "log result.jsonl"
+		command.load_text("log inf")
+		await pilot.press("tab")
+		assert command.text == "log inf"
+		assert "info.md  infra.log" in _timeline(app)
+
+	_drive(tmp_path, script)
