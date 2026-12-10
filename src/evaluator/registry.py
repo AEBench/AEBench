@@ -68,7 +68,7 @@ def register_case(
 		load_bundle_registry_file(registry_path) if registry_path.exists() else _empty_registry()
 	)
 
-	registry.cases[case_id] = BundleRegistryCase(
+	registry.tasks[case_id] = BundleRegistryCase(
 		path=_relative_to_project_root(case_dir, project_state.root)
 	)
 	_write_registry(registry_path, registry)
@@ -91,7 +91,7 @@ def resolve_case_ref(case_ref: str, *, project_state: ProjectState) -> Path:
 	"""
 	root = project_state.root
 	as_paths = [Path(case_ref).expanduser(), root / case_ref]
-	entry = project_state.registry.cases.get(case_ref)
+	entry = project_state.registry.tasks.get(case_ref)
 	if entry is not None:
 		registered = entry.resolve(root)
 		if not (registered / CASE_MANIFEST_FILENAME).is_file():
@@ -153,13 +153,13 @@ def infer_upstream_config(source: str, ref: str | None = None) -> UpstreamConfig
 def _empty_registry() -> BundleRegistry:
 	return BundleRegistry.model_validate(
 		{
-			"cases_dir": "cases",
+			"tasks_dir": "cases",
 			"default_source": {
 				"url": None,
 				"ref": None,
-				"bundles_subdir": "cases",
+				"tasks_subdir": "cases",
 			},
-			"cases": {},
+			"tasks": {},
 		}
 	)
 

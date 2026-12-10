@@ -356,7 +356,7 @@ def _remove_entry(entry: GitCacheEntryStatus) -> None:
 
 def _known_case_dirs(state: ProjectState) -> set[Path]:
 	out: set[Path] = set()
-	for entry in state.registry.cases.values():
+	for entry in state.registry.tasks.values():
 		path = entry.resolve(state.root)
 		if path.is_dir():
 			out.add(path)

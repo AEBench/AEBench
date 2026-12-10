@@ -67,23 +67,23 @@ class CacheOverrideConfig(_Model):
 class BundleSourceConfig(_Model):
 	url: str | None = None
 	ref: str | None = None
-	bundles_subdir: str = "cases"
+	tasks_subdir: str = "cases"
 
 	@model_validator(mode="after")
 	def _validate_relative_subdir(self) -> "BundleSourceConfig":
-		_require_relative(self.bundles_subdir, "bundle_source.bundles_subdir")
+		_require_relative(self.tasks_subdir, "bundle_source.tasks_subdir")
 		return self
 
 
 class BundleSourceOverrideConfig(_Model):
 	url: str | None = None
 	ref: str | None = None
-	bundles_subdir: str | None = None
+	tasks_subdir: str | None = None
 
 	@model_validator(mode="after")
 	def _validate_relative_subdir(self) -> "BundleSourceOverrideConfig":
-		if self.bundles_subdir is not None:
-			_require_relative(self.bundles_subdir, "bundle_source.bundles_subdir")
+		if self.tasks_subdir is not None:
+			_require_relative(self.tasks_subdir, "bundle_source.tasks_subdir")
 		return self
 
 
@@ -113,17 +113,9 @@ class BundleRegistry(BaseModel):
 	model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 	schema_version: int = 1
-	bundles_dir: str = Field(default="cases", alias="cases_dir", validation_alias="cases_dir")
+	bundles_dir: str = Field(default="cases", alias="tasks_dir", validation_alias="tasks_dir")
 	default_source: BundleSourceConfig = Field(default_factory=BundleSourceConfig)
-	cases: dict[str, BundleRegistryCase] = Field(default_factory=dict)
-
-	@model_validator(mode="before")
-	@classmethod
-	def _accept_old_name(cls, values: object) -> object:
-		if isinstance(values, dict) and "bundles_dir" in values and "cases_dir" not in values:
-			values = dict(values)
-			values["cases_dir"] = values.pop("bundles_dir")
-		return values
+	tasks: dict[str, BundleRegistryCase] = Field(default_factory=dict)
 
 	@model_validator(mode="after")
 	def _validate_bundles_dir(self) -> "BundleRegistry":
@@ -132,7 +124,7 @@ class BundleRegistry(BaseModel):
 
 
 class UserConfig(_Model):
-	case_runs_dir: str | None = None
+	task_runs_dir: str | None = None
 	logging: LoggingConfig = Field(default_factory=LoggingConfig)
 	cache: CacheOverrideConfig = Field(default_factory=CacheOverrideConfig)
 
@@ -140,7 +132,7 @@ class UserConfig(_Model):
 class WorkspaceConfig(_Model):
 	bundle_source: BundleSourceOverrideConfig = Field(default_factory=BundleSourceOverrideConfig)
 	bundles_dir: str | None = None
-	case_runs_dir: str | None = None
+	task_runs_dir: str | None = None
 	default_bundle_layout: str | None = None
 	logging: LoggingConfig = Field(default_factory=LoggingConfig)
 	cache: CacheOverrideConfig = Field(default_factory=CacheOverrideConfig)
@@ -157,7 +149,7 @@ class WorkspaceConfig(_Model):
 
 class ProjectConfig(_Model):
 	bundles_dir: str = "cases"
-	case_runs_dir: str = _DEFAULT_CASE_RUNS_DIR
+	task_runs_dir: str = _DEFAULT_CASE_RUNS_DIR
 	default_bundle_layout: str = "structured"
 	logging: LoggingConfig = Field(default_factory=LoggingConfig)
 	cache: CacheConfig = Field(default_factory=CacheConfig)
@@ -168,7 +160,7 @@ class ProjectConfig(_Model):
 		return (root / self.bundles_dir).resolve()
 
 	def resolve_case_runs_dir(self, root: Path) -> Path:
-		path = Path(self.case_runs_dir).expanduser()
+		path = Path(self.task_runs_dir).expanduser()
 		return path.resolve() if path.is_absolute() else (root / path).resolve()
 
 
@@ -267,7 +259,7 @@ def _merge_project_config(
 			"cache": config.cache.model_copy(
 				update={"git": _apply_overrides(config.cache.git, user.cache.git)}
 			),
-			"case_runs_dir": user.case_runs_dir or config.case_runs_dir,
+			"task_runs_dir": user.task_runs_dir or config.task_runs_dir,
 		}
 	)
 
@@ -279,7 +271,7 @@ def _merge_project_config(
 		"bundle_source": _apply_overrides(config.bundle_source, workspace.bundle_source),
 		"repo_launch": _apply_overrides(config.repo_launch, workspace.repo_launch),
 	}
-	for name in ("bundles_dir", "case_runs_dir", "default_bundle_layout"):
+	for name in ("bundles_dir", "task_runs_dir", "default_bundle_layout"):
 		value = getattr(workspace, name)
 		if value is not None:
 			updates[name] = value

@@ -26,8 +26,8 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 	(root / "cases.json").write_text(
 		json.dumps(
 			{
-				"cases_dir": "cases",
-				"cases": {
+				"tasks_dir": "cases",
+				"tasks": {
 					"listed": {"path": "cases/listed"},
 					"moved": {"path": "elsewhere/moved"},
 				},
