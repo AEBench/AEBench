@@ -403,7 +403,7 @@ One event per line, with tab-separated columns and the line's kind first.
 | `fork` | a process started a new process |
 | `repeat` | `filtered` only, at the end: how often a process opened the same file again |
 | `capped` | `filtered` only, at the end: the count of repeated opens ran out of room |
-| `lost` | last line: the number of events the kernel dropped |
+| `lost` | last line, written only after a clean shutdown: the number of events the kernel dropped; if it's missing, the recording was cut short |
 
 The columns of an `open_` line:
 
