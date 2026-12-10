@@ -41,5 +41,5 @@ ref = "9c94b5588b1ab1a5b8c58f3cc37f7117b88887f0"
 requested_ref = "main"
 resolved_at = "2026-07-26T20:00:00.000000+00:00"
 artifact_mode = "overlay"
-# artifact/README.md is the upstream README at this ref plus a "Smaller configuration" section.
+# artifact/README.md is the upstream README at this ref, minus the Starky test step, plus a "Smaller configuration" section.
 notes = "Prereqs: Ubuntu 22.04, rust nightly (pin nightly-2025-05-01), g++ 11.4, cmake 3.22. Build RamSim then run run_plonky2_test.sh."
