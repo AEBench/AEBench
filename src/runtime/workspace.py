@@ -89,13 +89,15 @@ def cleanup_workspace(workspace: Path | str, *, keep: bool) -> None:
 	if keep:
 		return
 
-	workspace_path = Path(workspace).expanduser().resolve()
+	# Do not follow symlinks. The agent may have replaced its workspace with a link to
+	# another directory, and cleanup must delete only the directory made for this run.
+	workspace_path = Path(workspace).expanduser().absolute()
 	tmp_root = workspace_path.parent
 
 	if not _WORKSPACE_NAME.match(workspace_path.name) or workspace_path.name in _RUN_DIR_ENTRIES:
 		logger.warning("refusing to clean unexpected workspace path: %s", workspace_path)
 		return
-	if not _RUN_DIR_NAME.match(tmp_root.name):
+	if not _RUN_DIR_NAME.match(tmp_root.name) or tmp_root.is_symlink():
 		logger.warning("refusing to clean unexpected temp root: %s", tmp_root)
 		return
 
