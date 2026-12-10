@@ -206,13 +206,13 @@ class ArtifactRequirementsConfig(_Model):
 		return self
 
 
-class CasePlan(_Model):
+class Goal(_Model):
 	core_claim: str
 	acceptable_evidence: str
 	allowed_tolerance: str
 
 	@model_validator(mode="after")
-	def _validate_fields(self) -> "CasePlan":
+	def _validate_fields(self) -> "Goal":
 		for name in ("core_claim", "acceptable_evidence", "allowed_tolerance"):
 			value = getattr(self, name).strip()
 			if not value:
@@ -248,7 +248,7 @@ class PromptConfig(_Model):
 		return self
 
 
-class TaskConfig(_Model):
+class RunConfig(_Model):
 	id: str
 	source: BenchSource | None = None
 	instructions: InstructionsConfig = Field(default_factory=InstructionsConfig)
@@ -257,10 +257,10 @@ class TaskConfig(_Model):
 		default_factory=ArtifactRequirementsConfig
 	)
 	prompt: PromptConfig = Field(default_factory=PromptConfig)
-	case_brief: CasePlan | None = None
+	case_brief: Goal | None = None
 
 	@model_validator(mode="after")
-	def _validate_fields(self) -> "TaskConfig":
+	def _validate_fields(self) -> "RunConfig":
 		self.id = self.id.strip()
 		if not self.id:
 			raise ValueError("run.id must not be empty")
@@ -642,16 +642,16 @@ class PaperConfig(_Model):
 		return self
 
 
-class CaseConfig(_Model):
+class TaskManifest(_Model):
 	id: str
-	case_brief: CasePlan
-	run: TaskConfig
+	case_brief: Goal
+	run: RunConfig
 	oracle: OracleConfig = Field(default_factory=OracleConfig)
 	upstream: UpstreamConfig = Field(default_factory=UpstreamConfig)
 	paper: PaperConfig
 
 	@model_validator(mode="after")
-	def _validate_case(self) -> "CaseConfig":
+	def _validate_case(self) -> "TaskManifest":
 		self.id = self.id.strip()
 		if not self.id:
 			raise ValueError("task id must not be empty")
@@ -706,7 +706,7 @@ class CaseRunResult(BaseModel):
 	case_dir: str
 	artifact_dir: str
 	output_dir: str
-	case_brief: CasePlan
+	case_brief: Goal
 	runtime_result: RunResult
 	oracle_result: OracleResult
 

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from evaluator.authoring.case_spec import case_spec_to_toml
-from models import CaseConfig
+from models import TaskManifest
 
 
-def _case(required_evidence: list[str] | None = None) -> CaseConfig:
+def _case(required_evidence: list[str] | None = None) -> TaskManifest:
 	payload = {
 		"id": "test_case",
 		"case_brief": {
@@ -26,7 +26,7 @@ def _case(required_evidence: list[str] | None = None) -> CaseConfig:
 	}
 	if required_evidence is not None:
 		payload["run"]["instructions"]["required_evidence"] = required_evidence
-	return CaseConfig.model_validate(payload)
+	return TaskManifest.model_validate(payload)
 
 
 def test_case_spec_serializes_required_evidence_when_present() -> None:

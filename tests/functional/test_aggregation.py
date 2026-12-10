@@ -10,9 +10,9 @@ from pydantic import BaseModel
 
 from models import (
 	AgentResult,
-	CasePlan,
 	CaseRunResult,
 	CaseStatus,
+	Goal,
 	OracleResult,
 	OracleStatus,
 	PromptProfile,
@@ -157,7 +157,7 @@ def _case_result(
 		case_dir="/tmp/case",
 		artifact_dir="/tmp/artifact",
 		output_dir="/tmp/output",
-		case_brief=CasePlan(
+		case_brief=Goal(
 			core_claim="Test claim for " + id,
 			acceptable_evidence="Evidence.",
 			allowed_tolerance="None.",

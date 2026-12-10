@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from models import GitSource, RuntimeConfig, RuntimeMode, TaskConfig
+from models import GitSource, RunConfig, RuntimeConfig, RuntimeMode
 from runtime.workspace import create_workspace
 from sources import prepare_workspace
 
@@ -76,7 +76,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
 
 
 def _checkout(project: _Project, ref: str | None) -> Path:
-	task = TaskConfig(
+	task = RunConfig(
 		id="demo",
 		source=GitSource(url=str(project.upstream), ref=ref),
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER),
@@ -157,7 +157,7 @@ def test_origin_keeps_no_credentials_from_the_upstream_url(
 	(tmp_path / "home" / ".gitconfig").write_text(
 		f'[url "{project.upstream}"]\n\tinsteadOf = {url}\n', encoding="utf-8"
 	)
-	task = TaskConfig(
+	task = RunConfig(
 		id="demo",
 		source=GitSource(url=url),
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER),
@@ -173,7 +173,7 @@ def test_origin_keeps_no_credentials_from_the_upstream_url(
 
 def test_the_checkout_is_the_workspace_itself(project: _Project) -> None:
 	"""The workspace directory may be a btrfs subvolume, so it is filled, not replaced."""
-	task = TaskConfig(
+	task = RunConfig(
 		id="demo",
 		source=GitSource(url=str(project.upstream)),
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER),

@@ -13,7 +13,7 @@ from identity_names import IDENTIFYING_NAMES, identifying_names_in
 
 import constants
 from evaluator.oracles.oracle_checks_runtime import DockerRuntimeCheckExecutor
-from models import RuntimeConfig, TaskConfig
+from models import RunConfig, RuntimeConfig
 from runtime import agent_runner
 from runtime.backend import DockerRuntime
 from runtime.monitors.aeshell import recorder as monitoring
@@ -125,7 +125,7 @@ def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
 	runtime = DockerRuntime(image="image")
 	session = SimpleNamespace(
 		task_id="secret_case",
-		run_spec=TaskConfig(
+		run_spec=RunConfig(
 			id="secret_case",
 			runtime=RuntimeConfig(mode="docker", include_workspace_in_snapshot=False),
 		),

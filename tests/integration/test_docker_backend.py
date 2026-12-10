@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from evaluator.oracles.oracle_checks_runtime import DockerRuntimeCheckExecutor, RuntimePath
-from models import RuntimeConfig, RuntimeMode, TaskConfig
+from models import RunConfig, RuntimeConfig, RuntimeMode
 from runtime.agent_runner import clear_agent_support_dir, prepare_agent_runtime
 from runtime.backend import DockerRuntime
 
@@ -33,7 +33,7 @@ def test_stopped_container_can_be_committed_for_detached_scoring(tmp_path: Path)
 	agent_support_dir = tmp_path / "agent-support"
 	workspace.mkdir()
 	agent_support_dir.mkdir()
-	task = TaskConfig(
+	task = RunConfig(
 		id="docker-snapshot-test",
 		runtime=RuntimeConfig(
 			mode=RuntimeMode.DOCKER,
@@ -96,7 +96,7 @@ def test_snapshot_can_include_the_workspace(tmp_path: Path) -> None:
 	agent_support_dir = tmp_path / "agent-support"
 	workspace.mkdir()
 	agent_support_dir.mkdir()
-	task = TaskConfig(
+	task = RunConfig(
 		id="docker-workspace-snapshot-test",
 		runtime=RuntimeConfig(
 			mode=RuntimeMode.DOCKER,
@@ -182,7 +182,7 @@ def test_task_oracle_uses_agent_home_from_saved_runtime(tmp_path: Path) -> None:
 	workspace.mkdir()
 	support_dir.mkdir()
 	(support_dir / "credential").write_text("secret", encoding="utf-8")
-	task = TaskConfig(
+	task = RunConfig(
 		id="docker-agent-home-test",
 		runtime=RuntimeConfig(
 			mode=RuntimeMode.DOCKER,

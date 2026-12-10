@@ -8,11 +8,11 @@ from urllib.parse import urlparse
 
 from constants import ARTIFACT_DIRNAME, DEFAULT_DOCKER_IMAGE, REFS_DIRNAME
 from models import (
-	CaseConfig,
-	CasePlan,
+	Goal,
 	OracleConfig,
 	PaperConfig,
 	RuntimeMode,
+	TaskManifest,
 )
 from utils import safe_name
 
@@ -57,7 +57,7 @@ def infer_case_id(source: str | None, *, explicit_id: str | None = None) -> str:
 
 def create_case_bundle(
 	case_dir: Path, options: CaseInitOptions, *, overwrite: bool = False
-) -> CaseConfig:
+) -> TaskManifest:
 	if case_dir.exists() and any(case_dir.iterdir()) and not overwrite:
 		raise FileExistsError(f"task directory is not empty: {case_dir}")
 
@@ -77,7 +77,7 @@ def create_case_bundle(
 		)
 
 	runtime_image = options.runtime_image if options.runtime_mode == RuntimeMode.DOCKER else None
-	base_case = CaseConfig.model_validate(
+	base_case = TaskManifest.model_validate(
 		{
 			"id": options.case_id,
 			"case_brief": {
@@ -98,7 +98,7 @@ def create_case_bundle(
 	)
 	case = base_case.model_copy(
 		update={
-			"case_brief": CasePlan(
+			"case_brief": Goal(
 				core_claim=f"Validate the artifact evaluation contract for {options.case_id}.",
 				acceptable_evidence=(
 					f"{options.expected_output_path} from the steps in the instructions."

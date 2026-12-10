@@ -9,17 +9,17 @@ from models import (
 	ArchiveSource,
 	ArtifactMode,
 	BenchSource,
-	CaseConfig,
 	GitSource,
 	LocalSource,
 	OverlaySource,
-	TaskConfig,
+	RunConfig,
+	TaskManifest,
 	UpstreamConfig,
 	UpstreamSourceType,
 )
 
 
-def task_from_case(case_dir: Path, case: CaseConfig) -> TaskConfig:
+def task_from_case(case_dir: Path, case: TaskManifest) -> RunConfig:
 	return case.run.model_copy(
 		update={
 			"source": _source_from_case(case_dir.resolve(), case),
@@ -28,7 +28,7 @@ def task_from_case(case_dir: Path, case: CaseConfig) -> TaskConfig:
 	)
 
 
-def _source_from_case(case_dir: Path, case: CaseConfig) -> BenchSource:
+def _source_from_case(case_dir: Path, case: TaskManifest) -> BenchSource:
 	upstream = case.upstream
 	error = local_artifact_error(case_dir, upstream)
 	if error is not None:

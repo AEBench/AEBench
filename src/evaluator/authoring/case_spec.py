@@ -8,17 +8,17 @@ from pathlib import Path
 from typing import Any
 
 from constants import CASE_MANIFEST_FILENAME
-from models import CaseConfig
+from models import TaskManifest
 
 
-def write_case_spec(case: CaseConfig, case_dir: Path) -> Path:
+def write_case_spec(case: TaskManifest, case_dir: Path) -> Path:
 	case_dir.mkdir(parents=True, exist_ok=True)
 	path = case_dir / CASE_MANIFEST_FILENAME
 	path.write_text(case_spec_to_toml(case), encoding="utf-8")
 	return path
 
 
-def case_spec_to_toml(case: CaseConfig) -> str:
+def case_spec_to_toml(case: TaskManifest) -> str:
 	lines: list[str] = [f"id = {_toml_value(case.id)}", ""]
 	instructions_payload = case.run.instructions.model_dump(mode="json", exclude_none=True)
 	if not case.run.instructions.required_evidence:

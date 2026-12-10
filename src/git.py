@@ -18,7 +18,7 @@ from project_config import GitCacheConfig, ProjectState, load_project_config
 from utils import safe_name
 
 if TYPE_CHECKING:
-	from models import CaseConfig
+	from models import TaskManifest
 
 _METADATA_FILE = ".cupola-git-cache.json"
 _LOCK_FILE = ".cupola-git-cache.lock"
@@ -104,7 +104,7 @@ def ensure_git_checkout(
 
 def resolve_git_bundle_artifact(
 	case_dir: Path,
-	case: CaseConfig,
+	case: TaskManifest,
 	*,
 	project_state: ProjectState | None = None,
 	protected_paths: set[Path] | None = None,

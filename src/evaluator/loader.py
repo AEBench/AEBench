@@ -11,14 +11,14 @@ else:  # pragma: no cover
 	import tomli as tomllib
 
 from constants import ARTIFACT_DIRNAME, CASE_MANIFEST_FILENAME, ORACLE_DIRNAME
-from models import CaseConfig
+from models import TaskManifest
 
 
 class CaseBundleError(ValueError):
 	pass
 
 
-def load_case_spec(case_dir: Path) -> CaseConfig:
+def load_case_spec(case_dir: Path) -> TaskManifest:
 	"""Load and validate a case bundle."""
 	case_root = case_dir.expanduser().resolve()
 	manifest_path = case_root / CASE_MANIFEST_FILENAME
@@ -34,7 +34,7 @@ def load_case_spec(case_dir: Path) -> CaseConfig:
 	return case
 
 
-def _read_case_toml(case_root: Path, toml_path: Path) -> CaseConfig:
+def _read_case_toml(case_root: Path, toml_path: Path) -> TaskManifest:
 	if not toml_path.is_file():
 		raise CaseBundleError(f"{CASE_MANIFEST_FILENAME} not found in {case_root}")
 
@@ -45,7 +45,7 @@ def _read_case_toml(case_root: Path, toml_path: Path) -> CaseConfig:
 		raise CaseBundleError(f"failed to read {toml_path}: {exc}") from exc
 
 	try:
-		return CaseConfig.model_validate(data)
+		return TaskManifest.model_validate(data)
 	except Exception as exc:
 		if isinstance(data, dict) and "paper" not in data:
 			data = dict(data)
@@ -54,7 +54,7 @@ def _read_case_toml(case_root: Path, toml_path: Path) -> CaseConfig:
 				"sha256": "0" * 64,
 			}
 			try:
-				return CaseConfig.model_validate(data)
+				return TaskManifest.model_validate(data)
 			except Exception as second_exc:
 				raise CaseBundleError(
 					f"invalid {CASE_MANIFEST_FILENAME} in {case_root}: {second_exc}"
@@ -62,7 +62,7 @@ def _read_case_toml(case_root: Path, toml_path: Path) -> CaseConfig:
 		raise CaseBundleError(f"invalid {CASE_MANIFEST_FILENAME} in {case_root}: {exc}") from exc
 
 
-def _validate_instructions_path(case_root: Path, artifact_root: Path, case: CaseConfig) -> None:
+def _validate_instructions_path(case_root: Path, artifact_root: Path, case: TaskManifest) -> None:
 	instructions_path = case.run.instructions.path.strip()
 	if not instructions_path:
 		raise CaseBundleError("run.instructions.path must be non-empty")

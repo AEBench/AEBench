@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from config import Config
-from models import PromptBundle, TaskConfig
+from models import PromptBundle, RunConfig
 
 from .backend import BenchRuntime
 from .reporting import TaskPaths
@@ -12,7 +12,7 @@ from .reporting import TaskPaths
 
 @dataclass(frozen=True, slots=True)
 class RunSession:
-	run_spec: TaskConfig
+	run_spec: RunConfig
 	prompt: PromptBundle
 	settings: Config
 

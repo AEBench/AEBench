@@ -12,9 +12,9 @@ from identity_names import identifying_names_in
 
 from models import (
 	ArtifactRequirementsConfig,
+	RunConfig,
 	RuntimeConfig,
 	RuntimeMode,
-	TaskConfig,
 )
 from runtime import agent_runner
 from runtime.agent_runner import (
@@ -487,7 +487,7 @@ def test_local_agent_process_does_not_inherit_unlisted_host_environment(
 
 
 def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="docker-artifact",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 		artifact_requirements=ArtifactRequirementsConfig(docker=True),
@@ -519,7 +519,7 @@ def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> 
 
 
 def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="monitored",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -554,7 +554,7 @@ def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
 
 
 def test_docker_run_has_no_socket_mount_without_monitoring(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="unmonitored",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -580,7 +580,7 @@ def test_docker_run_has_no_socket_mount_without_monitoring(tmp_path: Path) -> No
 
 
 def test_docker_run_mounts_the_tool_hooks_read_only(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="snapshotted",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -656,7 +656,7 @@ def test_docker_stop_preserves_container_until_cleanup(
 	)
 	session = SimpleNamespace(
 		task_id="test",
-		run_spec=TaskConfig(
+		run_spec=RunConfig(
 			id="test",
 			runtime=RuntimeConfig(
 				mode="docker", keep_committed_snapshot=False, include_workspace_in_snapshot=False

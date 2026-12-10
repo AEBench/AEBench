@@ -20,9 +20,9 @@ from models import (
 	GitSource,
 	LocalSource,
 	OverlaySource,
+	RunConfig,
 	RuntimeConfig,
 	RuntimeMode,
-	TaskConfig,
 )
 from project_config import load_project_config
 from runtime import workspace as workspace_module
@@ -57,8 +57,8 @@ _UNIZK = "https://github.com/tsinghua-ideal/UniZK.git"
 _RUN_DIR = re.compile(r"^[0-9a-f]{8,}$")
 
 
-def _task(source: BenchSource | None, case_id: str = "asplos25_unizk") -> TaskConfig:
-	return TaskConfig(id=case_id, source=source, runtime=RuntimeConfig(mode=RuntimeMode.DOCKER))
+def _task(source: BenchSource | None, case_id: str = "asplos25_unizk") -> RunConfig:
+	return RunConfig(id=case_id, source=source, runtime=RuntimeConfig(mode=RuntimeMode.DOCKER))
 
 
 def test_a_workspace_path_names_neither_the_case_nor_the_benchmark(tmp_path: Path) -> None:

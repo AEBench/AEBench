@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from models import CasePlan
+from models import Goal
 
 
 def read_instruction_text(workspace: Path, relative_path: str) -> str:
@@ -18,7 +18,7 @@ def read_instruction_text(workspace: Path, relative_path: str) -> str:
 	return target.read_text(encoding="utf-8")
 
 
-def compose_task_text(instructions: str, case_brief: CasePlan) -> str:
+def compose_task_text(instructions: str, case_brief: Goal) -> str:
 	return (
 		"## Case Brief\n\n"
 		f"- Core Claim: {case_brief.core_claim}\n"

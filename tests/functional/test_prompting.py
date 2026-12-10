@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from models import CasePlan, PromptArgs, PromptProfile, RuntimeMode
+from models import Goal, PromptArgs, PromptProfile, RuntimeMode
 from prompting import build_prompt_bundle
 from task_loader import compose_task_text
 
@@ -137,7 +137,7 @@ def test_bundle_local_system_prompt_contains_host_guidance() -> None:
 
 
 def _brief_task_text() -> str:
-	brief = CasePlan(
+	brief = Goal(
 		core_claim="The tool reproduces the paper's table.",
 		acceptable_evidence="results/table.txt from the README's benchmark step.",
 		allowed_tolerance="Timings depend on the hardware.",

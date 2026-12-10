@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from models import GitSource, RuntimeConfig, RuntimeMode, TaskConfig
+from models import GitSource, RunConfig, RuntimeConfig, RuntimeMode
 from runtime import btrfs
 from runtime.agent_runner import (
 	TOOL_HOOK_SETTINGS,
@@ -231,7 +231,7 @@ def test_a_workspace_root_that_is_not_btrfs_fails_with_a_pointer_to_the_setup(
 		create_workspace(_TASK, tmp_path, subvolume=True)
 
 
-_TASK = TaskConfig(
+_TASK = RunConfig(
 	id="snapshot-test",
 	source=GitSource(url="https://example.com/group/snapshot-test.git"),
 	runtime=RuntimeConfig(mode=RuntimeMode.DOCKER),

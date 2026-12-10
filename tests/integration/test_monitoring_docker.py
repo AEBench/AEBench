@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from models import RuntimeConfig, RuntimeMode, TaskConfig
+from models import RunConfig, RuntimeConfig, RuntimeMode
 from runtime.backend import DockerRuntime
 from runtime.monitors.aeshell.recorder import BrokerProcess, install_shim, verify_monitoring
 
@@ -71,7 +71,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 	)
 	broker.start()
 
-	task = TaskConfig(
+	task = RunConfig(
 		id="monitoring-docker",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image=_IMAGE),
 	)
@@ -163,7 +163,7 @@ def test_the_shim_runs_unmonitored_with_no_socket_at_all(tmp_path: Path) -> None
 	agent_support_dir = tmp_path / "agent-support"
 	agent_support_dir.mkdir()
 
-	task = TaskConfig(
+	task = RunConfig(
 		id="monitoring-fail-open",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image=_IMAGE),
 	)
