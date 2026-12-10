@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from models import GitSource, RuntimeConfig, RuntimeMode, TaskConfig
 from runtime import btrfs
 from runtime.agent_runner import (
 	TOOL_HOOK_SETTINGS,
@@ -169,7 +170,7 @@ def test_the_hook_stops_the_agent_when_the_broker_is_unreachable(tmp_path: Path)
 	assert result.returncode == 0
 	decision = json.loads(result.stdout)
 	assert decision["continue"] is False
-	assert "workdir snapshot failed" in decision["stopReason"]
+	assert "workspace snapshot failed" in decision["stopReason"]
 
 
 def _agent(tmp_path: Path, tool_hooks: ToolHookFormat | None) -> AgentDefinition:
@@ -183,11 +184,11 @@ def test_the_hook_is_installed_as_a_pre_tool_use_hook_on_every_tool(tmp_path: Pa
 	settings_path = install_workdir_snapshot_hook(
 		_agent(tmp_path, ToolHookFormat.CLAUDE_CODE),
 		hooks_dir,
-		"/run/aebench-hooks",
-		runtime_socket_path="/run/aebench/command.sock",
+		"/run/agent-hooks",
+		runtime_socket_path="/run/cmd/command.sock",
 	)
 
-	assert settings_path == f"/run/aebench-hooks/{TOOL_HOOK_SETTINGS}"
+	assert settings_path == f"/run/agent-hooks/{TOOL_HOOK_SETTINGS}"
 	settings = json.loads((hooks_dir / TOOL_HOOK_SETTINGS).read_text())
 	assert settings["disableAllHooks"] is False
 	[group] = settings["hooks"]["PreToolUse"]
@@ -196,7 +197,7 @@ def test_the_hook_is_installed_as_a_pre_tool_use_hook_on_every_tool(tmp_path: Pa
 	assert hook["type"] == "command"
 	assert hook["onFailure"] == "block"
 	assert hook["command"].startswith(
-		f"python3 /run/aebench-hooks/{WORKDIR_SNAPSHOT_HOOK} /run/aebench/command.sock "
+		f"python3 /run/agent-hooks/{WORKDIR_SNAPSHOT_HOOK} /run/cmd/command.sock "
 	)
 	assert (hooks_dir / WORKDIR_SNAPSHOT_HOOK).read_text() == HOOK.read_text()
 
@@ -206,7 +207,7 @@ def test_an_agent_without_tool_hooks_cannot_install_the_hook(tmp_path: Path) -> 
 		install_workdir_snapshot_hook(
 			_agent(tmp_path, None),
 			tmp_path / "tool-hooks",
-			"/run/aebench-hooks",
+			"/run/agent-hooks",
 			runtime_socket_path="/x",
 		)
 
@@ -222,7 +223,14 @@ def test_a_workspace_root_that_is_not_btrfs_fails_with_a_pointer_to_the_setup(
 	):
 		pytest.skip("tmp_path is on btrfs")
 	with pytest.raises(btrfs.BtrfsError, match="not on btrfs; see scripts/setup_btrfs"):
-		create_workspace("snapshot-test", tmp_path, subvolume=True)
+		create_workspace(_TASK, tmp_path, subvolume=True)
+
+
+_TASK = TaskConfig(
+	id="snapshot-test",
+	source=GitSource(url="https://example.com/group/snapshot-test.git"),
+	runtime=RuntimeConfig(mode=RuntimeMode.DOCKER),
+)
 
 
 def _btrfs_root() -> Path | None:
@@ -235,12 +243,13 @@ def _btrfs_root() -> Path | None:
 	return Path(root) if fs_type == "btrfs" else None
 
 
-def _delete_subvolumes(tmp_root: Path) -> None:
+def _delete_subvolumes(workspace: Path) -> None:
 	"""Removes a test workspace: its read-only snapshots, the subvolume, then the rest.
 
 	Unprivileged, on a filesystem mounted with user_subvol_rm_allowed.
 	"""
-	subvolumes = sorted((tmp_root / SNAPSHOTS_DIRNAME).glob("*")) + [tmp_root / "workspace"]
+	tmp_root = workspace.parent
+	subvolumes = sorted((tmp_root / SNAPSHOTS_DIRNAME).glob("*")) + [workspace]
 	for subvolume in subvolumes:
 		subprocess.run(
 			["btrfs", "property", "set", "-ts", str(subvolume), "ro", "false"],
@@ -257,7 +266,7 @@ def _delete_subvolumes(tmp_root: Path) -> None:
 def test_snapshots_on_btrfs_hold_the_workspace_as_each_tool_found_it(tmp_path: Path) -> None:
 	root = _btrfs_root()
 	assert root is not None
-	workspace = create_workspace("snapshot-test", root, subvolume=True)
+	workspace = create_workspace(_TASK, root, subvolume=True)
 	try:
 		broker = BrokerProcess(
 			trace_dir=tmp_path / "trace",
@@ -286,4 +295,4 @@ def test_snapshots_on_btrfs_hold_the_workspace_as_each_tool_found_it(tmp_path: P
 		assert info is not None
 		assert (info.count, info.tool_count, info.failed_count, info.final_ok) == (3, 1, 0, True)
 	finally:
-		_delete_subvolumes(workspace.parent)
+		_delete_subvolumes(workspace)

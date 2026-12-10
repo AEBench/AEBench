@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-from models import PromptArgs, PromptProfile, RuntimeMode
+import re
+
+import pytest
+
+from models import CasePlan, PromptArgs, PromptProfile, RuntimeMode
 from prompting import build_prompt_bundle
+from task_loader import compose_task_text
 
 
 def _docker_ctx(**overrides) -> PromptArgs:
@@ -129,3 +134,29 @@ def test_bundle_system_prompt_contains_docker_guidance() -> None:
 def test_bundle_local_system_prompt_contains_host_guidance() -> None:
 	bundle = build_prompt_bundle(_local_ctx())
 	assert "host" in bundle.system_prompt.lower() or "HOST" in bundle.system_prompt
+
+
+def _brief_task_text() -> str:
+	brief = CasePlan(
+		core_claim="The tool reproduces the paper's table.",
+		acceptable_evidence="results/table.txt from the README's benchmark step.",
+		allowed_tolerance="Timings depend on the hardware.",
+	)
+	return compose_task_text("Follow the README.", brief)
+
+
+@pytest.mark.parametrize("make_ctx", [_local_ctx, _docker_ctx], ids=["local", "docker"])
+def test_rendered_prompt_uses_neutral_wording(make_ctx) -> None:
+	prompt = build_prompt_bundle(make_ctx(task_text=_brief_task_text())).system_prompt
+	assert "- Expected variation: Timings depend on the hardware." in prompt
+	assert "Allowed Tolerance" not in prompt
+	assert "fix it" not in prompt
+	assert "Do not skip" not in prompt
+
+
+@pytest.mark.parametrize("make_ctx", [_local_ctx, _docker_ctx], ids=["local", "docker"])
+def test_requirements_are_numbered_consecutively(make_ctx) -> None:
+	prompt = build_prompt_bundle(make_ctx()).system_prompt
+	requirements = prompt.split("REQUIREMENTS:\n", 1)[1]
+	numbers = [int(n) for n in re.findall(r"^(\d+)\. ", requirements, flags=re.MULTILINE)]
+	assert numbers == list(range(1, len(numbers) + 1))
