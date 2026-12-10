@@ -242,6 +242,8 @@ The case output directory includes:
 - `case_result.json`: combined case result
 - `<case>_report.md`: run report
 
+[Files of a run](records.md#files-of-a-run-in-plain-words) explains each of these files and their fields.
+
 For `aebench case monitor`, the command trace is written to
 `<case-runs-dir>/<case>/monitor/<run-token>/` instead, outside the run output
 directory. `RunResult.command_monitor` records the token and the resolved
