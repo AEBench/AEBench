@@ -160,6 +160,7 @@ Output: /home/<user>/.cache/aebench/case-runs/asplos24_gaia/<timestamp>
 Case status: success
 Oracle score: 4
 ```
+To watch the agent while it works, run `uv run aebench trace follow` in a second terminal, which prints a line per agent event of the newest run. Alternatively, `uv run aebench shell` opens a full-screen view with a command line on top (type `case run ...` there instead of in a terminal) and, below it, a status line and one timeline of the agent's events and AEBench's output (see [docs/howtos/view_agent_trace.md](docs/howtos/view_agent_trace.md#watch-a-run-live)).
 
 6. Inspect what the agent did. The output directory contains the agent's log (`runner_output.log`), the prompt the agent received, and the result (`case_result.json`). For a more readable view, users can export the run as a website and open it in a browser:
 ```bash
