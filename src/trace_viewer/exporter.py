@@ -569,7 +569,7 @@ def _build_record(
 		"run_id": run_id,
 		"case_id": case_id,
 		"trace_format": trace_format,
-		"prompt_profile": run_result.get("prompt_profile") or "cupola",
+		"prompt_profile": run_result.get("prompt_profile") or "unknown",
 		"status": (
 			oracle.get("status")
 			if was_reevaluated
