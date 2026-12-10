@@ -89,7 +89,7 @@ def cleanup_workspace(workspace: Path | str, *, keep: bool) -> None:
 	if keep:
 		return
 
-	# Do not follow symlinks: the agent may have replaced its workspace with a link to
+	# Do not follow symlinks. The agent may have replaced its workspace with a link to
 	# another directory, and cleanup must delete only the directory made for this run.
 	workspace_path = Path(workspace).expanduser().absolute()
 	tmp_root = workspace_path.parent
