@@ -157,10 +157,10 @@ def _case_result(
 		case_dir="/tmp/case",
 		artifact_dir="/tmp/artifact",
 		output_dir="/tmp/output",
-		case_brief=Goal(
-			core_claim="Test claim for " + id,
-			acceptable_evidence="Evidence.",
-			allowed_tolerance="None.",
+		goal=Goal(
+			claim="Test claim for " + id,
+			outputs="Evidence.",
+			variation="None.",
 		),
 		runtime_result=_run_result(id),
 		oracle_result=OracleResult(status=oracle_status, score=oracle_score),

@@ -18,12 +18,12 @@ def read_instruction_text(workspace: Path, relative_path: str) -> str:
 	return target.read_text(encoding="utf-8")
 
 
-def compose_task_text(instructions: str, case_brief: Goal) -> str:
+def compose_task_text(instructions: str, goal: Goal) -> str:
 	return (
 		"## Case Brief\n\n"
-		f"- Core Claim: {case_brief.core_claim}\n"
-		f"- Acceptable Evidence: {case_brief.acceptable_evidence}\n"
-		f"- Expected variation: {case_brief.allowed_tolerance}\n\n"
+		f"- Core Claim: {goal.claim}\n"
+		f"- Acceptable Evidence: {goal.outputs}\n"
+		f"- Expected variation: {goal.variation}\n\n"
 		f"{instructions.strip()}"
 	)
 

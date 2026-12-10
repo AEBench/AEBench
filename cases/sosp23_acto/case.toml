@@ -1,9 +1,9 @@
 id = "sosp23_acto"
 
-[case_brief]
-core_claim = "Build ACTO and reproduce the reference output tables used to summarize operator bugs and test-oracle behavior."
-acceptable_evidence = "The compiled ACTO helper libraries and table5.txt through table8.txt from the artifact's scripts."
-allowed_tolerance = "n/a"
+[goal]
+claim = "Build ACTO and reproduce the reference output tables used to summarize operator bugs and test-oracle behavior."
+outputs = "The compiled ACTO helper libraries and table5.txt through table8.txt from the artifact's scripts."
+variation = "n/a"
 
 [paper]
 url = "https://raw.githubusercontent.com/xlab-uiuc/acto/main/docs/acto-paper_sosp2023.pdf"

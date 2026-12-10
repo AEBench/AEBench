@@ -80,10 +80,10 @@ def create_case_bundle(
 	base_case = TaskManifest.model_validate(
 		{
 			"id": options.case_id,
-			"case_brief": {
-				"core_claim": f"Validate the artifact evaluation contract for {options.case_id}.",
-				"acceptable_evidence": "placeholder",
-				"allowed_tolerance": "n/a",
+			"goal": {
+				"claim": f"Validate the artifact evaluation contract for {options.case_id}.",
+				"outputs": "placeholder",
+				"variation": "n/a",
 			},
 			"run": {
 				"id": options.case_id,
@@ -98,14 +98,14 @@ def create_case_bundle(
 	)
 	case = base_case.model_copy(
 		update={
-			"case_brief": Goal(
-				core_claim=f"Validate the artifact evaluation contract for {options.case_id}.",
-				acceptable_evidence=(
+			"goal": Goal(
+				claim=f"Validate the artifact evaluation contract for {options.case_id}.",
+				outputs=(
 					f"{options.expected_output_path} from the steps in the instructions."
 					if options.quick_check
 					else "The outputs of the steps in the instructions."
 				),
-				allowed_tolerance="n/a",
+				variation="n/a",
 			),
 			"run": base_case.run.model_copy(
 				update={

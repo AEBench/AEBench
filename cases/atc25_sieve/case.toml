@@ -1,9 +1,9 @@
 id = "atc25_sieve"
 
-[case_brief]
-core_claim = "Sieve is a fault injection testing framework that can successfully detect fine-grained fail-slow hardware failure bugs in cloud systems by exploring synchronized and timeout-protected I/O operations."
-acceptable_evidence = "The Sieve framework and ZooKeeper cluster build successfully within the Docker environment. The Sieve orchestrator engine runs, injects faults, and successfully reproduces the ZK-4 fail-slow bug, generating the 'differential observability' error in the system logs."
-allowed_tolerance = "n/a"
+[goal]
+claim = "Sieve is a fault injection testing framework that can successfully detect fine-grained fail-slow hardware failure bugs in cloud systems by exploring synchronized and timeout-protected I/O operations."
+outputs = "The Sieve framework and ZooKeeper cluster build successfully within the Docker environment. The Sieve orchestrator engine runs, injects faults, and successfully reproduces the ZK-4 fail-slow bug, generating the 'differential observability' error in the system logs."
+variation = "n/a"
 
 [paper]
 title = "Understanding and Detecting Fail-Slow Hardware Failure Bugs in Cloud Systems"

@@ -15,7 +15,7 @@ else:  # pragma: no cover
 
 CASES_DIR = Path(__file__).resolve().parents[2] / "cases"
 CASE_TOMLS = sorted(CASES_DIR.glob("*/case.toml"))
-BRIEF_FIELDS = ("core_claim", "acceptable_evidence", "allowed_tolerance")
+BRIEF_FIELDS = ("claim", "outputs", "variation")
 
 # Phrases that name the grader, state a pass condition, or direct the agent's behavior.
 FORBIDDEN = {
@@ -41,9 +41,9 @@ FORBIDDEN = {
 # Exact phrases allowed only in the named field.
 ALLOWED_PHRASES = {
 	# The paper's own claim.
-	("eurosys24_decarbonization_potential", "core_claim"): ("at least as much carbon",),
+	("eurosys24_decarbonization_potential", "claim"): ("at least as much carbon",),
 	# Briefs the 2026-11-30 rewrite left unchanged; revisit when they are rewritten.
-	("sosp23_acto", "core_claim"): (
+	("sosp23_acto", "claim"): (
 		"reproduce the reference output tables",
 		"test-oracle behavior",
 	),
@@ -63,22 +63,20 @@ def test_cases_are_present() -> None:
 
 
 @pytest.mark.parametrize("case_toml", CASE_TOMLS, ids=lambda path: path.parent.name)
-def test_case_brief_does_not_describe_the_grader(case_toml: Path) -> None:
+def test_goal_does_not_describe_the_grader(case_toml: Path) -> None:
 	case_id = case_toml.parent.name
-	brief = tomllib.loads(case_toml.read_text(encoding="utf-8"))["case_brief"]
+	brief = tomllib.loads(case_toml.read_text(encoding="utf-8"))["goal"]
 	found = {
 		field: hits for field in BRIEF_FIELDS if (hits := _violations(case_id, field, brief[field]))
 	}
-	assert not found, f"{case_id} case_brief names the grader or a pass condition: {found}"
+	assert not found, f"{case_id} goal names the grader or a pass condition: {found}"
 
 
 def test_allowed_phrase_is_removed_only_in_its_own_field() -> None:
 	claim = "unlimited migration saves at least as much carbon as one migration"
-	assert _violations("eurosys24_decarbonization_potential", "core_claim", claim) == []
-	assert _violations("eurosys24_decarbonization_potential", "acceptable_evidence", claim) == [
-		"at least"
-	]
-	assert _violations("asplos24_gaia", "core_claim", claim) == ["at least"]
+	assert _violations("eurosys24_decarbonization_potential", "claim", claim) == []
+	assert _violations("eurosys24_decarbonization_potential", "outputs", claim) == ["at least"]
+	assert _violations("asplos24_gaia", "claim", claim) == ["at least"]
 	assert _violations(
-		"eurosys24_decarbonization_potential", "core_claim", claim + " by at least 5%"
+		"eurosys24_decarbonization_potential", "claim", claim + " by at least 5%"
 	) == ["at least"]

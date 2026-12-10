@@ -1,9 +1,9 @@
 id = "asplos25_unizk"
 
-[case_brief]
-core_claim = "Build UniZK's RamSim-based simulator (thirdparty/ramsim -> ramulator2), run the Plonky2 simulation workloads, and reproduce the cycle-accurate accelerator metrics."
-acceptable_evidence = "The built ramulator2 binary, the staged configs, examples and scripts, and the simulation .log files from the Plonky2 test script, with the Plonky2 examples at their default sizes or at the smaller configuration in the README (factorial and fibonacci 1 << 12, mvm 64 x 64, sha256 message size 128)."
-allowed_tolerance = "Cycle counts are deterministic for a fixed workload size. At the default sizes the trace files can need on the order of 1 TB of disk; the smaller configuration fits on machines with less memory and disk."
+[goal]
+claim = "Build UniZK's RamSim-based simulator (thirdparty/ramsim -> ramulator2), run the Plonky2 simulation workloads, and reproduce the cycle-accurate accelerator metrics."
+outputs = "The built ramulator2 binary, the staged configs, examples and scripts, and the simulation .log files from the Plonky2 test script, with the Plonky2 examples at their default sizes or at the smaller configuration in the README (factorial and fibonacci 1 << 12, mvm 64 x 64, sha256 message size 128)."
+variation = "Cycle counts are deterministic for a fixed workload size. At the default sizes the trace files can need on the order of 1 TB of disk; the smaller configuration fits on machines with less memory and disk."
 
 [paper]
 title = "UniZK: Accelerating Zero-Knowledge Proof with Unified Hardware and Flexible Kernel Mapping"

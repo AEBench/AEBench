@@ -101,10 +101,10 @@ _FIXTURE_ORACLE = textwrap.dedent("""\
 def _make_case_spec(id: str = "fixture_case") -> TaskManifest:
 	return TaskManifest(
 		id=id,
-		case_brief=Goal(
-			core_claim="Integration test fixture.",
-			acceptable_evidence="built.txt exists in workspace.",
-			allowed_tolerance="None.",
+		goal=Goal(
+			claim="Integration test fixture.",
+			outputs="built.txt exists in workspace.",
+			variation="None.",
 		),
 		run=RunConfig(id=id, runtime=RuntimeConfig(mode=RuntimeMode.LOCAL)),
 		paper=PaperConfig(
@@ -243,10 +243,10 @@ def fixture_case_dir_with_toml(fixture_case_dir: Path) -> Path:
 	toml_content = textwrap.dedent("""\
 		id = "fixture_case"
 
-		[case_brief]
-		core_claim = "Integration test fixture."
-		acceptable_evidence = "built.txt exists in workspace."
-		allowed_tolerance = "None."
+		[goal]
+		claim = "Integration test fixture."
+		outputs = "built.txt exists in workspace."
+		variation = "None."
 
 		[run]
 		id = "fixture_case"

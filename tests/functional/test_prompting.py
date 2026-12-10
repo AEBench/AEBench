@@ -138,9 +138,9 @@ def test_bundle_local_system_prompt_contains_host_guidance() -> None:
 
 def _brief_task_text() -> str:
 	brief = Goal(
-		core_claim="The tool reproduces the paper's table.",
-		acceptable_evidence="results/table.txt from the README's benchmark step.",
-		allowed_tolerance="Timings depend on the hardware.",
+		claim="The tool reproduces the paper's table.",
+		outputs="results/table.txt from the README's benchmark step.",
+		variation="Timings depend on the hardware.",
 	)
 	return compose_task_text("Follow the README.", brief)
 

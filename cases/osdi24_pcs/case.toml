@@ -1,9 +1,9 @@
 id = "osdi24_pcs"
 
-[case_brief]
-core_claim = "Build PCS, run the scheduling simulator across multiple workloads and policies, and reproduce the JCT and prediction error metrics reported in the paper."
-acceptable_evidence = "Result CSVs from the PCS simulator for each scheduling policy and workload, with average JCT and prediction-error distributions."
-allowed_tolerance = "Results can vary across environments."
+[goal]
+claim = "Build PCS, run the scheduling simulator across multiple workloads and policies, and reproduce the JCT and prediction error metrics reported in the paper."
+outputs = "Result CSVs from the PCS simulator for each scheduling policy and workload, with average JCT and prediction-error distributions."
+variation = "Results can vary across environments."
 
 [paper]
 title = "When will my ML Job finish? Toward providing Completion Time Estimates through Predictability-Centric Scheduling"

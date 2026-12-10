@@ -207,16 +207,16 @@ class ArtifactRequirementsConfig(_Model):
 
 
 class Goal(_Model):
-	core_claim: str
-	acceptable_evidence: str
-	allowed_tolerance: str
+	claim: str
+	outputs: str
+	variation: str
 
 	@model_validator(mode="after")
 	def _validate_fields(self) -> "Goal":
-		for name in ("core_claim", "acceptable_evidence", "allowed_tolerance"):
+		for name in ("claim", "outputs", "variation"):
 			value = getattr(self, name).strip()
 			if not value:
-				raise ValueError(f"case_brief.{name} must not be empty")
+				raise ValueError(f"goal.{name} must not be empty")
 			setattr(self, name, value)
 		return self
 
@@ -257,7 +257,7 @@ class RunConfig(_Model):
 		default_factory=ArtifactRequirementsConfig
 	)
 	prompt: PromptConfig = Field(default_factory=PromptConfig)
-	case_brief: Goal | None = None
+	goal: Goal | None = None
 
 	@model_validator(mode="after")
 	def _validate_fields(self) -> "RunConfig":
@@ -644,7 +644,7 @@ class PaperConfig(_Model):
 
 class TaskManifest(_Model):
 	id: str
-	case_brief: Goal
+	goal: Goal
 	run: RunConfig
 	oracle: OracleConfig = Field(default_factory=OracleConfig)
 	upstream: UpstreamConfig = Field(default_factory=UpstreamConfig)
@@ -657,8 +657,8 @@ class TaskManifest(_Model):
 			raise ValueError("task id must not be empty")
 		if self.run.id != self.id:
 			self.run = self.run.model_copy(update={"id": self.id})
-		if self.run.case_brief is None:
-			self.run.case_brief = self.case_brief
+		if self.run.goal is None:
+			self.run.goal = self.goal
 		return self
 
 
@@ -706,7 +706,7 @@ class CaseRunResult(BaseModel):
 	case_dir: str
 	artifact_dir: str
 	output_dir: str
-	case_brief: Goal
+	goal: Goal
 	runtime_result: RunResult
 	oracle_result: OracleResult
 

@@ -652,7 +652,7 @@ def _build_record(
 		"summary": summary,
 		"sessions": sessions,
 		"system_monitor": [],
-		"case_brief": _redact_value(case_result.get("case_brief", {}), secrets),
+		"goal": _redact_value(case_result.get("goal", {}), secrets),
 		"oracle": _redact_value(oracle, secrets),
 		"prompt": redact_secrets(prompt, secrets),
 		"events": events,

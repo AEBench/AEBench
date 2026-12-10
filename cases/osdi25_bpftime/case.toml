@@ -1,9 +1,9 @@
 id = "osdi25_bpftime"
 
-[case_brief]
-core_claim = "Build bpftime userspace eBPF runtime, run micro-benchmarks, and verify the published Table 3 kernel/userspace speedup ratios."
-acceptable_evidence = "A 'make benchmark' build and the micro-benchmark results for the Table 3 operations from the artifact's benchmark scripts."
-allowed_tolerance = "Ratios vary with hardware and kernel version. per_cpu map operations are outside this case."
+[goal]
+claim = "Build bpftime userspace eBPF runtime, run micro-benchmarks, and verify the published Table 3 kernel/userspace speedup ratios."
+outputs = "A 'make benchmark' build and the micro-benchmark results for the Table 3 operations from the artifact's benchmark scripts."
+variation = "Ratios vary with hardware and kernel version. per_cpu map operations are outside this case."
 
 [paper]
 url = "https://www.usenix.org/system/files/osdi25-zheng-yusheng.pdf"

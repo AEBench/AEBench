@@ -80,10 +80,10 @@ def test_case_toml_overrides_snapshot_settings(tmp_path: Path) -> None:
 			"""\
 			id = "test_case"
 
-			[case_brief]
-			core_claim = "Verify the artifact builds correctly."
-			acceptable_evidence = "The binary exists and runs."
-			allowed_tolerance = "None."
+			[goal]
+			claim = "Verify the artifact builds correctly."
+			outputs = "The binary exists and runs."
+			variation = "None."
 
 			[run]
 			id = "test_case"

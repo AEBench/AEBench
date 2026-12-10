@@ -24,7 +24,7 @@ def case_spec_to_toml(case: TaskManifest) -> str:
 	if not case.run.instructions.required_evidence:
 		instructions_payload.pop("required_evidence")
 	sections: list[tuple[str, dict[str, Any]]] = [
-		("case_brief", case.case_brief.model_dump(mode="json", exclude_none=True)),
+		("goal", case.goal.model_dump(mode="json", exclude_none=True)),
 		("run", {"id": case.run.id}),
 		("run.instructions", instructions_payload),
 		("run.runtime", case.run.runtime.model_dump(mode="json", exclude_none=True)),

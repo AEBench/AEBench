@@ -23,7 +23,7 @@ def task_from_case(case_dir: Path, case: TaskManifest) -> RunConfig:
 	return case.run.model_copy(
 		update={
 			"source": _source_from_case(case_dir.resolve(), case),
-			"case_brief": case.case_brief,
+			"goal": case.goal,
 		}
 	)
 

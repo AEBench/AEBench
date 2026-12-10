@@ -1072,11 +1072,11 @@ function renderOracle() {
 }
 
 function renderOracleBrief() {
-  const brief = RECORD.case_brief || {};
+  const brief = RECORD.goal || {};
   const rows = [
-    ['Core claim', brief.core_claim],
-    ['Acceptable evidence', brief.acceptable_evidence],
-    ['Expected variation', brief.allowed_tolerance],
+    ['Core claim', brief.claim],
+    ['Acceptable evidence', brief.outputs],
+    ['Expected variation', brief.variation],
   ].filter(([, value]) => value);
   els.oracleBrief.innerHTML = `<div class="case-brief-card">${rows.map(([label, value]) =>
     `<div><span>${escapeHtml(label)}</span><p>${escapeHtml(value)}</p></div>`).join('')}</div>`;

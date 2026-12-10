@@ -340,7 +340,7 @@ def test_export_trace_site_writes_run_data_and_updates_index(tmp_path: Path) -> 
 		json.dumps(
 			{
 				"status": "success",
-				"case_brief": {"core_claim": "claim"},
+				"goal": {"claim": "claim"},
 				"oracle_result": {
 					"status": "success",
 					"score": 1,

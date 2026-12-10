@@ -232,7 +232,7 @@ class _CaseRunner:
 
 			self.task_context = compose_task_text(
 				read_instruction_text(self.workspace, self.task.instructions.path),
-				self.case.case_brief,
+				self.case.goal,
 			)
 			prompt = build_prompt_bundle(
 				PromptArgs(
@@ -498,7 +498,7 @@ class _CaseRunner:
 			case_dir=str(self.case_root),
 			artifact_dir=str(artifact_dir_for(self.case_root)),
 			output_dir=str(self.output_dir),
-			case_brief=self.case.case_brief,
+			goal=self.case.goal,
 			runtime_result=run_result,
 			oracle_result=self.oracle_result,
 		)

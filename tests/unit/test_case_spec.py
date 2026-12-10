@@ -9,10 +9,10 @@ from models import TaskManifest
 def _case(required_evidence: list[str] | None = None) -> TaskManifest:
 	payload = {
 		"id": "test_case",
-		"case_brief": {
-			"core_claim": "Verify the artifact builds correctly.",
-			"acceptable_evidence": "The binary exists and runs.",
-			"allowed_tolerance": "None.",
+		"goal": {
+			"claim": "Verify the artifact builds correctly.",
+			"outputs": "The binary exists and runs.",
+			"variation": "None.",
 		},
 		"run": {
 			"id": "test_case",

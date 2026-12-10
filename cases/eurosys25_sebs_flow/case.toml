@@ -1,9 +1,9 @@
 id = "eurosys25_sebs_flow"
 
-[case_brief]
-core_claim = "Run the released SeBS-Flow analysis over its published AWS, Google Cloud, and Azure measurements and reproduce the paper's cold-start, orchestration-overhead, storage-overhead, and function-invocation-latency results."
-acceptable_evidence = "Logs of the four scoped analysis programs, results.json with each workload, and the trip-booking overhead, storage-overhead and invocation-latency PDFs."
-allowed_tolerance = "The metrics are deterministic for the fixed released corpus. Live cloud remeasurement is outside this case."
+[goal]
+claim = "Run the released SeBS-Flow analysis over its published AWS, Google Cloud, and Azure measurements and reproduce the paper's cold-start, orchestration-overhead, storage-overhead, and function-invocation-latency results."
+outputs = "Logs of the four scoped analysis programs, results.json with each workload, and the trip-booking overhead, storage-overhead and invocation-latency PDFs."
+variation = "The metrics are deterministic for the fixed released corpus. Live cloud remeasurement is outside this case."
 
 [paper]
 title = "SeBS-Flow: Benchmarking Serverless Cloud Function Workflows"
