@@ -554,7 +554,8 @@ class _CaseRunner:
 		return self.context.settings.command_socket_root
 
 	def _write_run_metadata(self, image: str) -> None:
-		"""Records what this run is before the agent starts: names and options, no secrets."""
+		"""Records run metadata (args, agent, model, relevant paths, etc.) before the agent starts.
+		Excludes keys, credentials, and the like."""
 		local = self.task.runtime.mode == RuntimeMode.LOCAL
 		metadata = {
 			"case": self.case.id,
