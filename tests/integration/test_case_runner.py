@@ -542,6 +542,9 @@ def test_monitored_case_orders_the_broker_and_shim(
 	trace_dir = Path(monitor.trace_path).parent
 	assert trace_dir.parent.name == "monitor"
 	assert trace_dir.name == monitor.run_token
+	# The run metadata, written before the agent started, already names that directory.
+	metadata = json.loads((Path(result.output_dir) / "run_metadata.json").read_text("utf-8"))
+	assert metadata["monitor_dir"] == str(trace_dir)
 	assert trace_dir != Path(result.runtime_result.output_dir)
 	assert json.loads((tmp_path / "output" / "audit_report.json").read_text()) == {
 		"score_effect": "none",
