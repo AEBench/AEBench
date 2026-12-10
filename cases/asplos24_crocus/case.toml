@@ -2,8 +2,8 @@ id = "asplos24_crocus"
 
 [case_brief]
 core_claim = "Build the Crocus Docker image and reproduce the paper's empirical results: the Wasm 1.0 -> ARM aarch64 Table 1 verification counts, the six instruction-lowering case-study bug reproductions, and the Section 4.2 rule-coverage percentages."
-acceptable_evidence = "Table 1 verification counts reproduced (98 rules, 377 type instructions, failures 2/4), all six case studies show their expected verification signatures, and the Section 4.2 rule-coverage percentages match the reference."
-allowed_tolerance = "Counterexample hex/bit values differ between runs and are ignored. Table 1 success/timeout counts may vary slightly with the Z3 version, but rule/type-instruction totals and failure counts must match the reference exactly. Coverage percentages are deterministic (computed on pre-saved CSVs)."
+acceptable_evidence = "Table 1 verification counts, the six case-study verification signatures and the Section 4.2 rule-coverage percentages from the artifact's scripts."
+allowed_tolerance = "Counterexample hex/bit values differ between runs, and success/timeout counts can vary with the Z3 version."
 
 [run]
 id = "asplos24_crocus"

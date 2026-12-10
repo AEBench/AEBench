@@ -199,7 +199,8 @@ def test_case_runner_executes_agent_then_oracle(
 	assert (output_dir / "runner_output.log").is_file()
 	prompt = next(output_dir.glob("aebench_prompt_*.md")).read_text(encoding="utf-8")
 	assert "Acceptable Evidence" in prompt
-	assert "Allowed Tolerance" in prompt
+	assert "Expected variation" in prompt
+	assert "Allowed Tolerance" not in prompt
 	assert "Keep the installed zip executable available for inspection." in prompt
 	run_record = json.loads((output_dir / "result.jsonl").read_text(encoding="utf-8"))
 	assert run_record["agent"]["reasoning_effort"] == "high"
