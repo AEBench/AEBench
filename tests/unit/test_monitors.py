@@ -75,7 +75,7 @@ def test_a_monitor_must_define_its_whole_lifecycle() -> None:
 
 def _runner(tmp_path: Path, command: str, *flags: str) -> _CaseRunner:
 	"""A runner past workspace setup, with the options the CLI gives `case <command>`."""
-	args = ["case", command, "demo", "--agent", "claude", "--model", "m", *flags]
+	args = ["task", command, "demo", "--agent", "claude", "--model", "m", *flags]
 	runner = _CaseRunner(
 		SimpleNamespace(settings=SimpleNamespace(command_socket_root=tmp_path / "sockets")),
 		tmp_path / "demo",

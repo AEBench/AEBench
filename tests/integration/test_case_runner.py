@@ -625,7 +625,7 @@ def _docker_case_runner(tmp_path: Path, *cli_args: str) -> _CaseRunner:
 	)
 	state = load_project_config(project)
 	args = _build_parser().parse_args(
-		["case", "run", "mock_apt_case", "--agent", "mock_agent", "--model", "gpt-test", *cli_args]
+		["task", "run", "mock_apt_case", "--agent", "mock_agent", "--model", "gpt-test", *cli_args]
 	)
 	return _CaseRunner(
 		AppState(project_state=state, settings=resolve_settings(state)),

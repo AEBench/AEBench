@@ -243,7 +243,7 @@ class CupolaConsole(App[int]):
 		return completed
 
 	def start(self, args: list[str]) -> None:
-		if args[:2] in (["case", "run"], ["case", "monitor"]):
+		if args[:2] in (["task", "run"], ["task", "monitor"]):
 			self.case_command = args
 		self.show(_now(), "cupola", f"$ cupola {shlex.join(args)}")
 		# Its own session, so a Ctrl-C reaches it only when forwarded.

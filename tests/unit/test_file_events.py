@@ -151,7 +151,7 @@ def test_recorder_stop_reports_incomplete_recordings(
 	)
 
 
-_MONITOR = ["case", "monitor", "c", "--agent", "a", "--model", "m"]
+_MONITOR = ["task", "monitor", "c", "--agent", "a", "--model", "m"]
 
 
 def test_file_events_are_filtered_by_default() -> None:

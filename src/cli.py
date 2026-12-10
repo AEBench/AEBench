@@ -17,33 +17,33 @@ from runtime.oracle_runner import DirectOracleRunner
 
 def _build_parser() -> argparse.ArgumentParser:
 	parser = argparse.ArgumentParser(
-		prog="cupola", description="Cupola benchmark, case, and runtime CLI."
+		prog="cupola", description="Cupola benchmark, task, and runtime CLI."
 	)
 	sub = parser.add_subparsers(dest="command")
 
 	init_p = sub.add_parser("init", help="Initialize a Cupola workspace.")
 	init_p.add_argument("--workspace", default=None)
 
-	_add_unavailable(sub, "run", "Run benchmark cases.", "benchmark runner")
+	_add_unavailable(sub, "run", "Run benchmark tasks.", "benchmark runner")
 
-	case_p = sub.add_parser("case", help="Case-bundle workflows.")
+	case_p = sub.add_parser("task", help="Task workflows.")
 	case_sub = case_p.add_subparsers(dest="case_command")
 
-	case_run = case_sub.add_parser("run", help="Run one case.")
+	case_run = case_sub.add_parser("run", help="Run one task.")
 	_add_run_options(case_run)
-	case_run.add_argument("case_ref")
+	case_run.add_argument("case_ref", metavar="task")
 	case_run.add_argument("--save-path", default=None)
 
 	case_monitor = case_sub.add_parser(
-		"monitor", help="Run one case and record every shell command the agent runs."
+		"monitor", help="Run one task and record every shell command the agent runs."
 	)
 	_add_run_options(case_monitor)
 	_add_monitor_options(case_monitor)
-	case_monitor.add_argument("case_ref")
+	case_monitor.add_argument("case_ref", metavar="task")
 	case_monitor.add_argument("--save-path", default=None)
 	case_monitor.set_defaults(monitor_commands=True)
 
-	case_init = case_sub.add_parser("init", help="Create a new case bundle.")
+	case_init = case_sub.add_parser("init", help="Create a new task.")
 	case_init.add_argument("source", nargs="?", default=None)
 	case_init.add_argument("--blank", action="store_true")
 	case_init.add_argument("--id", dest="case_id", default=None)
@@ -51,17 +51,17 @@ def _build_parser() -> argparse.ArgumentParser:
 	case_init.add_argument("--target-dir", default=None)
 
 	case_template = case_sub.add_parser("template", help="Write starter oracle templates.")
-	case_template.add_argument("case_ref")
+	case_template.add_argument("case_ref", metavar="task")
 	case_template.add_argument("--expected-output", default="results/output.txt")
 
-	case_validate = case_sub.add_parser("validate", help="Validate a case bundle.")
-	case_validate.add_argument("case_ref")
+	case_validate = case_sub.add_parser("validate", help="Validate a task.")
+	case_validate.add_argument("case_ref", metavar="task")
 
-	_add_unavailable(case_sub, "export", "Export cases to JSONL.", "case export")
-	_add_unavailable(case_sub, "summarize", "Summarize existing case outputs.", "case summarize")
+	_add_unavailable(case_sub, "export", "Export tasks to JSONL.", "task export")
+	_add_unavailable(case_sub, "summarize", "Summarize existing task outputs.", "task summarize")
 
-	case_oracle = case_sub.add_parser("oracle", help="Run oracle evaluation for a case.")
-	case_oracle.add_argument("case_ref")
+	case_oracle = case_sub.add_parser("oracle", help="Run oracle evaluation for a task.")
+	case_oracle.add_argument("case_ref", metavar="task")
 	case_oracle.add_argument("--output-dir", default=None)
 	case_oracle.add_argument("--workspace-dir", default=None)
 	_add_oracle_options(case_oracle)
@@ -219,7 +219,7 @@ def cli_main(argv: list[str] | None = None) -> int:
 	try:
 		return {
 			"init": _init_workspace,
-			"case": _handle_case,
+			"task": _handle_case,
 			"runtime": _handle_runtime,
 			"agent": _handle_agent,
 			"trace": _handle_trace,
@@ -250,7 +250,7 @@ def _handle_case(args: argparse.Namespace) -> int:
 		}.get(case_command)
 	if handler is None:
 		print(
-			"usage: cupola case {run,monitor,init,template,validate,export,summarize,oracle}",
+			"usage: cupola task {run,monitor,init,template,validate,export,summarize,oracle}",
 			file=sys.stderr,
 		)
 		return 1
@@ -388,7 +388,7 @@ def _case_run(args: argparse.Namespace) -> int:
 		from runtime.reporting import snapshot_status
 
 		print(f"Docker snapshot: {snapshot_status(result.runtime_result.runtime)}")
-	print(f"Case status: {result.status.value}")
+	print(f"Task status: {result.status.value}")
 	if result.runtime_result.error:
 		print(f"Error: {result.runtime_result.error}")
 	print(f"Oracle score: {result.oracle_result.score}")
@@ -405,14 +405,14 @@ def _case_init(args: argparse.Namespace) -> int:
 	initialize_user_config()
 	case_id = args.case_id or (infer_case_id(args.source) if args.source else None)
 	if not case_id:
-		raise SystemExit("case init requires --id when no source is provided")
+		raise SystemExit("task init requires --id when no source is provided")
 	if not args.blank and not args.source:
-		raise SystemExit("case init requires a source unless --blank is used")
+		raise SystemExit("task init requires a source unless --blank is used")
 	bundle_dir = new_case_dir(
 		case_id, project_state=context.project_state, target_dir=_optional_path(args.target_dir)
 	)
 	create_case_bundle(bundle_dir, CaseInitOptions(case_id=case_id), overwrite=False)
-	print(f"Initialized case bundle: {bundle_dir}")
+	print(f"Initialized task: {bundle_dir}")
 	return 0
 
 
@@ -433,9 +433,9 @@ def _case_validate(args: argparse.Namespace) -> int:
 	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
 	result = validate_case_bundle(case_dir)
 	if result.ok:
-		print(f"Case bundle is valid: {case_dir}")
+		print(f"Task is valid: {case_dir}")
 		return 0
-	print(f"Case bundle is invalid: {case_dir}", file=sys.stderr)
+	print(f"Task is invalid: {case_dir}", file=sys.stderr)
 	for issue in result.issues:
 		print(f"[{issue.severity}] {issue.code}: {issue.message}", file=sys.stderr)
 	return 1

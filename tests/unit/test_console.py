@@ -53,14 +53,14 @@ def test_shell_runs_a_typed_command_and_shows_its_output(
 	_fake_cli(monkeypatch, "import sys; print('args', sys.argv[1:]); sys.exit(3)")
 
 	async def script(app: console.CupolaConsole, pilot: Pilot[int]) -> None:
-		await _enter(app, pilot, "cupola case run 'my case'")
+		await _enter(app, pilot, "cupola task run 'my case'")
 		# The command line is free again while the command runs.
 		assert app.query_one(console.CommandLine).text == ""
 		await _until(pilot, lambda: "[exit 3]" in _timeline(app))
 		lines = _timeline(app).splitlines()
 		# A leading "cupola" is dropped, and quotes group words as in a shell.
-		assert lines[0].endswith("cupola   $ cupola case run 'my case'")
-		assert lines[1].endswith("cupola   args ['case', 'run', 'my case']")
+		assert lines[0].endswith("cupola   $ cupola task run 'my case'")
+		assert lines[1].endswith("cupola   args ['task', 'run', 'my case']")
 		assert lines[2].endswith("error    [exit 3]")
 
 	_drive(tmp_path, script)
@@ -78,7 +78,7 @@ def test_shell_wraps_long_lines_instead_of_cutting_them(tmp_path: Path) -> None:
 
 def test_shell_reports_a_line_it_cannot_split(tmp_path: Path) -> None:
 	async def script(app: console.CupolaConsole, pilot: Pilot[int]) -> None:
-		await _enter(app, pilot, "case run 'unclosed")
+		await _enter(app, pilot, "task run 'unclosed")
 		await pilot.pause()
 		assert "quotation" in _timeline(app)
 		assert not app.running
@@ -92,7 +92,7 @@ def test_ctrl_c_interrupts_the_newest_command_and_quits_when_none_runs(
 	_fake_cli(monkeypatch, "import time; print('started', flush=True); time.sleep(30)")
 
 	async def script(app: console.CupolaConsole, pilot: Pilot[int]) -> None:
-		await _enter(app, pilot, "case run x")
+		await _enter(app, pilot, "task run x")
 		await _until(pilot, lambda: "started" in _timeline(app))
 		await pilot.press("ctrl+c")
 		await _until(pilot, lambda: not app.running)
@@ -114,7 +114,7 @@ def test_ctrl_q_asks_again_while_a_command_runs_then_stops_it(
 	monkeypatch.setattr(console.os, "killpg", lambda pid, _sig: sent.append(pid))
 
 	async def script(app: console.CupolaConsole, pilot: Pilot[int]) -> None:
-		await _enter(app, pilot, "case run x")
+		await _enter(app, pilot, "task run x")
 		process = app.running[0]
 		await pilot.press("ctrl+q")
 		assert app.is_running and "Ctrl-Q again" in _timeline(app)
@@ -136,18 +136,18 @@ def test_up_and_down_walk_the_saved_history(
 
 	async def script(app: console.CupolaConsole, pilot: Pilot[int]) -> None:
 		line = app.query_one(console.CommandLine)
-		await _enter(app, pilot, "case validate x")
-		await _enter(app, pilot, "case validate x")
+		await _enter(app, pilot, "task validate x")
+		await _enter(app, pilot, "task validate x")
 		texts = []
 		for key in ("up", "up", "up", "down", "down"):
 			await pilot.press(key)
 			texts.append(line.text)
-		assert texts == ["case validate x", "agent list", "agent list", "case validate x", ""]
+		assert texts == ["task validate x", "agent list", "agent list", "task validate x", ""]
 		await _until(pilot, lambda: not app.running)
 
 	_drive(tmp_path, script)
 	# A command typed twice in a row is kept once.
-	assert history.read_text().splitlines() == ["agent list", "case validate x"]
+	assert history.read_text().splitlines() == ["agent list", "task validate x"]
 
 
 def test_shell_shows_the_newest_runs_agent_events(tmp_path: Path) -> None:
@@ -184,7 +184,7 @@ def test_status_line_counts_the_runs_commands_and_snapshots(tmp_path: Path) -> N
 	commands = monitor / "commands.jsonl"
 	commands.write_text('{"event": "start"}\n{"event": "end"}\n{"event": "en')
 	(monitor / "workdir_snapshots.jsonl").write_text("{}\n")
-	app.case_command = ["case", "monitor", "cases/case_x", "--agent", "claude"]
+	app.case_command = ["task", "monitor", "cases/case_x", "--agent", "claude"]
 	app.run_dir = case_dir / started.strftime("%Y-%m-%d_%H-%M-%S_%f")
 
 	assert app.status().startswith("case_x · claude · running 01:1")
@@ -243,7 +243,7 @@ def test_tab_completes_paths_and_bare_log_names_from_the_newest_run(tmp_path: Pa
 	assert console.complete(f"log {tmp_path}/ru", runs) == (f"log {tmp_path}/runs/", ["runs/"])
 	assert console.complete("log res", runs) == ("log result.jsonl", ["result.jsonl"])
 	assert console.complete("log inf", runs) == ("log inf", ["info.md", "infra.log"])
-	assert console.complete("case run zzz", runs) == ("case run zzz", [])
+	assert console.complete("task run zzz", runs) == ("task run zzz", [])
 
 	async def script(app: console.CupolaConsole, pilot: Pilot[int]) -> None:
 		command = app.query_one(console.CommandLine)

@@ -158,7 +158,7 @@ def test_registered_id_from_its_own_parent_dir_is_not_ambiguous(
 
 
 def test_case_template_writes_into_the_referenced_case(workspace: Path) -> None:
-	assert cli_main(["case", "template", "cases/unlisted"]) == 0
+	assert cli_main(["task", "template", "cases/unlisted"]) == 0
 
 	assert (workspace / "cases" / "unlisted" / "oracles").is_dir()
 	assert not (workspace / "cases" / "cases").exists()
@@ -167,15 +167,15 @@ def test_case_template_writes_into_the_referenced_case(workspace: Path) -> None:
 def test_case_command_reports_an_unknown_ref(
 	workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-	assert cli_main(["case", "validate", "cases/nope"]) == 2
+	assert cli_main(["task", "validate", "cases/nope"]) == 2
 
 	assert "cannot resolve case reference: cases/nope" in capsys.readouterr().err
 	assert not (workspace / "cases" / "cases").exists()
 
 
 def test_case_init_places_a_new_case_in_the_cases_dir_or_target_dir(workspace: Path) -> None:
-	assert cli_main(["case", "init", "--blank", "--id", "fresh"]) == 0
-	assert cli_main(["case", "init", "--blank", "--id", "other", "--target-dir", "drafts/new"]) == 0
+	assert cli_main(["task", "init", "--blank", "--id", "fresh"]) == 0
+	assert cli_main(["task", "init", "--blank", "--id", "other", "--target-dir", "drafts/new"]) == 0
 
 	assert (workspace / "cases" / "fresh" / "case.toml").is_file()
 	assert (workspace / "drafts" / "new" / "case.toml").is_file()
@@ -184,6 +184,6 @@ def test_case_init_places_a_new_case_in_the_cases_dir_or_target_dir(workspace: P
 def test_case_init_prints_the_new_case_dir(
 	workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-	assert cli_main(["case", "init", "--blank", "--id", "fresh"]) == 0
+	assert cli_main(["task", "init", "--blank", "--id", "fresh"]) == 0
 
-	assert f"Initialized case bundle: {workspace / 'cases' / 'fresh'}\n" in capsys.readouterr().out
+	assert f"Initialized task: {workspace / 'cases' / 'fresh'}\n" in capsys.readouterr().out

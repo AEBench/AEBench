@@ -249,7 +249,7 @@ def test_audit_trace_parser_accepts_explicit_instructions_file() -> None:
 
 def test_case_run_parser_accepts_trajectory_audit() -> None:
 	args = _build_parser().parse_args(
-		["case", "run", "example", "--agent", "codex", "--model", "test", "--trajectory-audit"]
+		["task", "run", "example", "--agent", "codex", "--model", "test", "--trajectory-audit"]
 	)
 	assert args.trajectory_audit is True
 
