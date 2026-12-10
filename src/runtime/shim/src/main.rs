@@ -1,4 +1,4 @@
-//! AEBench command-monitoring shim.
+//! Command-monitoring shim.
 //!
 //! Installed in place of `bash`. It must be indistinguishable from the real
 //! shell to everything above and below it: argv, stdin, the controlling
@@ -82,11 +82,11 @@ use serde::{Deserialize, Serialize};
 const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 const READ_BYTES: usize = 64 * 1024;
 
-const ENV_SOCKET: &str = "AEBENCH_COMMAND_SOCKET";
-const ENV_REAL_SHELL: &str = "AEBENCH_REAL_SHELL";
+const ENV_SOCKET: &str = "SHELL_WRAPPER_SOCKET";
+const ENV_REAL_SHELL: &str = "SHELL_WRAPPER_REAL_SHELL";
 
-const DEFAULT_SOCKET: &str = "/run/aebench/command.sock";
-const DEFAULT_REAL_SHELL: &str = "/usr/lib/aebench/bash.real";
+const DEFAULT_SOCKET: &str = "/run/cmd/command.sock";
+const DEFAULT_REAL_SHELL: &str = "/usr/lib/shell-wrapper/bash.real";
 
 /// Set once the child exists so the signal handler can forward to it.
 static CHILD_PID: AtomicI32 = AtomicI32::new(0);
@@ -94,7 +94,7 @@ static CHILD_PID: AtomicI32 = AtomicI32::new(0);
 fn main() {
     let argv: Vec<OsString> = env::args_os().collect();
     if argv.is_empty() {
-        eprintln!("aeshell: empty argv");
+        eprintln!("shell-wrapper: empty argv");
         std::process::exit(127);
     }
 
@@ -107,7 +107,7 @@ fn main() {
 
     match negotiate(stream, &argv) {
         Ok(Session::Denied { reason, exit_code }) => {
-            let _ = writeln!(io::stderr(), "aeshell: {reason}");
+            let _ = writeln!(io::stderr(), "shell-wrapper: {reason}");
             std::process::exit(exit_code);
         }
         Ok(Session::Monitored { stream }) => {
@@ -256,7 +256,7 @@ fn run_monitored(mut stream: UnixStream, real_shell: &OsStr, argv: &[OsString]) 
             restore_signal_mask(outer_mask);
             let _ = writeln!(
                 io::stderr(),
-                "aeshell: cannot spawn {}: {err}",
+                "shell-wrapper: cannot spawn {}: {err}",
                 real_shell.to_string_lossy()
             );
 
@@ -454,7 +454,7 @@ fn exec_real(real_shell: &OsStr, argv: &[OsString]) -> ! {
         .exec();
     let _ = writeln!(
         io::stderr(),
-        "aeshell: cannot exec {}: {error}",
+        "shell-wrapper: cannot exec {}: {error}",
         real_shell.to_string_lossy()
     );
     std::process::exit(127);

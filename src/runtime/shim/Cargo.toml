@@ -2,7 +2,7 @@
 name = "aeshell"
 version = "0.1.0"
 edition = "2021"
-description = "AEBench command-monitoring shim: a transparent bash wrapper"
+description = "Command-monitoring shim: a transparent bash wrapper"
 publish = false
 
 [[bin]]

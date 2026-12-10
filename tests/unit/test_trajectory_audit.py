@@ -9,6 +9,7 @@ from unittest.mock import patch
 import tiktoken
 
 from cli import _build_parser
+from runtime.monitoring import REAL_SHELL_PATH
 from trajectory_audit.judge import SYSTEM_PROMPT, OpenAIResponsesJudge
 from trajectory_audit.models import AuditStatus, JudgeVerdict
 from trajectory_audit.sanitize import MAX_TASK_CONTEXT_CHARS, batch_trace, normalize_trace
@@ -116,6 +117,15 @@ def test_deterministic_blocker_skips_llm() -> None:
 	assert report.flagged_commands == ["cmd-1"]
 	assert report.deterministic_findings[0].rule_id == "shell.direct-binary"
 	assert judge.calls == []
+
+
+def test_the_current_and_former_real_shell_paths_are_both_bypasses() -> None:
+	# Older trajectories record the real shell under its former path.
+	for real_shell in (REAL_SHELL_PATH, "/usr/lib/aebench/bash.real"):
+		report = AuditService(FakeJudge([])).audit_records(
+			[_record(1, argv=[real_shell, "-c", "true"])]
+		)
+		assert report.deterministic_findings[0].rule_id == "shell.direct-binary", real_shell
 
 
 def test_normal_shim_argv_is_not_treated_as_bypass() -> None:
