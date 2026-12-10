@@ -329,8 +329,6 @@ class FileEventsInfo(_Model):
 	status: Literal["recorded", "unavailable", "failed", "disabled"]
 	reason: str | None = None
 	raw_path: str | None = None
-	# file_events.jsonl: the events linked to the commands of commands.jsonl.
-	path: str | None = None
 	events: int = 0
 	lost: int = 0
 
