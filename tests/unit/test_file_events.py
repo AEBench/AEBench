@@ -7,13 +7,16 @@ import subprocess
 import sys
 from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
 
 import pytest
 
 from cli import _build_parser, _run_options
-from models import RunOptions
+from models import CommandMonitorInfo, FileEventsInfo, RunOptions
+from runtime.monitors.base import AgentSetup
+from runtime.monitors.ebpf import monitor as file_events_monitor
 from runtime.monitors.ebpf import recorder as file_events
 
 if sys.version_info >= (3, 11):
@@ -240,3 +243,106 @@ def test_every_raw_line_kind_is_documented() -> None:
 
 	assert {"open_exec", "fork", "repeat", "capped"} <= kinds
 	assert not [kind for kind in sorted(kinds) if f"| `{kind}` |" not in records]
+
+
+class _FakeRecorder:
+	"""Stands in for FileEventsRecorder, logging what the monitor asks of it."""
+
+	def __init__(self, raw_path: Path, *, fail: str | None = None, **kwargs: Any) -> None:
+		self.raw_path = raw_path
+		self.kwargs = kwargs
+		self.fail = fail
+		self.calls: list[str] = []
+
+	def start(self, container: str) -> None:
+		self.calls.append(f"start:{container}")
+		if self.fail == "start":
+			raise RuntimeError("privileged containers are not allowed")
+
+	def saw_exec(self) -> bool:
+		self.calls.append("saw_exec")
+		return True
+
+	def stop(self) -> None:
+		self.calls.append("stop")
+		if self.fail == "stop":
+			raise RuntimeError("bpftrace hung")
+
+	def summary(self) -> FileEventsInfo:
+		self.calls.append("summary")
+		return FileEventsInfo(status="recorded", raw_path=str(self.raw_path), events=5)
+
+
+def _file_events_monitor(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, mode: str = "filtered", fail: str = ""
+) -> tuple[Any, list[_FakeRecorder]]:
+	recorders: list[_FakeRecorder] = []
+
+	def recorder(raw_path: Path, **kwargs: Any) -> _FakeRecorder:
+		recorders.append(_FakeRecorder(raw_path, fail=fail or None, **kwargs))
+		return recorders[-1]
+
+	monkeypatch.setattr(file_events_monitor, "FileEventsRecorder", recorder)
+	monitor = file_events_monitor.FileEventsMonitor(
+		tmp_path / "trace", mode=mode, build_log=tmp_path / "infra.log"
+	)
+	return monitor, recorders
+
+
+_INFO = CommandMonitorInfo(run_token="t0", trace_path="/trace/commands.jsonl")
+
+
+def test_the_file_events_monitor_records_the_container_into_the_trace_dir(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monitor, recorders = _file_events_monitor(tmp_path, monkeypatch, mode="all")
+
+	assert monitor.prepare() == AgentSetup()
+	monitor.start(SimpleNamespace(container_id="c0ffee"))
+	monitor.verify(SimpleNamespace(container_id="c0ffee"))
+	assert monitor.stop() == []
+	monitor.abort()
+
+	(recorder,) = recorders
+	assert recorder.raw_path == tmp_path / "trace" / file_events.RAW_BASENAME
+	assert recorder.kwargs["log_path"] == tmp_path / "trace" / file_events.LOG_BASENAME
+	assert recorder.kwargs["build_log"] == tmp_path / "infra.log"
+	assert recorder.kwargs["mode"] == "all"
+	# Stopped once, then summarized; abort after stop does nothing.
+	assert recorder.calls == ["start:c0ffee", "saw_exec", "stop", "summary"]
+	reported = monitor.report(_INFO)
+	assert reported is not None and reported.file_events is not None
+	assert reported.file_events.events == 5 and reported.run_token == "t0"
+	assert monitor.report(None) is None
+
+
+@pytest.mark.parametrize(
+	("mode", "container", "fail", "status", "reason"),
+	[
+		("off", "c0ffee", "", "disabled", None),
+		("filtered", None, "", "unavailable", "the runtime has no Docker container"),
+		("filtered", "c0ffee", "start", "unavailable", "RuntimeError: privileged"),
+		("filtered", "c0ffee", "stop", "failed", "RuntimeError: bpftrace hung"),
+	],
+)
+def test_the_file_events_monitor_never_fails_the_run(
+	tmp_path: Path,
+	monkeypatch: pytest.MonkeyPatch,
+	mode: str,
+	container: str | None,
+	fail: str,
+	status: str,
+	reason: str | None,
+) -> None:
+	monitor, recorders = _file_events_monitor(tmp_path, monkeypatch, mode=mode, fail=fail)
+
+	monitor.start(SimpleNamespace(container_id=container))
+	monitor.verify(SimpleNamespace(container_id=container))
+	assert monitor.stop() == []
+
+	info = monitor.report(_INFO).file_events
+	assert info is not None and info.status == status
+	assert (info.reason or "").startswith(reason or "")
+	# A recorder that was created, even one that failed to start, is stopped once.
+	assert [recorder.calls.count("stop") for recorder in recorders] == [1] * len(recorders)
+	assert len(recorders) == (0 if mode == "off" or container is None else 1)
