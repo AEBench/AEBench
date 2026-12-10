@@ -102,7 +102,7 @@ class BundleRegistryCase(_Model):
 
 	@model_validator(mode="after")
 	def _validate_path(self) -> "BundleRegistryCase":
-		_require_relative(self.path, "registry case path")
+		_require_relative(self.path, "registry task path")
 		return self
 
 	def resolve(self, project_root: Path) -> Path:

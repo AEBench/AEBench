@@ -32,7 +32,7 @@ def _source_from_case(case_dir: Path, case: CaseConfig) -> BenchSource:
 	upstream = case.upstream
 	error = local_artifact_error(case_dir, upstream)
 	if error is not None:
-		raise RuntimeError(f"case {case.id}: {error}")
+		raise RuntimeError(f"task {case.id}: {error}")
 	if not upstream.uses_local_artifact:
 		return _source_from_upstream(case_dir, upstream)
 

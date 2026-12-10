@@ -26,7 +26,7 @@ def load_case_spec(case_dir: Path) -> CaseConfig:
 	oracle_dir = case_root / ORACLE_DIRNAME
 
 	if not case_root.is_dir():
-		raise CaseBundleError(f"case directory does not exist: {case_root}")
+		raise CaseBundleError(f"task directory does not exist: {case_root}")
 
 	case = _read_case_toml(case_root, manifest_path)
 	_validate_instructions_path(case_root, artifact_root, case)

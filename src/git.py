@@ -110,7 +110,7 @@ def resolve_git_bundle_artifact(
 	protected_paths: set[Path] | None = None,
 ) -> ResolvedGitCheckout:
 	if case.upstream.source_type != UpstreamSourceType.GIT or not case.upstream.url:
-		raise RuntimeError(f"case {case.id} is not git-backed")
+		raise RuntimeError(f"task {case.id} is not git-backed")
 	context = _cache_context(project_state)
 	checkout = ensure_git_checkout(
 		case.upstream.url,

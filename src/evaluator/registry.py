@@ -96,21 +96,21 @@ def resolve_case_ref(case_ref: str, *, project_state: ProjectState) -> Path:
 		registered = entry.resolve(root)
 		if not (registered / CASE_MANIFEST_FILENAME).is_file():
 			raise CaseResolutionError(
-				f"cannot resolve case reference: {case_ref} "
+				f"cannot resolve task reference: {case_ref} "
 				f"(registered at {entry.path}, which has no {CASE_MANIFEST_FILENAME})"
 			)
 		for path in as_paths:
 			if (path / CASE_MANIFEST_FILENAME).is_file() and path.resolve() != registered.resolve():
 				raise CaseResolutionError(
-					f"ambiguous case reference: {case_ref} is registered at {entry.path} "
-					f"and is also the case directory {path.resolve()}; pass {entry.path} "
-					f"for the registered case or ./{case_ref} for the directory"
+					f"ambiguous task reference: {case_ref} is registered at {entry.path} "
+					f"and is also the task directory {path.resolve()}; pass {entry.path} "
+					f"for the registered task or ./{case_ref} for the directory"
 				)
 		return registered.resolve()
 	for candidate in [*as_paths, project_state.config.resolve_bundles_dir(root) / case_ref]:
 		if (candidate / CASE_MANIFEST_FILENAME).is_file():
 			return candidate.resolve()
-	raise CaseResolutionError(f"cannot resolve case reference: {case_ref}")
+	raise CaseResolutionError(f"cannot resolve task reference: {case_ref}")
 
 
 def new_case_dir(
@@ -147,7 +147,7 @@ def infer_upstream_config(source: str, ref: str | None = None) -> UpstreamConfig
 			requested_ref=ref,
 		)
 
-	raise ValueError(f"unsupported case source: {source}")
+	raise ValueError(f"unsupported task source: {source}")
 
 
 def _empty_registry() -> BundleRegistry:
@@ -168,7 +168,7 @@ def _relative_to_project_root(path: Path, root: Path) -> str:
 	try:
 		return path.expanduser().resolve().relative_to(root.expanduser().resolve()).as_posix()
 	except ValueError as exc:
-		raise ValueError(f"case bundle must live under workspace root: {path}") from exc
+		raise ValueError(f"a task must live under the workspace root: {path}") from exc
 
 
 def _write_registry(path: Path, registry: BundleRegistry) -> None:

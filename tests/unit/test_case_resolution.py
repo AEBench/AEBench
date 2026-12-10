@@ -96,7 +96,7 @@ def test_paths_relative_to_the_root_resolve_from_a_subdirectory(
 
 @pytest.mark.parametrize("ref", ["nope", "cases/nope", "cases/cases/listed"])
 def test_unknown_ref_raises_a_clear_error(workspace: Path, ref: str) -> None:
-	with pytest.raises(CaseResolutionError, match=f"cannot resolve case reference: {ref}"):
+	with pytest.raises(CaseResolutionError, match=f"cannot resolve task reference: {ref}"):
 		resolve_case_ref(ref, project_state=_state(workspace))
 
 
@@ -123,7 +123,7 @@ def test_registered_id_that_is_also_a_local_case_dir_stops(
 	_make_case(workspace / "drafts" / "listed")
 	monkeypatch.chdir(workspace / "drafts")
 
-	with pytest.raises(CaseResolutionError, match="ambiguous case reference: listed") as error:
+	with pytest.raises(CaseResolutionError, match="ambiguous task reference: listed") as error:
 		resolve_case_ref("listed", project_state=load_project_config(Path.cwd()))
 
 	assert "cases/listed" in str(error.value)
@@ -133,7 +133,7 @@ def test_registered_id_that_is_also_a_local_case_dir_stops(
 def test_registered_id_that_is_also_a_case_dir_at_the_root_stops(workspace: Path) -> None:
 	_make_case(workspace / "listed")
 
-	with pytest.raises(CaseResolutionError, match="ambiguous case reference: listed"):
+	with pytest.raises(CaseResolutionError, match="ambiguous task reference: listed"):
 		resolve_case_ref("listed", project_state=_state(workspace))
 
 
@@ -169,7 +169,7 @@ def test_case_command_reports_an_unknown_ref(
 ) -> None:
 	assert cli_main(["task", "validate", "cases/nope"]) == 2
 
-	assert "cannot resolve case reference: cases/nope" in capsys.readouterr().err
+	assert "cannot resolve task reference: cases/nope" in capsys.readouterr().err
 	assert not (workspace / "cases" / "cases").exists()
 
 

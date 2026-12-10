@@ -654,7 +654,7 @@ class CaseConfig(_Model):
 	def _validate_case(self) -> "CaseConfig":
 		self.id = self.id.strip()
 		if not self.id:
-			raise ValueError("case.id must not be empty")
+			raise ValueError("task id must not be empty")
 		if self.run.id != self.id:
 			self.run = self.run.model_copy(update={"id": self.id})
 		if self.run.case_brief is None:

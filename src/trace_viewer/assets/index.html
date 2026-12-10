@@ -39,7 +39,7 @@
     <div class="container page-head-inner">
       <h1>Agent traces</h1>
       <div class="hero-body">
-        <div id="matrix-wrap" class="matrix-wrap" aria-label="Runs by case and model">
+        <div id="matrix-wrap" class="matrix-wrap" aria-label="Runs by task and model">
           <div class="matrix-scroll-frame">
             <div id="matrix" class="matrix"></div>
           </div>
@@ -53,8 +53,8 @@
   <main class="container traces-browser">
     <section class="filter-dock" role="search">
       <div class="filter-group">
-        <select id="case-filter" aria-label="Filter by case">
-          <option value="">all cases</option>
+        <select id="case-filter" aria-label="Filter by task">
+          <option value="">all tasks</option>
         </select>
         <select id="model-filter" aria-label="Filter by model">
           <option value="">all models</option>
@@ -78,8 +78,8 @@
     <div class="view-controls">
       <div class="view-controls-left">
         <select id="group-by" aria-label="Group runs">
-          <option value="case">group by case</option>
-          <option value="case-model">group by case × model</option>
+          <option value="case">group by task</option>
+          <option value="case-model">group by task × model</option>
           <option value="prompt-profile">group by prompt profile</option>
           <option value="none">no grouping</option>
         </select>

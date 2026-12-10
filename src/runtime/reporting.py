@@ -256,9 +256,9 @@ def render_benchmark_summary_markdown(
 	lines = [
 		"# Benchmark Summary",
 		"",
-		"## Cases",
+		"## Tasks",
 		"",
-		"| Case | Claim | Case status | Oracle | Score | Output dir |",
+		"| Task | Claim | Task status | Oracle | Score | Output dir |",
 		"| --- | --- | --- | --- | --- | --- |",
 	]
 	for result in case_results:
