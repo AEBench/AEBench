@@ -38,6 +38,20 @@ class AppState:
 	settings: Config
 
 
+# Variables named for the framework before its rename to Cupola; they are never read.
+_OLD_PREFIX, _PREFIX = "AEBENCH_", "CUPOLA_"
+
+
+def old_variable_warnings(environ: Mapping[str, str]) -> list[str]:
+	"""One warning per old variable that is set, naming the variable to set instead."""
+	return [
+		f"{name} is ignored since the rename to Cupola;"
+		f" set {_PREFIX}{name.removeprefix(_OLD_PREFIX)} instead."
+		for name in sorted(environ)
+		if name.startswith(_OLD_PREFIX)
+	]
+
+
 def resolve_settings(
 	project_state: ProjectState, *, environ: Mapping[str, str] | None = None
 ) -> Config:

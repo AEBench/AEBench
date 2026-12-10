@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
-from config import AppState, resolve_settings
+from config import AppState, old_variable_warnings, resolve_settings
 from evaluator.loader import load_case_spec
 from evaluator.registry import CaseResolutionError, new_case_dir, resolve_case_ref
 from log import configure_logging
@@ -204,6 +205,8 @@ def cli_main(argv: list[str] | None = None) -> int:
 	parser = _build_parser()
 	# parse_known_args: unavailable commands take any args, the rest stay strict
 	args, extras = parser.parse_known_args(argv)
+	for warning in old_variable_warnings(os.environ):
+		print(f"warning: {warning}", file=sys.stderr)
 	unavailable = getattr(args, "unavailable", None)
 	if unavailable is not None:
 		print(unavailable, file=sys.stderr)
