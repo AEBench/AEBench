@@ -9,7 +9,7 @@ from config import AppState, resolve_settings
 from evaluator.loader import load_case_spec
 from evaluator.registry import CaseResolutionError, new_case_dir, resolve_case_ref
 from log import configure_logging
-from models import OracleFailureMode, RunOptions
+from models import FILE_EVENTS_MODES, OracleFailureMode, RunOptions
 from project_config import load_project_config
 from runtime.oracle_runner import DirectOracleRunner
 
@@ -189,12 +189,14 @@ def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 		),
 	)
 	parser.add_argument(
-		"--no-file-events",
-		dest="file_events",
-		action="store_false",
+		"--file-events",
+		choices=FILE_EVENTS_MODES,
+		default="filtered",
 		help=(
-			"Do not record the container's file, exec and fork events with eBPF "
-			"(file_events.jsonl in the monitor directory)."
+			"Record the container's file, exec and fork events with eBPF "
+			"(file_events.raw.tsv and file_events.jsonl in the monitor directory): filtered "
+			"(default) drops repeats and pseudo-files in the kernel, all keeps every event, "
+			"off records none."
 		),
 	)
 
@@ -573,7 +575,7 @@ def _run_options(args: argparse.Namespace) -> RunOptions:
 		monitor_commands=bool(getattr(args, "monitor_commands", False)) or trajectory_audit,
 		monitor_socket_root=getattr(args, "socket_dir", None),
 		workdir_snapshots=bool(getattr(args, "workdir_snapshots", False)),
-		file_events=bool(getattr(args, "file_events", True)),
+		file_events=getattr(args, "file_events", "filtered"),
 		trajectory_audit=trajectory_audit,
 		oracle_fail_fast=bool(getattr(args, "oracle_fail_fast", False)),
 	)

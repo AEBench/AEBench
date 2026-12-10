@@ -20,7 +20,6 @@ import subprocess
 import threading
 import time
 from collections.abc import Iterable, Iterator
-from itertools import chain
 from pathlib import Path
 from typing import IO, Any
 
@@ -41,6 +40,9 @@ ATTACH_TIMEOUT_SECONDS = 60.0
 STOP_TIMEOUT_SECONDS = 30.0
 BUILD_TIMEOUT_SECONDS = 1800.0
 DOCKER_TIMEOUT_SECONDS = 60.0
+# Distinct (process, file, mode) keys the filtered recorder remembers; beyond it,
+# repeats are printed again. Below the script's max_map_keys.
+MAP_CAP = 500_000
 
 # The kernel's /proc/<pid>/stat start time is start_boottime in USER_HZ ticks.
 NS_PER_TICK = 10_000_000
@@ -111,21 +113,32 @@ def cgroup_id(full_id: str, root: Path = CGROUP_ROOT) -> int:
 	raise FileNotFoundError(f"no cgroup v2 directory for container {full_id} under {root}")
 
 
-def clock_header() -> str:
-	return f"clock\t{time.time_ns()}\t{time.monotonic_ns()}\n"
+def header_lines(mode: str, map_cap: int) -> str:
+	"""The raw record's first lines: wall and monotonic ns at start, then how it filters."""
+	return f"clock\t{time.time_ns()}\t{time.monotonic_ns()}\nmode\t{mode}\t{map_cap}\n"
+
+
+def lost_line(log_path: Path) -> str:
+	"""The raw record's last line: the events bpftrace reported lost on stderr."""
+	try:
+		lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+	except OSError:
+		lines = []
+	lost = sum(int(line.split()[1]) for line in lines if line.startswith("Lost "))
+	return f"lost\t{lost}\n"
 
 
 def recorder_name(cgroup: int) -> str:
 	return f"trace-{cgroup}"
 
 
-def recorder_command(cgroup: int, image: str) -> list[str]:
+def recorder_command(cgroup: int, image: str, mode: str, map_cap: int) -> list[str]:
 	"""docker run of the recorder; tracefs is mounted for the tracepoints."""
 	return [
 		*("docker", "run", "--rm", "--name", recorder_name(cgroup)),
 		*("--privileged", "--pid=host"),
 		*("-v", "/sys/kernel/tracing:/sys/kernel/tracing"),
-		*(image, str(cgroup)),
+		*(image, str(cgroup), mode, str(map_cap)),
 	]
 
 
@@ -139,8 +152,13 @@ class FileEventsRecorder:
 		log_path: Path | None = None,
 		build_log: Path | None = None,
 		assets_dir: Path = ASSETS_DIR,
+		mode: str = "filtered",
+		map_cap: int = MAP_CAP,
 	) -> None:
 		self.raw_path = raw_path
+		# "filtered" or "all", passed to the bpftrace script; "off" never starts a recorder.
+		self.mode = mode
+		self.map_cap = map_cap
 		self.log_path = log_path or raw_path.with_name(LOG_BASENAME)
 		self.build_log = build_log or self.log_path
 		self.assets_dir = assets_dir
@@ -158,10 +176,10 @@ class FileEventsRecorder:
 		self.name = recorder_name(cgroup)
 		self.raw_path.parent.mkdir(parents=True, exist_ok=True)
 		self._raw = self.raw_path.open("w", encoding="utf-8")
-		self._raw.write(clock_header())
+		self._raw.write(header_lines(self.mode, self.map_cap))
 		self._raw.flush()
 		self._process = subprocess.Popen(
-			recorder_command(cgroup, tag),
+			recorder_command(cgroup, tag, self.mode, self.map_cap),
 			stdin=subprocess.DEVNULL,
 			stdout=self._raw,
 			stderr=subprocess.PIPE,
@@ -248,6 +266,8 @@ class FileEventsRecorder:
 				self._reader.join(timeout=5)
 			if self._raw is not None:
 				self._raw.close()
+				with self.raw_path.open("a", encoding="utf-8") as raw:
+					raw.write(lost_line(self.log_path))
 			self._process = None
 			self.name = None
 
@@ -257,33 +277,27 @@ class FileEventsRecorder:
 			self.raw_path,
 			commands_path,
 			self.raw_path.with_name(EVENTS_BASENAME),
-			extra=[self.log_path],
 		)
 
 
-def link_files(
-	raw_path: Path, commands_path: Path, out_path: Path, *, extra: Iterable[Path] = ()
-) -> FileEventsInfo:
-	"""Links a raw file (and lines of `extra`, e.g. bpftrace's lost-event reports)."""
+def link_files(raw_path: Path, commands_path: Path, out_path: Path) -> FileEventsInfo:
+	"""Links a raw file to the commands of commands_path, writing out_path."""
 	records: list[Record] = []
 	if commands_path.is_file():
 		with commands_path.open(encoding="utf-8") as handle:
 			records = [json.loads(line) for line in handle if line.strip()]
-	handles = [raw_path.open(encoding="utf-8", errors="replace")]
-	handles += [p.open(encoding="utf-8", errors="replace") for p in extra if p.is_file()]
 	header: Record = {}
 	count = 0
-	try:
-		with out_path.open("w", encoding="utf-8") as out:
-			for row in link(chain(*handles), records):
-				if "recorder" in row:
-					header = row
-				else:
-					count += 1
-				out.write(json.dumps(row) + "\n")
-	finally:
-		for handle in handles:
-			handle.close()
+	with (
+		raw_path.open(encoding="utf-8", errors="replace") as raw,
+		out_path.open("w", encoding="utf-8") as out,
+	):
+		for row in link(raw, records):
+			if "recorder" in row:
+				header = row
+			else:
+				count += 1
+			out.write(json.dumps(row) + "\n")
 	return FileEventsInfo(
 		status="recorded",
 		raw_path=str(raw_path),
@@ -332,9 +346,8 @@ def parse(lines: Iterable[str]) -> tuple[tuple[int, int] | None, list[list[str]]
 		elif kind == "clock":
 			fields = line.split("\t")
 			clock = int(fields[1]), int(fields[2])
-		elif line.startswith("Lost "):
-			# bpftrace's own report of events the kernel buffer dropped.
-			lost += int(line.split()[1])
+		elif kind == "lost":
+			lost += int(line.split("\t")[1])
 	return clock, events, lost
 
 
