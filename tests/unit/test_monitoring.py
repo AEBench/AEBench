@@ -60,7 +60,7 @@ def test_install_shim_preserves_the_real_shell_and_renames_into_place() -> None:
 	assert SHIM_IMAGE_PATH in script
 	assert REAL_SHELL_PATH in script
 	# rename(2) rather than writing onto the live binary, which fails ETXTBSY.
-	assert 'mv -f "$target.aebench-new" "$target"' in script
+	assert 'mv -f "$target.new" "$target"' in script
 	assert 'cp -p "$shim" "$target"' not in script
 	# The real shell is captured once, so a re-install cannot overwrite it with
 	# the shim and leave nothing to fall back to.

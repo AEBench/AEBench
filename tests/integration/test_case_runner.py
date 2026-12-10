@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from collections.abc import Mapping
@@ -24,6 +25,7 @@ from models import (
 )
 from project_config import load_project_config
 from runtime.case_runner import _CaseRunner, run_case
+from runtime.monitoring import REAL_SHELL_PATH
 
 _FIXTURE = Path(__file__).parent / "mock-case" / "fixture"
 
@@ -62,7 +64,7 @@ def test_project_agent_runs_without_code_changes(
 		'description = "test agent"\nrequires = ["bash"]\n', encoding="utf-8"
 	)
 	(agent_dir / "agent.sh").write_text(
-		'echo "model=$AEBENCH_MODEL"\n',
+		'echo "model=$AGENT_MODEL"\n',
 		encoding="utf-8",
 	)
 	state = load_project_config(project)
@@ -199,7 +201,8 @@ def test_case_runner_executes_agent_then_oracle(
 	assert (output_dir / "runner_output.log").is_file()
 	prompt = next(output_dir.glob("aebench_prompt_*.md")).read_text(encoding="utf-8")
 	assert "Acceptable Evidence" in prompt
-	assert "Allowed Tolerance" in prompt
+	assert "Expected variation" in prompt
+	assert "Allowed Tolerance" not in prompt
 	assert "Keep the installed zip executable available for inspection." in prompt
 	run_record = json.loads((output_dir / "result.jsonl").read_text(encoding="utf-8"))
 	assert run_record["agent"]["reasoning_effort"] == "high"
@@ -278,7 +281,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 	case_toml.write_text(
 		case_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
-			'mode = "docker"\nimage = "aebench-agent:latest"\ntimeout_ms',
+			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
 		encoding="utf-8",
 	)
@@ -294,7 +297,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 			events.append("prepare")
 
 		def snapshot(self, _session: Any) -> str:
-			self.saved_image = "aebench-oracle-snapshots:test"
+			self.saved_image = "run-snapshots:test"
 			events.append("snapshot")
 			return self.saved_image
 
@@ -308,7 +311,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 		def runtime_result(self, _session: Any) -> RuntimeInfo:
 			return RuntimeInfo(
 				mode=RuntimeMode.DOCKER,
-				image="aebench-agent:latest",
+				image="agent-env:latest",
 				workspace_mount="/repo",
 				saved_image=self.saved_image,
 				container_stopped="stop" in events,
@@ -357,7 +360,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 			]
 			assert "runtime_session" not in kwargs
 			assert "runtime_backend" not in kwargs
-			assert kwargs["runtime_result"].runtime.saved_image == "aebench-oracle-snapshots:test"
+			assert kwargs["runtime_result"].runtime.saved_image == "run-snapshots:test"
 			assert kwargs["runtime_result"].runtime.container_stopped is True
 			return OracleResult(status=OracleStatus.SUCCESS, score=4)
 
@@ -399,7 +402,7 @@ def test_monitored_case_orders_the_broker_and_shim(
 	case_toml.write_text(
 		case_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
-			'mode = "docker"\nimage = "aebench-agent:latest"\ntimeout_ms',
+			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
 		encoding="utf-8",
 	)
@@ -415,7 +418,7 @@ def test_monitored_case_orders_the_broker_and_shim(
 			events.append("container-start")
 
 		def snapshot(self, _session: Any) -> str:
-			self.saved_image = "aebench-oracle-snapshots:test"
+			self.saved_image = "run-snapshots:test"
 			events.append("snapshot")
 			return self.saved_image
 
@@ -539,7 +542,7 @@ def test_monitored_case_orders_the_broker_and_shim(
 		"cleanup",
 	]
 	# AEBench's own shells bypass the shim; the agent's do not.
-	assert captured["shell_path"] == "/usr/lib/aebench/bash.real"
+	assert captured["shell_path"] == REAL_SHELL_PATH
 
 	monitor = result.runtime_result.command_monitor
 	assert monitor is not None
@@ -550,6 +553,9 @@ def test_monitored_case_orders_the_broker_and_shim(
 	trace_dir = Path(monitor.trace_path).parent
 	assert trace_dir.parent.name == "monitor"
 	assert trace_dir.name == monitor.run_token
+	# The run metadata, written before the agent started, already names that directory.
+	metadata = json.loads((Path(result.output_dir) / "run_metadata.json").read_text("utf-8"))
+	assert metadata["monitor_dir"] == str(trace_dir)
 	assert trace_dir != Path(result.runtime_result.output_dir)
 	assert json.loads((tmp_path / "output" / "audit_report.json").read_text()) == {
 		"score_effect": "none",
@@ -586,7 +592,7 @@ def _docker_case_runner(tmp_path: Path, *cli_args: str) -> _CaseRunner:
 	case_toml.write_text(
 		case_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
-			'mode = "docker"\nimage = "aebench-agent:latest"\ntimeout_ms',
+			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
 		encoding="utf-8",
 	)
@@ -615,6 +621,45 @@ def test_delete_image_flag_sets_the_effective_runtime_config(
 	runner.prepare_case()
 
 	assert runner.task.runtime.keep_committed_snapshot is kept
+
+
+def test_a_case_that_uses_docker_sees_a_workspace_path_that_does_not_name_the_case(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monkeypatch.setenv("AEBENCH_EPHEMERAL_WORKSPACE_ROOT", str(tmp_path / "workspaces"))
+	runner = _docker_case_runner(tmp_path, "--allow-host-docker")
+	case_toml = runner.case_dir / "case.toml"
+	case_toml.write_text(
+		case_toml.read_text(encoding="utf-8").replace("docker = false", "docker = true"),
+		encoding="utf-8",
+	)
+
+	class Runtime:
+		def prepare(self, _session: Any) -> None:
+			pass
+
+	monkeypatch.setattr("runtime.case_runner.get_runtime", lambda *_args, **_kwargs: Runtime())
+	monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _runtime: None)
+	monkeypatch.setattr("runtime.case_runner.check_agent_requirements", lambda *_args: None)
+
+	runner.prepare_case()
+
+	assert runner.error is None
+	assert runner.session is not None and runner.agent_support_dir is not None
+	# The agent's working directory is the host path, as the artifact was cloned.
+	workspace = Path(runner.session.runtime_workspace)
+	assert workspace == runner.workspace == runner.workspace_root
+	assert (workspace / "README.md").is_file()
+	run_dir = workspace.parent
+	assert run_dir.parent == tmp_path / "workspaces"
+	assert re.fullmatch(r"[0-9a-f]{8,}", run_dir.name)
+	assert workspace.name == "artifact"
+	# The support directory's host path shows in the container's mounts.
+	assert runner.agent_support_dir.parent == run_dir
+	for path in (workspace, runner.agent_support_dir):
+		relative = str(path.relative_to(tmp_path / "workspaces")).lower()
+		assert "mock" not in relative and "apt" not in relative
+		assert "workspace" not in relative and "aebench" not in relative
 
 
 def test_failed_snapshot_keeps_the_workspace_despite_cleanup(

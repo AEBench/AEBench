@@ -104,7 +104,7 @@ uv sync
 
 3. Build the Docker image that agents run in:
 ```bash
-docker build -t aebench-agent:latest .
+docker build -t agent-env:latest .
 ```
 
 4. Check that the `aebench` command-line tool works:
@@ -160,6 +160,7 @@ Output: /home/<user>/.cache/aebench/case-runs/asplos24_gaia/<timestamp>
 Case status: success
 Oracle score: 4
 ```
+To watch the agent while it works, run `uv run aebench trace follow` in a second terminal, which prints a line per agent event of the newest run. Alternatively, `uv run aebench console` opens a full-screen view with a command line on top (type `case run ...` there instead of in a terminal) and, below it, a status line and one timeline of the agent's events and AEBench's output (see [docs/howtos/view_agent_trace.md](docs/howtos/view_agent_trace.md#watch-a-run-live)).
 
 6. Inspect what the agent did. The output directory contains the agent's log (`runner_output.log`), the prompt the agent received, and the result (`case_result.json`). For a more readable view, users can export the run as a website and open it in a browser:
 ```bash
@@ -245,7 +246,7 @@ uv sync --dev
 > [!NOTE]
 > Changes under `src/runtime/` that affect what runs inside the container (e.g., `agent_support/` or `shim/`) only take effect after users rebuild the Docker image:
 > ```bash
-> docker build -t aebench-agent:latest .
+> docker build -t agent-env:latest .
 > ```
 
 ### 7.3 Checking a change
@@ -283,7 +284,7 @@ AEBench currently runs one case per command. The commands `aebench run`, `aebenc
 
 ### 8.2 Disk usage
 
-By default, every run leaves behind its output directory (under `~/.cache/aebench/case-runs/`), the artifact workspace the agent worked in (under `/tmp/aebench-workspaces/`), and a Docker image of the agent's container after the agent finished. Over several runs, these can fill the disk. To remove the workspace and the image after a run, users can pass `--cleanup-workspace` and `--delete-image`, respectively. Otherwise, we recommend checking `docker images` and the workspace directory between runs. Runs with `--workdir-snapshots` keep their workspace and snapshots under `$AEBENCH_BTRFS_WORKSPACE_ROOT` even with `--cleanup-workspace`; users can remove them with `sudo btrfs subvolume delete`.
+By default, every run leaves behind its output directory (under `~/.cache/aebench/case-runs/`), the artifact workspace the agent worked in (under `/tmp/workspaces/`), and a Docker image of the agent's container after the agent finished. Over several runs, these can fill the disk. To remove the workspace and the image after a run, users can pass `--cleanup-workspace` and `--delete-image`, respectively. Otherwise, we recommend checking `docker images` and the workspace directory between runs. Runs with `--workdir-snapshots` keep their workspace and snapshots under `$AEBENCH_BTRFS_WORKSPACE_ROOT` even with `--cleanup-workspace`; users can remove them with `sudo btrfs subvolume delete`.
 
 ### 8.3 Unregistered cases
 

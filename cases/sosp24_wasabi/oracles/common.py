@@ -9,7 +9,7 @@ from typing import Any
 from evaluator.oracles import reporting
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor, RuntimePath
 
-_MARKER = "__AEBENCH_VALUE__"
+_MARKER = "__VALUE_MARKER__"
 
 
 def shell_env_var(executor: RuntimeCheckExecutor, name: str) -> str | None:

@@ -21,7 +21,7 @@ from models import RuntimeConfig, RuntimeMode, TaskConfig
 from runtime.backend import DockerRuntime
 from runtime.monitoring import BrokerProcess, install_shim, verify_monitoring
 
-_IMAGE = "aebench-agent:latest"
+_IMAGE = "agent-env:latest"
 
 
 def _require_docker_image() -> None:
@@ -83,11 +83,11 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 		runtime_workspace="/repo",
 		host_refs=None,
 		host_agent_support_dir=agent_support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=broker.socket_dir,
-		runtime_command_socket_dir="/run/aebench",
+		runtime_command_socket_dir="/run/cmd",
 		host_tool_hooks_dir=None,
 		runtime_tool_hooks_dir=None,
 	)
@@ -175,7 +175,7 @@ def test_the_shim_runs_unmonitored_with_no_socket_at_all(tmp_path: Path) -> None
 		runtime_workspace="/repo",
 		host_refs=None,
 		host_agent_support_dir=agent_support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=None,
@@ -189,7 +189,7 @@ def test_the_shim_runs_unmonitored_with_no_socket_at_all(tmp_path: Path) -> None
 		runtime.prepare(session)  # type: ignore[arg-type]
 		install_shim(runtime)  # type: ignore[arg-type]
 
-		assert runtime.run_process(["sh", "-c", "! test -e /run/aebench"]).returncode == 0
+		assert runtime.run_process(["sh", "-c", "! test -e /run/cmd"]).returncode == 0
 
 		# Exit status and output pass through untouched, as the oracle needs.
 		result = runtime.run_process(["bash", "-c", "echo still-works; exit 9"])

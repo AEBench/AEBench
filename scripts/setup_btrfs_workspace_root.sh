@@ -8,7 +8,7 @@
 # snapshots slow.
 #
 #   sudo scripts/setup_btrfs_workspace_root.sh <image> <size> <mount-point> [owner]
-#   sudo scripts/setup_btrfs_workspace_root.sh /data/aebench-btrfs.img 100G /mnt/aebench-btrfs ark
+#   sudo scripts/setup_btrfs_workspace_root.sh /data/btrfs-workspaces.img 100G /mnt/btrfs ark
 #
 # Then point AEBench at it:
 #   export AEBENCH_BTRFS_WORKSPACE_ROOT=<mount-point>/workspaces
@@ -49,7 +49,7 @@ if [ -e "$image" ]; then
 	echo "reusing the existing image $image"
 else
 	truncate --size "$size" "$image"
-	mkfs.btrfs --quiet --label aebench "$image"
+	mkfs.btrfs --quiet --label workspaces "$image"
 fi
 
 mkdir -p "$mount_point"

@@ -20,7 +20,7 @@ Frame: TypeAlias = tuple[int, bytes]
 Record: TypeAlias = dict[str, object]
 FileStat: TypeAlias = tuple[int, int, int, int]  # (size, mtime_ns, ctime_ns, inode)
 
-SOCKET_PATH = "/run/aebench/command.sock"
+SOCKET_PATH = "/run/cmd/command.sock"
 LOG_BASENAME = "commands.jsonl"
 
 STREAMS_DIRNAME = "stream"

@@ -78,7 +78,7 @@ METRIC_KEYS = (
 )
 
 RESULTS_REF = "accuracy_metrics.ref.json"
-RESULTS_AGGREGATE = "aebench_accuracy.json"
+RESULTS_AGGREGATE = "accuracy_aggregate.json"
 ACCURACY_CSV_GLOB = "accuracy-*.csv"
 SIMILARITY_THRESHOLD = 0.75
 

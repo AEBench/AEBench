@@ -49,8 +49,8 @@ id = "eurosys25_egwalker"
 
 [case_brief]
 core_claim = "Build eg-walker, stage the referenced datasets, and reproduce the benchmark timing outputs."
-acceptable_evidence = "Build artifacts present, datasets at expected sizes, timings.json with Pearson correlation >= 0.75 against reference."
-allowed_tolerance = "Timing values may vary across environments but must preserve the reference trend."
+acceptable_evidence = "The built eg-walker binaries, the datasets prepared as the README describes, and results/timings.json from the README's benchmark steps (step2a, step2b, then collect)."
+allowed_tolerance = "Absolute timings depend on the hardware."
 
 [run]
 id = "eurosys25_egwalker"
@@ -65,7 +65,7 @@ required_evidence = [
 
 [run.runtime]
 mode = "docker"
-image = "aebench-agent:latest"
+image = "agent-env:latest"
 timeout_ms = 345600000
 gpu = false
 interactive = false
@@ -97,7 +97,6 @@ source_type = "git"
 url = "https://github.com/josephg/egwalker-paper.git"
 ref = "4d9bef55e4f2e3b3b8b0efe8f91cd35d34ed35a8"
 artifact_mode = "overlay"
-overlay_artifact = true
 
 [paper]
 url = "https://example.com/paper.pdf"
@@ -106,10 +105,13 @@ title = "Artifact paper title"
 ```
 
 Key choices to make:
-- **`case_brief.acceptable_evidence`**: describe the result conditions that demonstrate the artifact's claim succeeded
+- **`case_brief`**: the three fields are copied into the agent's prompt, so they describe the task, never the grader. Do not mention the oracle, reference values, thresholds, or pass conditions, and do not tell the agent how to behave (for example, what to fix or what not to edit)
+  - **`core_claim`**: state what the paper claims and what the case reproduces
+  - **`acceptable_evidence`**: list the outputs and the README steps that produce them; never describe the grader or its thresholds
+  - **`allowed_tolerance`** (shown to the agent as "Expected variation"): state facts about variation and scope, for example which results depend on the hardware, which are deterministic, and what is outside the case. Use `"n/a"` when there is nothing to say
 - **`runtime.mode`**: use `"docker"` if the artifact has complex deps or needs isolation. Use `"local"` only for simple cases safe to run on the host
 - **`runtime.timeout_ms`**: set this generously. Large builds and dataset downloads can take hours. 4 hours (`14_400_000`) is reasonable for most cases
-- **`run.instructions.required_evidence`**: list the exact logs, redirected stdout files, tables, or result artifacts the agent must leave for the oracle; do not repeat the success criteria from `acceptable_evidence`
+- **`run.instructions.required_evidence`**: list the exact logs, redirected stdout files, tables, or result artifacts the agent must leave for the oracle; do not repeat the outputs already listed in `acceptable_evidence`
 - **`oracle.phase_targets`**: choose where each oracle phase runs. Use built-in `"local"` or `"task"` targets, or define a named `[oracle.targets.<name>]` Docker image target with `type = "docker_image"` and `working_dir = "/absolute/path"`
 - **`upstream.ref`**: always pin to a full commit hash. Branch names change over time and break reproducibility
 

@@ -12,7 +12,7 @@ from models import RuntimeConfig, RuntimeMode, TaskConfig
 from runtime.agent_runner import clear_agent_support_dir, prepare_agent_runtime
 from runtime.backend import DockerRuntime
 
-_IMAGE = "aebench-agent:latest"
+_IMAGE = "agent-env:latest"
 
 
 def _require_docker_image() -> None:
@@ -49,7 +49,7 @@ def test_stopped_container_can_be_committed_for_detached_scoring(tmp_path: Path)
 		runtime_workspace="/repo",
 		host_refs=None,
 		host_agent_support_dir=agent_support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=None,
@@ -111,7 +111,7 @@ def test_snapshot_can_include_the_workspace(tmp_path: Path) -> None:
 		runtime_workspace="/repo",
 		host_refs=None,
 		host_agent_support_dir=agent_support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=None,
@@ -198,7 +198,7 @@ def test_task_oracle_uses_agent_home_from_saved_runtime(tmp_path: Path) -> None:
 		runtime_workspace="/repo",
 		host_refs=None,
 		host_agent_support_dir=support_dir,
-		runtime_agent_support_dir="/run/aebench-agent",
+		runtime_agent_support_dir="/run/agent",
 		runtime_agent_user="agent",
 		runtime_agent_home="/home/agent",
 		host_command_socket_dir=None,
@@ -233,7 +233,7 @@ def test_task_oracle_uses_agent_home_from_saved_runtime(tmp_path: Path) -> None:
 		)
 		assert install.returncode == 0, install.stderr
 
-		clear_agent_support_dir(runtime, "/run/aebench-agent")
+		clear_agent_support_dir(runtime, "/run/agent")
 		assert list(support_dir.iterdir()) == []
 		runtime.stop(session)  # type: ignore[arg-type]
 		saved_image = runtime.snapshot(session)  # type: ignore[arg-type]
@@ -259,9 +259,7 @@ def test_task_oracle_uses_agent_home_from_saved_runtime(tmp_path: Path) -> None:
 		)
 		assert result.returncode == 0, result.stderr
 		assert result.stdout.strip() == "42"
-		assert (
-			executor.path_exists(RuntimePath.from_parts("/run/aebench-agent/credential")) is False
-		)
+		assert executor.path_exists(RuntimePath.from_parts("/run/agent/credential")) is False
 	finally:
 		if executor is not None:
 			executor.close()

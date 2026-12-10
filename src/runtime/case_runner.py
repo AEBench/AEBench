@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import secrets
+import shlex
 import shutil
+import subprocess
+import sys
 import traceback
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -12,7 +16,7 @@ from pathlib import Path
 from typing import cast
 
 from config import AppState
-from constants import SUMMARY_BASENAME_TEMPLATE
+from constants import RUN_METADATA_BASENAME, SUMMARY_BASENAME_TEMPLATE
 from evaluator import artifact_dir_for
 from evaluator.loader import load_case_spec
 from evaluator.oracles.discovery import discover_oracle_classes
@@ -41,6 +45,7 @@ from trajectory_audit.service import AuditService
 from utils import safe_name
 
 from .agent_runner import (
+	RUNTIME_SUPPORT_DIR,
 	RUNTIME_TOOL_HOOKS_DIR,
 	check_agent_requirements,
 	clear_agent_support_dir,
@@ -112,6 +117,8 @@ class _CaseRunner:
 		self.runtime: BenchRuntime | None = None
 		self.session: RunSession | None = None
 		self.monitor: BrokerProcess | None = None
+		# Where the monitor writes; recorded in the run metadata before the agent starts.
+		self.monitor_dir: Path | None = None
 		self.monitor_info: CommandMonitorInfo | None = None
 		self.task_context = ""
 
@@ -191,9 +198,9 @@ class _CaseRunner:
 		try:
 			self.workspace_root = (
 				# A btrfs subvolume, so the broker can snapshot it.
-				create_workspace(self.case.id, self._btrfs_workspace_root(), subvolume=True)
+				create_workspace(self.task, self._btrfs_workspace_root(), subvolume=True)
 				if self.workdir_snapshots
-				else create_workspace(self.case.id, self.context.settings.tmp_workspace_root)
+				else create_workspace(self.task, self.context.settings.tmp_workspace_root)
 			)
 			self.workspace = prepare_workspace(
 				self.task,
@@ -217,7 +224,7 @@ class _CaseRunner:
 			runtime_agent_support_dir = (
 				str(self.agent_support_dir)
 				if self.task.runtime.mode == RuntimeMode.LOCAL
-				else "/run/aebench-agent"
+				else RUNTIME_SUPPORT_DIR
 			)
 			runtime_agent_home = (
 				str(Path.home()) if self.task.runtime.mode == RuntimeMode.LOCAL else "/home/agent"
@@ -250,9 +257,10 @@ class _CaseRunner:
 			)
 			write_prompt_file(self.paths.prompt_path, prompt)
 
+			image = self.task.runtime.image or self.context.settings.default_docker_image
 			self.runtime = get_runtime(
 				self.task.runtime.mode,
-				image=(self.task.runtime.image or self.context.settings.default_docker_image),
+				image=image,
 				gpu=self.task.runtime.gpu,
 				workspace=str(self.workspace),
 			)
@@ -261,12 +269,13 @@ class _CaseRunner:
 			# socket that is not yet listening.
 			if self.monitor_commands:
 				run_token = secrets.token_hex(4)
+				self.monitor_dir = monitor_trace_dir(
+					self.case.id,
+					root=self.case_runs_root,
+					run_token=run_token,
+				)
 				self.monitor = BrokerProcess(
-					trace_dir=monitor_trace_dir(
-						self.case.id,
-						root=self.case_runs_root,
-						run_token=run_token,
-					),
+					trace_dir=self.monitor_dir,
 					workspace_dir=self.workspace,
 					socket_root=self._monitor_socket_root(),
 					workdir_snapshots=(
@@ -279,6 +288,7 @@ class _CaseRunner:
 					),
 				)
 				self.monitor.start()
+			self._write_run_metadata(image)
 
 			summary_path = self.workspace / SUMMARY_BASENAME_TEMPLATE.format(
 				safe_id=safe_name(self.case.id)
@@ -300,7 +310,6 @@ class _CaseRunner:
 				run_spec=self.task,
 				prompt=prompt,
 				settings=self.context.settings,
-				run_control=None,
 				host_workspace=self.workspace,
 				runtime_workspace=runtime_workspace,
 				# The case's refs hold the expected results; only the oracle reads them.
@@ -576,6 +585,38 @@ class _CaseRunner:
 			)
 		return root
 
+	def _write_run_metadata(self, image: str) -> None:
+		"""Records run metadata (args, agent, model, relevant paths, etc.) before the agent starts.
+		Excludes keys, credentials, and the like."""
+		local = self.task.runtime.mode == RuntimeMode.LOCAL
+		metadata = {
+			"case": self.case.id,
+			# The command exactly as it was started.
+			"command_line": shlex.join(sys.argv),
+			"artifact": None
+			if self.task.source is None
+			else self.task.source.model_dump(mode="json"),
+			"workspace": str(self.workspace),
+			"agent": self.agent_definition.name,
+			"model": self.model,
+			"reasoning_effort": self.agent_definition.config.reasoning_effort,
+			"trace_format": self.agent_definition.config.trace_format.value,
+			"monitors": [] if self.monitor is None else ["command broker"],
+			"monitor_dir": None if self.monitor_dir is None else str(self.monitor_dir),
+			# This runner records no eBPF file events.
+			"file_events": None,
+			"workdir_snapshots": self.workdir_snapshots,
+			"runtime": {
+				"mode": self.task.runtime.mode.value,
+				"image": None if local else image,
+				"timeout_ms": self.task.runtime.timeout_ms,
+			},
+			"framework": _framework_commit(self.context.project_state.root),
+			"started_at": self.started.isoformat(),
+		}
+		text = json.dumps(metadata, indent=1) + "\n"
+		(self.output_dir / RUN_METADATA_BASENAME).write_text(text, encoding="utf-8")
+
 	def _monitor_socket_root(self) -> Path:
 		"""Returns where the per-run command socket directory is allocated."""
 		if self.options.monitor_socket_root:
@@ -722,6 +763,25 @@ class _CaseRunner:
 					handle.write("\n" + traceback.format_exc())
 			finally:
 				self._agent_support_cleanup_done = True
+
+
+def _framework_commit(root: Path) -> dict[str, object] | None:
+	"""The framework checkout's commit and whether it has uncommitted changes, if known."""
+	try:
+		git = ["git", "-C", str(root)]
+		commit = subprocess.run(
+			[*git, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=True
+		).stdout.strip()
+		changes = subprocess.run(
+			[*git, "status", "--porcelain", "--untracked-files=no"],
+			capture_output=True,
+			text=True,
+			timeout=10,
+			check=True,
+		).stdout
+	except (OSError, subprocess.SubprocessError):
+		return None
+	return {"commit": commit, "modified": bool(changes.strip())}
 
 
 def run_case(

@@ -13,6 +13,24 @@ clone or copy source
   -> clean runtime credentials and temporary resources
 ```
 
+## Workspace
+
+Each run gets its own directory, `<root>/<8 hex digits>`, where `<root>` is
+`$AEBENCH_EPHEMERAL_WORKSPACE_ROOT` (default `/tmp/workspaces`), or
+`$AEBENCH_BTRFS_WORKSPACE_ROOT` with `--workdir-snapshots`. The artifact is
+prepared in the workspace inside it, named as `git clone` would name the
+case's upstream repository (`https://github.com/tsinghua-ideal/UniZK.git` ->
+`/tmp/workspaces/3f9a2c1e/UniZK`), or `artifact` for a local or archive source.
+The support directory (`agent-support`), tool hooks and snapshots sit beside
+the workspace. A case that uses Docker sees the workspace at this host path, so
+none of these names the case or the benchmark.
+
+A git source is cloned from the host git cache. The clone would point at the
+cache, whose path names the benchmark, so AEBench then sets `origin` to the
+case's upstream URL (without any credentials in it), empties the reflogs (each
+entry says `clone: from <cache>`), and copies in any objects the cache borrows
+through an alternates file. Commits, branches and `origin/*` refs are kept.
+
 ## Agent runtime
 
 `LocalRuntime` executes commands directly in the prepared workspace. The agent
@@ -23,11 +41,17 @@ and the CLI versions installed on the instance. Docker mode uses the versions
 pinned in the AEBench image.
 
 `DockerRuntime` mounts the artifact workspace and a temporary credential directory
-in `aebench-agent:latest`. The agent uses `/home/agent` as its home directory so
+in `agent-env:latest`. The agent uses `/home/agent` as its home directory so
 dependencies installed during the run remain available to the task oracle. If the artifact uses Docker, AEBench
 also mounts the host Docker socket. It uses the absolute host workspace path so
 Docker can resolve bind mounts created by the artifact. This mode requires
 `--allow-host-docker` and a disposable Chameleon instance.
+
+Nothing the agent can see names the benchmark or the case: the mounts
+(`/run/agent`, `/run/cmd`, `/run/agent-hooks`), the variables `agent.sh` reads
+(`AGENT_*`, which the entry script un-exports before the CLI starts), and,
+through the host Docker socket, the container (`run-<random>`), snapshot image
+(`run-snapshots:<random>`) and oracle check container (`check-<time>`) names.
 
 `run.runtime.timeout_ms` sets the agent time limit. GNU `timeout` sends `TERM`
 when the limit expires and `KILL` 30 seconds later. AEBench combines stdout and
@@ -41,8 +65,8 @@ shell the agent starts. It adds these steps:
 
 ```text
 start the broker on a per-run unix socket   (before the container exists)
-  -> mount the socket directory read-only at /run/aebench
-  -> swap aeshell over /bin/bash, real bash kept at /usr/lib/aebench/bash.real
+  -> mount the socket directory read-only at /run/cmd
+  -> swap aeshell over /bin/bash, real bash kept at /usr/lib/shell-wrapper/bash.real
   -> probe the swapped shell as the agent user
   -> ... agent runs ...
   -> stop the broker   (before the container stops)
@@ -86,7 +110,7 @@ The trace sits beside the run output directories rather than inside one, so
 before each of the agent's tool calls:
 
 ```text
-workspace = btrfs subvolume <btrfs root>/ae_workspace_<case>_<rand>/workspace
+workspace = btrfs subvolume <btrfs root>/<rand>/<repository>
   -> broker started with --snapshot-subvolume / --snapshot-dir
   -> host asks for snapshot 0 (kind "initial") over the command socket
   -> agent runs; Claude Code's PreToolUse hook (matcher "*") runs
@@ -106,7 +130,7 @@ workspace = btrfs subvolume <btrfs root>/ae_workspace_<case>_<rand>/workspace
   Each snapshot is written to `workdir_snapshots.jsonl` in the trace before
   its requester is answered.
 - The hook script and its settings are written to `<tmp root>/tool-hooks` and
-  mounted read-only at `/run/aebench-hooks`, outside the writable support
+  mounted read-only at `/run/agent-hooks`, outside the writable support
   directory. The container has no `CAP_SYS_ADMIN`, so the agent cannot remount
   it to edit or remove the hook, even with sudo.
 - The hook blocks the tool until its snapshot exists, and fails closed: when
@@ -155,7 +179,8 @@ The oracle still runs after the agent exits with a nonzero status or reaches its
 
 AEBench creates a temporary support directory for each run outside the artifact
 workspace. It copies the selected subscription credential into this directory
-with file mode `0600`. Docker runs mount the directory into the agent container.
+with file mode `0600`. Docker runs mount the directory into the agent container
+at `/run/agent`.
 AEBench deletes the directory after the agent exits and before it saves the
 container image. The original credential remains unchanged. The agent can read
 the copied credential and can run commands without approval. Use a credential
