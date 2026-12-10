@@ -25,7 +25,7 @@ from models import (
 )
 from project_config import load_project_config
 from runtime.case_runner import _CaseRunner, run_case
-from runtime.monitoring import REAL_SHELL_PATH
+from runtime.monitors.aeshell.recorder import REAL_SHELL_PATH
 
 _FIXTURE = Path(__file__).parent / "mock-case" / "fixture"
 

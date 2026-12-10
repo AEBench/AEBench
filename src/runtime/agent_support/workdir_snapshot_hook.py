@@ -20,7 +20,7 @@ import sys
 
 SOCKET_PATH = "/run/cmd/command.sock"
 TIMEOUT_SECONDS = 300.0
-# The broker's frame types (shim/src/monitor.py).
+# The broker's frame types (monitors/aeshell/broker.py).
 WORKDIR_SNAPSHOT = 6
 WORKDIR_SNAPSHOT_DONE = 7
 HEADER = struct.Struct(">IB")

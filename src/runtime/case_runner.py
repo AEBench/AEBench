@@ -58,15 +58,12 @@ from .agent_runner import (
 from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secrets
 from .backend import BenchRuntime, get_runtime
 from .cases import task_from_case
-from .monitoring import (
+from .monitors.aeshell.recorder import (
 	COMMAND_SOCKET_BASENAME,
 	REAL_SHELL_PATH,
 	RUNTIME_SOCKET_DIR,
 	BrokerProcess,
 	WorkdirSnapshotTarget,
-	capture_final_workspace,
-	check_system_files,
-	check_tracked_files,
 	install_shim,
 	verify_monitoring,
 )
@@ -89,6 +86,7 @@ from .workspace import (
 	cleanup_workspace,
 	create_workspace,
 )
+from .workspace_capture import capture_final_workspace, check_system_files, check_tracked_files
 
 logger = logging.getLogger(__name__)
 

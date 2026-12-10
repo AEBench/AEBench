@@ -72,6 +72,10 @@ start the broker on a per-run unix socket   (before the container exists)
   -> stop the broker   (before the container stops)
 ```
 
+This is the aeshell monitor, in `src/runtime/monitors/aeshell/`: `recorder.py`
+runs on the host and starts the broker (`broker.py`), and `shim/` is the
+`aeshell` crate that the agent image builds.
+
 The shim ships in the image but dormant, so `aebench case run` is unaffected
 and both commands use the same image. The broker runs on the host: only the
 socket directory is exposed to the container, and the trace is never mounted.
@@ -122,6 +126,12 @@ workspace = btrfs subvolume <btrfs root>/<rand>/<repository>
      (kind "final"), then exits (status 3 if it failed; SIGKILL after 330s)
 ```
 
+Workdir snapshots are a feature of the aeshell monitor: Claude Code's
+PreToolUse hook asks the aeshell broker for each snapshot over the command
+socket. Each snapshot is therefore tied to the tool call that follows it, and
+comparing it with the next one shows that call's side effects, including those
+of the commands it ran.
+
 - The snapshot request shares the shim's socket; the broker dispatches each
   connection on its first frame. The hook sends the tool call's metadata only,
   never its input; the broker records the request as it arrives.
@@ -161,9 +171,9 @@ Read the trace as a record of shell invocations, not of every command:
   the original bash back itself, or delete the preserved copy -- which would
   leave the snapshot without a working shell. Nothing currently checks for
   this.
-- **The file-effects monitor walks the workspace** before and after every
-  command. On a large artifact tree it reports `skipped` after spending its
-  budget, so treat its absence as normal.
+- **The broker's file-snapshot probe walks the workspace** before and after
+  every command. On a large artifact tree it reports `skipped` after spending
+  its budget, so treat its absence as normal.
 
 ## Oracle scoring
 

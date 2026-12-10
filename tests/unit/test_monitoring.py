@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import signal
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Mapping
 
 import pytest
 
-from runtime import monitoring
-from runtime.monitoring import (
+from runtime.monitors.aeshell import recorder
+from runtime.monitors.aeshell.recorder import (
+	BROKER_SCRIPT,
 	MAX_SOCKET_PATH_BYTES,
 	PROBE_SENTINEL,
 	REAL_SHELL_PATH,
@@ -20,6 +22,11 @@ from runtime.monitoring import (
 	install_shim,
 	verify_monitoring,
 )
+
+if sys.version_info >= (3, 11):
+	import tomllib
+else:  # pragma: no cover
+	import tomli as tomllib
 
 
 class FakeRuntime:
@@ -103,7 +110,7 @@ def test_a_start_that_fails_to_spawn_leaves_nothing_behind(
 	def refuse(*_args: object, **_kwargs: object) -> None:
 		raise OSError("fork failed")
 
-	monkeypatch.setattr(monitoring.subprocess, "Popen", refuse)
+	monkeypatch.setattr(recorder.subprocess, "Popen", refuse)
 	with tempfile.TemporaryDirectory(prefix="aebench-test-", dir="/tmp") as socket_root:
 		broker = BrokerProcess(
 			trace_dir=tmp_path / "trace",
@@ -134,7 +141,7 @@ class FakeProcess:
 
 	def wait(self, timeout: float | None = None) -> int:
 		if self.hangs and not self.killed:
-			raise subprocess.TimeoutExpired("monitor.py", timeout or 0)
+			raise subprocess.TimeoutExpired("broker.py", timeout or 0)
 		self.waited = True
 		return -9 if self.killed else self.status
 
@@ -196,7 +203,7 @@ def test_verify_probes_as_the_agent_user(tmp_path: Path) -> None:
 def test_verify_fails_when_the_shim_never_reaches_the_broker(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monkeypatch.setattr(monitoring, "_PROBE_RECORD_TIMEOUT_SECONDS", 0.2)
+	monkeypatch.setattr(recorder, "_PROBE_RECORD_TIMEOUT_SECONDS", 0.2)
 	broker = BrokerProcess(trace_dir=tmp_path, workspace_dir=tmp_path, socket_root=tmp_path)
 	# A working shell, but nothing arrives: a wrong mount or unreachable socket.
 	runtime = FakeRuntime(stdout=f"{PROBE_SENTINEL}\n")
@@ -222,11 +229,29 @@ def test_command_count_is_zero_before_the_broker_writes_anything(tmp_path: Path)
 	assert broker.command_count() == 0
 
 
+def test_the_aeshell_monitor_ships_from_the_monitors_package() -> None:
+	# The runner starts the broker from the installed package, and the agent
+	# image builds the shim from the crate beside it.
+	root = Path(__file__).resolve().parents[2]
+	aeshell = root / "src" / "runtime" / "monitors" / "aeshell"
+	pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+	package_data = pyproject["tool"]["setuptools"]["package-data"]["runtime"]
+	assert BROKER_SCRIPT.resolve() == aeshell / "broker.py"
+	assert BROKER_SCRIPT.is_file() and "monitors/aeshell/broker.py" in package_data
+	assert (aeshell / "__init__.py").is_file()
+	assert (aeshell / "shim" / "Cargo.toml").is_file()
+	assert (aeshell / "shim" / "src" / "main.rs").is_file()
+	dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+	builder = dockerfile.split(" AS shim-builder", 1)[1].split("\nFROM ", 1)[0]
+	assert "COPY src/runtime/monitors/aeshell/shim ./" in builder
+	assert not (root / "src" / "runtime" / "monitoring.py").exists()
+
+
 def test_the_runtime_doc_names_the_broker_s_snapshot_frame_numbers() -> None:
 	# docs/architecture/runtime.md shows the frames the snapshot hook exchanges.
 	doc = (Path(__file__).resolve().parents[2] / "docs/architecture/runtime.md").read_text(
 		encoding="utf-8"
 	)
 
-	assert f"frame {monitoring.WORKDIR_SNAPSHOT_FRAME} WORKDIR_SNAPSHOT " in doc
-	assert f"frame {monitoring.WORKDIR_SNAPSHOT_DONE_FRAME} WORKDIR_SNAPSHOT_DONE " in doc
+	assert f"frame {recorder.WORKDIR_SNAPSHOT_FRAME} WORKDIR_SNAPSHOT " in doc
+	assert f"frame {recorder.WORKDIR_SNAPSHOT_DONE_FRAME} WORKDIR_SNAPSHOT_DONE " in doc

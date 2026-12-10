@@ -1,4 +1,4 @@
-"""The broker supervisor driving the real monitor.py over a unix socket.
+"""The broker supervisor driving the real broker.py over a unix socket.
 
 No Docker and no Rust binary: a Python client speaks the shim's wire protocol,
 so this exercises the supervisor and the broker exactly as a run would.
@@ -20,7 +20,8 @@ from types import ModuleType
 
 import pytest
 
-from runtime.monitoring import BROKER_SCRIPT, BrokerProcess, write_tracked_files
+from runtime.monitors.aeshell.recorder import BROKER_SCRIPT, BrokerProcess
+from runtime.workspace_capture import write_tracked_files
 
 pytestmark = pytest.mark.sanity
 
@@ -1066,8 +1067,8 @@ def test_a_folder_holding_a_tracked_file_is_never_summarised(tmp_path: Path) -> 
 	assert snapshot["truncated"] is True
 
 
-def _load_monitor() -> ModuleType:
-	spec = importlib.util.spec_from_file_location("aeshell_monitor", BROKER_SCRIPT)
+def _load_broker() -> ModuleType:
+	spec = importlib.util.spec_from_file_location("aeshell_broker", BROKER_SCRIPT)
 	assert spec is not None and spec.loader is not None
 	module = importlib.util.module_from_spec(spec)
 	spec.loader.exec_module(module)
@@ -1077,15 +1078,15 @@ def _load_monitor() -> ModuleType:
 def test_a_too_large_untracked_walk_keeps_the_tracked_changes(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monitor = _load_monitor()
-	monkeypatch.setattr(monitor, "MAX_UNTRACKED_FILES", 50)
+	broker_module = _load_broker()
+	monkeypatch.setattr(broker_module, "MAX_UNTRACKED_FILES", 50)
 	workspace = tmp_path / "workspace"
 	workspace.mkdir()
 	(workspace / "run.sh").write_bytes(b"echo\n")
 	trace = tmp_path / "trace"
 	trace.mkdir()
-	snapshot = monitor.FileSnapshot(workspace, write_tracked_files(workspace, trace))
-	ctx = monitor.CommandContext({}, str(trace), "run")
+	snapshot = broker_module.FileSnapshot(workspace, write_tracked_files(workspace, trace))
+	ctx = broker_module.CommandContext({}, str(trace), "run")
 
 	snapshot.before_command(ctx)
 	(workspace / "run.sh").write_bytes(b"echo faked\n")

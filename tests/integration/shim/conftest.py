@@ -18,7 +18,7 @@ import pytest
 from .fake_broker import FakeBroker
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SHIM_DIR = _REPO_ROOT / "src" / "runtime" / "shim"
+_SHIM_DIR = _REPO_ROOT / "src" / "runtime" / "monitors" / "aeshell" / "shim"
 _BINARY = _SHIM_DIR / "target" / "release" / "aeshell"
 
 #: The shell the shim execs. Recorded so a test can tell it apart from argv[0].
