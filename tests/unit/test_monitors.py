@@ -110,7 +110,9 @@ def test_command_monitoring_turns_on_shell_monitor_then_file_events_then_workspa
 	assert shell_monitor.trace_dir.parent == (tmp_path / "runs" / "demo" / "monitor").resolve()
 	assert file_events.trace_dir == workspace.trace_dir == shell_monitor.trace_dir
 	assert workspace.workspace == shell_monitor.broker.workspace_dir
-	assert shell_monitor.broker.workspace_dir == tmp_path / "ae_workspace_demo" / "workspace" / "repo"
+	assert (
+		shell_monitor.broker.workspace_dir == tmp_path / "ae_workspace_demo" / "workspace" / "repo"
+	)
 	assert shell_monitor.broker.workdir_snapshots is None
 	assert file_events.mode == "filtered"
 	assert file_events.build_log == tmp_path / "infra.log"
