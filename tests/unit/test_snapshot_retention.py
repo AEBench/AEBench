@@ -132,7 +132,7 @@ def test_successful_snapshot_is_kept_by_default(monkeypatch: pytest.MonkeyPatch)
 	tag = runtime.snapshot(session)  # type: ignore[arg-type]
 	runtime.cleanup(session)  # type: ignore[arg-type]
 
-	# The container is still removed; the committed image is not.
+	# The container is still removed. The committed image is kept.
 	assert [cmd for cmd, _ in calls] == [
 		["docker", "commit", "container-id", tag],
 		["docker", "rm", "-f", "container-id"],
@@ -149,7 +149,7 @@ def test_deleting_the_image_removes_the_committed_snapshot(
 ) -> None:
 	calls = _fake_docker(monkeypatch)
 	runtime = _stopped_container()
-	# What --delete-image applies to the case's runtime configuration.
+	# What --delete-image applies to the task's runtime configuration.
 	session = _session(
 		RuntimeConfig(
 			mode="docker", keep_committed_snapshot=False, include_workspace_in_snapshot=False

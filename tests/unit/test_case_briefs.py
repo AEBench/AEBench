@@ -1,4 +1,4 @@
-"""Case briefs state the paper's claim, the outputs and their variation, never the grader."""
+"""Task briefs state the paper's claim, the outputs and their variation, and never name the grader."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ FORBIDDEN = {
 ALLOWED_PHRASES = {
 	# The paper's own claim.
 	("eurosys24_decarbonization_potential", "claim"): ("at least as much carbon",),
-	# Briefs the 2026-11-30 rewrite left unchanged; revisit when they are rewritten.
+	# Briefs the 2026-11-30 rewrite left unchanged. Revisit them when they are rewritten.
 	("sosp23_acto", "claim"): (
 		"reproduce the reference output tables",
 		"test-oracle behavior",

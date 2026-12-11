@@ -1,4 +1,4 @@
-"""Artifact build oracle (always passes)"""
+"""Artifact build oracle, which always passes."""
 
 from typing import Sequence
 

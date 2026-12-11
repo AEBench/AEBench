@@ -1,4 +1,4 @@
-"""Environment setup oracle (always passes)."""
+"""Environment setup oracle, which always passes."""
 
 from typing import Sequence
 

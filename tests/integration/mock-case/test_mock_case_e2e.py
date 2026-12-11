@@ -1,4 +1,4 @@
-"""End-to-end mock artifact case test."""
+"""End-to-end test of the mock artifact task."""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 """What the shim reports about the process around the command.
 
-These tests run the shim with stdio and parents of their own choosing, so they
-start it directly rather than through ``run_shim``.
+These tests run the shim with stdio and parents of their own choosing, so they start it directly and
+do not use run_shim.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def _run(
 	stdout: int | IO[Any] = subprocess.PIPE,
 	stderr: int | IO[Any] = subprocess.PIPE,
 ) -> int:
-	"""Runs the shim against ``broker`` and returns its exit status."""
+	"""Runs the shim against broker and returns its exit status."""
 	env = {
 		"PATH": _clean_path(),
 		"HOME": os.environ.get("HOME", "/tmp"),
@@ -95,7 +95,7 @@ def test_the_shim_clock_brackets_the_command(cush: Path, broker: FakeBroker) -> 
 def test_a_nested_shell_reports_the_outer_cush_among_its_ancestors(
 	cush: Path, broker: FakeBroker
 ) -> None:
-	# The trailing `true` stops bash from exec'ing the inner shim in place.
+	# The trailing true keeps bash from replacing itself with the inner shim through exec.
 	assert _run(cush, broker, ["-c", f"{cush} -c true; true"]) == 0
 
 	outer = broker.wait_for_session(0).command_info
@@ -132,7 +132,7 @@ def test_a_subreaper_cush_reports_what_its_command_left_running(cush: Path, tmp_
 		end = broker.wait_for_session().end
 	assert end is not None
 	(orphan,) = end["orphans"]
-	# Listed at once, so the forked job may not have exec'd sleep yet.
+	# Listed right away, so the forked job may still be bash or nohup and not sleep yet.
 	assert orphan["pname"] in {"bash", "nohup", "sleep"}
 	assert orphan["start_ticks"] > 0
 	assert orphan["still_running"] is True

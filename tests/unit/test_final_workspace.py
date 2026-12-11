@@ -1,4 +1,4 @@
-"""Saving the workspace the agent left: final.diff, final_files.json and an archive."""
+"""Saving the workspace the agent left, as final.diff, final_files.json and an archive."""
 
 from __future__ import annotations
 
@@ -99,8 +99,8 @@ def test_the_final_diff_reproduces_the_listed_hashes_on_a_clean_checkout(tmp_pat
 def test_a_file_git_checks_out_with_other_line_endings_counts_as_unchanged(
 	tmp_path: Path,
 ) -> None:
-	# Git stores these files with LF but checks them out with CRLF, so the
-	# bytes differ from the commit's although nobody changed them.
+	# Git stores these files with LF but checks them out with CRLF, so the bytes differ from the
+	# commit's although nobody changed them.
 	repo = tmp_path / "workspace"
 	repo.mkdir()
 	(repo / ".gitattributes").write_text("* text=auto\n", encoding="utf-8")

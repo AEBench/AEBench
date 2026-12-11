@@ -1,4 +1,4 @@
-"""The run metadata: written before the agent starts, never changed, and no secrets."""
+"""The run metadata is written before the agent starts, never changes, and holds no secrets."""
 
 from __future__ import annotations
 

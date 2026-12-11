@@ -1,8 +1,7 @@
 """The git metadata of a workspace checked out from the host's git cache.
 
-The agent can read the checkout's .git directory, so it must not point at the
-cache (whose path names the benchmark), while history, branches and objects
-stay usable by the artifact's own scripts.
+The agent can read the checkout's .git directory, so it must not point at the cache, whose path
+names the benchmark. History, branches and objects stay usable by the artifact's own scripts.
 """
 
 from __future__ import annotations
@@ -172,7 +171,7 @@ def test_origin_keeps_no_credentials_from_the_upstream_url(
 
 
 def test_the_checkout_is_the_workspace_itself(project: _Project) -> None:
-	"""The workspace directory may be a btrfs subvolume, so it is filled, not replaced."""
+	"""The workspace directory may be a btrfs subvolume, so it is filled in place and never replaced."""
 	task = RunConfig(
 		id="demo",
 		source=GitSource(url=str(project.upstream)),

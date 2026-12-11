@@ -32,8 +32,8 @@ for name, output in _FAKE_TOOLS.items():
 def _integration_env(monkeypatch: pytest.MonkeyPatch) -> None:
 	"""Puts src/ on PYTHONPATH and the stubs first on PATH, for integration tests only.
 
-	Setting them when this module was imported changed the environment of every
-	test in the session, so a unit test that runs the real ``node`` got the stub.
+	Setting them when this module was imported changed the environment of every test in the session,
+	so a unit test that runs the real node got the stub.
 	"""
 	entries = [e for e in os.environ.get("PYTHONPATH", "").split(os.pathsep) if e]
 	if _SRC_STR not in entries:

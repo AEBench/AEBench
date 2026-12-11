@@ -1,4 +1,4 @@
-"""Case bundle validation tests for upstream and local artifacts."""
+"""Task bundle validation tests for upstream and local artifacts."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def test_wasabi_oracle_phases_construct_current_checks(tmp_path: Path) -> None:
 
 
 def _case_with_upstream(tmp_path: Path, **upstream: str | bool) -> Path:
-	"""Copy wasabi without artifact/ and set the given upstream keys."""
+	"""Copies wasabi without artifact/ and sets the given upstream keys."""
 	case_dir = tmp_path / "case"
 	shutil.copytree(WASABI_CASE, case_dir, ignore=shutil.ignore_patterns("artifact", "__pycache__"))
 	manifest = case_dir / "case.toml"

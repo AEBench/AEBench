@@ -1,4 +1,4 @@
-"""Case manifest serialization tests."""
+"""Task manifest serialization tests."""
 
 from __future__ import annotations
 

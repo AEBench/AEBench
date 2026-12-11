@@ -1,5 +1,6 @@
-"""Tests that a monitored run records file events by default, next to the container,
-and always stops the recorder, with fakes for the container, broker and recorder."""
+"""Tests that a monitored run records file events by default next to the container and always stops the
+recorder, using fakes for the container, broker and recorder.
+"""
 
 from __future__ import annotations
 
@@ -188,7 +189,7 @@ def test_a_monitored_run_records_file_events_by_default(
 	# Started on the agent's container once it exists, before the probe shell runs.
 	assert fakes.before("container-start", "recorder-start:c0ffee")
 	assert fakes.before("recorder-start:c0ffee", "cush-probe")
-	# Stopped, then summarized from its own raw file; never linked to commands.jsonl.
+	# Stopped, then summarized from its own raw file, and never linked to commands.jsonl.
 	assert fakes.before("recorder-stop", "recorder-summary")
 	assert fakes.before("recorder-summary", "container-stop")
 	assert not [event for event in fakes.events if "link" in event]

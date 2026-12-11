@@ -63,8 +63,8 @@ def _image_context_sources() -> list[str]:
 
 
 def test_the_agent_image_copies_nothing_from_the_cupola_checkout() -> None:
-	# The final stage once copied pyproject.toml and uv.lock for a dependency
-	# sync nothing used; any file from the checkout can name the benchmark.
+	# The final stage once copied pyproject.toml and uv.lock for a dependency sync that nothing
+	# used. Any file from the checkout can name the benchmark.
 	assert _image_context_sources() == []
 
 
@@ -90,7 +90,7 @@ def test_the_shell_cush_paths_do_not_name_the_benchmark() -> None:
 
 
 def test_the_shell_cush_binary_strings_do_not_name_the_benchmark() -> None:
-	# The shim replaces /bin/bash, so `strings /bin/bash` shows every literal in it.
+	# The shim replaces /bin/bash, so strings /bin/bash shows every literal in it.
 	cush = _DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim"
 	for source in sorted((cush / "src").glob("*.rs")):
 		code = re.sub(r"^\s*//.*$", "", source.read_text(encoding="utf-8"), flags=re.MULTILINE)
@@ -102,8 +102,8 @@ def test_the_shell_cush_binary_strings_do_not_name_the_benchmark() -> None:
 
 
 def test_agent_scripts_copied_into_runs_do_not_name_the_benchmark() -> None:
-	# agent.sh is copied into every run and install.sh into the image build,
-	# where `docker history` shows the variables the install step sets.
+	# agent.sh is copied into every run and install.sh into the image build, where docker history
+	# shows the variables the install step sets.
 	agents = _DOCKERFILE.parent / "agents"
 	for script in sorted([*agents.glob("*/agent.sh"), *agents.glob("*/install.sh")]):
 		assert not identifying_names_in(script.read_text(encoding="utf-8")), script
@@ -156,8 +156,8 @@ def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
 
 
 def test_the_agent_image_does_not_create_a_readme_for_the_dependency_sync() -> None:
-	# A README written by a RUN step (to satisfy pyproject's readme field) would
-	# leave Cupola's description in a layer just as a COPY would.
+	# A README written by a RUN step to satisfy pyproject's readme field would leave Cupola's
+	# description in a layer, as a COPY would.
 	text = _DOCKERFILE.read_text(encoding="utf-8")
 
 	assert not re.search(r"README", "\n".join(_final_stage(_instructions(text))))

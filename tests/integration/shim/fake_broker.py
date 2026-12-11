@@ -1,21 +1,20 @@
-"""A fake command broker used to drive the real ``aeshell`` binary.
+"""A fake command broker that drives the real aeshell binary.
 
-The shim is the component under test, so these tests deliberately do not talk
-to ``broker.py``: a failure here must implicate the shim, never the real
-broker. This is the smallest server that speaks the shim's protocol correctly,
-records every frame it receives, and lets a test choose the verdict.
+The shim is under test, so these tests do not talk to broker.py. A failure here must point at the
+shim, never at the real broker. This is the smallest server that speaks the shim's protocol
+correctly. It records every message it receives and lets a test choose the verdict.
 
-Wire format, as implemented in ``src/runtime/monitors/aeshell/shim/src/main.rs``::
+Wire format, as implemented in src/runtime/monitors/aeshell/shim/src/main.rs::
 
-    u32 payload_length (big endian) | u8 frame_kind | payload
+	u32 payload_length (big endian) | u8 frame_kind | payload
 
 One shell invocation is one connection::
 
-    shim -> command_info
-         <- decision
-    shim -> started                (once the child is running)
-    shim -> stdout / stderr        (once, after the child has exited)
-    shim -> end
+	shim -> command_info
+		 <- decision
+	shim -> started                (once the child is running)
+	shim -> stdout / stderr        (once, after the child has exited)
+	shim -> end
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ FRAME_NAMES = {
 
 _HEADER = struct.Struct(">IB")
 
-#: How long a test waits for the shim to finish talking before giving up.
+#: How long a test waits for the shim to finish before giving up.
 DEFAULT_TIMEOUT = 30.0
 
 
@@ -56,12 +55,12 @@ class BrokerError(RuntimeError):
 
 
 def encode_frame(kind: int, payload: bytes) -> bytes:
-	"""Returns one wire frame carrying ``payload``."""
+	"""Returns one wire message carrying payload."""
 	return _HEADER.pack(len(payload), kind) + payload
 
 
 def _read_exactly(reader: IO[bytes], size: int) -> bytes | None:
-	"""Reads exactly ``size`` bytes, or ``None`` at a clean end of stream."""
+	"""Reads exactly size bytes, or returns None at a clean end of stream."""
 	data = bytearray()
 	while len(data) < size:
 		chunk = reader.read(size - len(data))
@@ -74,7 +73,7 @@ def _read_exactly(reader: IO[bytes], size: int) -> bytes | None:
 
 
 def read_frame(reader: IO[bytes]) -> tuple[int, bytes] | None:
-	"""Reads one frame, or ``None`` once the shim has closed the connection."""
+	"""Reads one message, or returns None once the shim has closed the connection."""
 	header = _read_exactly(reader, _HEADER.size)
 	if header is None:
 		return None
@@ -98,7 +97,7 @@ class Decision:
 	subreaper: bool = False
 
 	def payload(self) -> bytes:
-		"""Returns the JSON body of the ``decision`` frame."""
+		"""Returns the JSON body of the decision message."""
 		return json.dumps(
 			{
 				"command_id": self.command_id,
@@ -120,21 +119,21 @@ class Session:
 
 	@property
 	def kinds(self) -> list[int]:
-		"""Returns the frame kinds received, in order."""
+		"""Returns the message kinds received, in order."""
 		return [kind for kind, _ in self.frames]
 
 	@property
 	def kind_names(self) -> list[str]:
-		"""Returns the frame kinds received as names, in order."""
+		"""Returns the names of the message kinds received, in order."""
 		return [FRAME_NAMES[kind] for kind in self.kinds]
 
 	def payloads(self, kind: int) -> list[bytes]:
-		"""Returns every payload received for one frame kind."""
+		"""Returns every body received for one message kind."""
 		return [payload for received, payload in self.frames if received == kind]
 
 	@property
 	def command_info(self) -> dict[str, Any]:
-		"""Returns the decoded ``command_info`` body."""
+		"""Returns the decoded command_info body."""
 		payloads = self.payloads(COMMAND_INFO)
 		if not payloads:
 			raise BrokerError("no command_info frame was received")
@@ -143,17 +142,17 @@ class Session:
 
 	@property
 	def stdout(self) -> bytes:
-		"""Returns the captured stdout, concatenated across frames."""
+		"""Returns the captured stdout, joined across messages."""
 		return b"".join(self.payloads(STDOUT))
 
 	@property
 	def stderr(self) -> bytes:
-		"""Returns the captured stderr, concatenated across frames."""
+		"""Returns the captured stderr, joined across messages."""
 		return b"".join(self.payloads(STDERR))
 
 	@property
 	def started(self) -> dict[str, Any] | None:
-		"""Returns the decoded ``started`` body, or ``None`` if it never arrived."""
+		"""Returns the decoded started body, or None if it never arrived."""
 		payloads = self.payloads(STARTED)
 		if not payloads:
 			return None
@@ -162,7 +161,7 @@ class Session:
 
 	@property
 	def end(self) -> dict[str, Any] | None:
-		"""Returns the decoded ``end`` body, or ``None`` if it never arrived."""
+		"""Returns the decoded end body, or None if it never arrived."""
 		payloads = self.payloads(END)
 		if not payloads:
 			return None
@@ -173,13 +172,12 @@ class Session:
 class FakeBroker:
 	"""A broker that listens on a unix socket and records what the shim says.
 
-	It is started before it is handed to a test, so the socket already exists
-	and no readiness sleep is needed. Every connection is served on its own
-	thread, the way a real broker serves nested shells.
+	It is started before a test gets it, so the socket already exists and no readiness sleep is
+	needed. Each connection is served on its own thread, the way a real broker serves nested shells.
 	"""
 
 	def __init__(self, socket_path: Path, decision: Decision | None = None) -> None:
-		"""Prepares a broker that will listen on ``socket_path``."""
+		"""Prepares a broker that will listen on socket_path."""
 		self.socket_path = socket_path
 		self.decision = decision or Decision()
 		self._server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -190,7 +188,7 @@ class FakeBroker:
 		self._stopping = False
 
 	def start(self) -> "FakeBroker":
-		"""Binds, listens, and begins accepting. Returns once the socket exists."""
+		"""Binds, listens and starts accepting. Returns once the socket exists."""
 		self.socket_path.parent.mkdir(parents=True, exist_ok=True)
 		self._server.bind(str(self.socket_path))
 		self._server.listen(16)
@@ -215,7 +213,7 @@ class FakeBroker:
 			return list(self._sessions)
 
 	def wait_for_session(self, index: int = 0, timeout: float = DEFAULT_TIMEOUT) -> Session:
-		"""Waits for connection ``index`` to arrive and finish, then returns it."""
+		"""Waits for connection index to arrive and finish, then returns it."""
 		deadline = timeout
 		with self._condition:
 			while len(self._sessions) <= index:
