@@ -1,8 +1,8 @@
 """The shim and broker against a real container and the real Rust binary.
 
-Skipped unless the agent image is built. This is the only test that proves the
-pieces fit: the binary runs under the image's glibc, the socket survives the
-bind mount, and the container's unprivileged agent can reach it.
+Skipped unless the agent image is built. This is the only test that proves the pieces fit. The
+binary runs under the image's glibc, the socket survives the bind mount, and the container's
+unprivileged agent can reach it.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def _require_docker_image() -> None:
 
 
 def _records(broker: BrokerProcess) -> list[dict[str, Any]]:
-	"""The end records; each command also has a start line."""
+	"""The end records. Each command also has a start line."""
 	if not broker.trace_path.is_file():
 		return []
 	lines = [
@@ -96,7 +96,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 	try:
 		runtime.prepare(session)  # type: ignore[arg-type]
 
-		# Dormant until installed: `cupola case run` must see a stock image.
+		# Dormant until installed. cupola case run must see a stock image.
 		before = runtime.run_process(["bash", "-c", "echo $BASH_VERSION"])
 		assert before.returncode == 0 and before.stdout.strip()
 		assert broker.command_count() == 0
@@ -109,7 +109,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 		assert probe[0]["argv"][0] == "/bin/bash"
 		assert probe[0]["exit_code"] == 0
 
-		# The shim is transparent: status, stdout and stdin all pass through.
+		# The shim is transparent. Status, stdout and stdin all pass through.
 		result = runtime.run_process(
 			[
 				"runuser",
@@ -132,8 +132,8 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 		captured = broker.trace_dir / record["stdout"]["path"]
 		assert captured.read_bytes() == b"out\n"
 
-		# A shell started by another process is monitored too, which is what
-		# makes make recipes and shebang scripts visible.
+		# A shell started by another process is monitored too, which makes make recipes and shebang
+		# scripts visible.
 		nested = runtime.run_process(
 			["runuser", "--user", "agent", "--", "/bin/bash", "-c", "bash -c 'exit 5'"]
 		)
@@ -149,12 +149,11 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 
 
 def test_the_cush_runs_unmonitored_with_no_socket_at_all(tmp_path: Path) -> None:
-	"""Fail-open is the shim's core promise, and it is why the shell is never restored.
+	"""With no socket the shim runs the command unmonitored, which is why the shell is never restored.
 
-	The container started from the committed snapshot -- the one the oracle
-	scores -- has no socket mounted anywhere, exactly as here. Its `bash -c`
-	checks run through the shim and behave normally, so putting the real shell
-	back before committing would buy nothing.
+	The container started from the committed snapshot, the one the oracle scores, has no socket
+	mounted anywhere, exactly as here. Its bash -c checks run through the shim and behave normally,
+	so putting the real shell back before committing would gain nothing.
 	"""
 	_require_docker_image()
 

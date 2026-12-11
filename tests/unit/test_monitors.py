@@ -1,5 +1,6 @@
-"""Tests of the interface the case runner drives every monitor through, and of which
-monitors a run's options turn on."""
+"""Tests of the interface the case runner drives every monitor through, and of which monitors a run's
+options turn on.
+"""
 
 from __future__ import annotations
 
@@ -74,7 +75,7 @@ def test_a_monitor_must_define_its_whole_lifecycle() -> None:
 
 
 def _runner(tmp_path: Path, command: str, *flags: str) -> _CaseRunner:
-	"""A runner past workspace setup, with the options the CLI gives `case <command>`."""
+	"""A runner past workspace setup, with the options the CLI gives case <command>."""
 	args = ["task", command, "demo", "--agent", "claude", "--model", "m", *flags]
 	runner = _CaseRunner(
 		SimpleNamespace(settings=SimpleNamespace(command_socket_root=tmp_path / "sockets")),
@@ -120,7 +121,7 @@ def test_command_monitoring_turns_on_shell_monitor_then_file_events_then_workspa
 
 @pytest.mark.parametrize("mode", ["all", "off"])
 def test_the_file_events_mode_reaches_the_file_events_monitor(tmp_path: Path, mode: str) -> None:
-	# With off it records nothing, and reports itself disabled.
+	# With off it records nothing and reports itself disabled.
 	_shell_monitor, file_events, _workspace = _runner(
 		tmp_path, "monitor", "--file-events", mode
 	)._select_monitors()

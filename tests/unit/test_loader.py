@@ -1,4 +1,4 @@
-"""Case bundle loading and validation tests."""
+"""Task bundle loading and validation tests."""
 
 from __future__ import annotations
 

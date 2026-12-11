@@ -1,4 +1,4 @@
-"""Experiment runs oracle (always passes)."""
+"""Experiment runs oracle, which always passes."""
 
 from typing import Sequence
 

@@ -634,8 +634,8 @@ def test_unknown_agents_get_a_raw_log_view(tmp_path: Path) -> None:
 
 
 def test_export_never_runs_a_converter_named_in_the_run_record(tmp_path: Path) -> None:
-	# run_result.json sits in a directory the agent could write to, so a program it
-	# names must never run on the host.
+	# run_result.json sits in a directory the agent could write to, so a program it names must never
+	# run on the host.
 	ran = tmp_path / "converter-ran"
 	converter = tmp_path / "trace.py"
 	converter.write_text(

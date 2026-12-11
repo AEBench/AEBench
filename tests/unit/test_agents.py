@@ -208,7 +208,7 @@ def test_file_uses_the_first_candidate_whose_variables_are_set(tmp_path: Path) -
 	assert resolve_files(agent, environ={"HOME_DIR": str(home)}) == [
 		(home / "auth.json", "cfg/auth.json")
 	]
-	# A set override is used even when it is wrong, rather than silently skipped.
+	# A set override is used even when it is wrong, and is never silently skipped.
 	with pytest.raises(AgentConfigError, match="nope.json.*log in"):
 		resolve_files(
 			agent, environ={"OVERRIDE": str(tmp_path / "nope.json"), "HOME_DIR": str(home)}

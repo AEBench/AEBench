@@ -1,4 +1,4 @@
-"""Benchmark prep oracle (always passes)."""
+"""Benchmark prep oracle, which always passes."""
 
 from typing import Sequence
 

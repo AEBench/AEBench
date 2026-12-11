@@ -1,8 +1,7 @@
 """Fixtures for the aeshell integration tests.
 
-The binary under test is built once per session. Every test drives it as a real
-subprocess, exactly as an agent would, so nothing here reaches into the shim's
-internals.
+The binary under test is built once per session. Every test runs it as a real subprocess, exactly as
+an agent would, so nothing here reaches into the shim's internals.
 """
 
 from __future__ import annotations
@@ -24,15 +23,15 @@ _BINARY = _CUSH_DIR / "target" / "release" / "cush"
 #: The shell the shim execs. Recorded so a test can tell it apart from argv[0].
 REAL_SHELL = "/bin/bash"
 
-#: Sentinel meaning "point the shim at the broker this test is using".
+#: Default socket_path value that points the shim at the broker this test uses.
 _BROKER_SOCKET: Any = object()
 
 
 def _clean_path() -> str:
-	"""Returns PATH without the .fakebin directory the integration suite injects.
+	"""Returns PATH without the .fakebin directory the integration suite adds.
 
-	That directory contains a stub ``cargo`` which prints a version and builds
-	nothing, so a build resolved through it would silently produce no binary.
+	That directory holds a stub cargo that prints a version and builds nothing, so a build run
+	through it would silently produce no binary.
 	"""
 	entries = [
 		entry
@@ -55,7 +54,7 @@ class CushRunner(Protocol):
 		socket_path: Any = _BROKER_SOCKET,
 		timeout: float = 60.0,
 	) -> subprocess.CompletedProcess[str]:
-		"""Runs ``aeshell`` with ``args``."""
+		"""Runs aeshell with args."""
 		...
 
 
@@ -94,10 +93,9 @@ def _broker(tmp_path: Path) -> Iterator[FakeBroker]:
 def _run_cush(cush: Path, broker: FakeBroker) -> CushRunner:
 	"""Returns a helper that runs the shim against the test's broker.
 
-	The environment is built from scratch rather than inherited, so a test only
-	ever sees variables it asked for. Pass ``socket_path=None`` to leave
-	``SHELL_WRAPPER_SOCKET`` unset, or a path of your own to point the shim
-	somewhere else.
+	The helper builds the environment from scratch, so a test only sees the variables it asked for.
+	Pass socket_path=None to leave SHELL_WRAPPER_SOCKET unset, or a path of your own to point the
+	shim somewhere else.
 	"""
 
 	def run(

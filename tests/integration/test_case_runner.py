@@ -107,8 +107,8 @@ def test_missing_agent_cli_fails_setup_before_the_agent_starts(tmp_path: Path) -
 	error = result.runtime_result.error or ""
 	assert "requires run-no-such-cli, which is not installed" in error
 	assert "requires run-no-such-cli" in (output_dir / "infra.log").read_text(encoding="utf-8")
-	# The check fails during setup, so the agent step never begins: its start
-	# and finish timestamps were never recorded, and agent.sh never ran.
+	# The check fails during setup, so the agent step never begins. Its start and finish timestamps
+	# were never recorded, and agent.sh never ran.
 	assert result.runtime_result.finished_at == result.runtime_result.started_at
 	runner_log = output_dir / "runner_output.log"
 	assert not runner_log.exists() or "started" not in runner_log.read_text(encoding="utf-8")
@@ -392,13 +392,12 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 def test_monitored_case_orders_the_broker_and_cush(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	"""Pins the ordering the monitoring layer depends on.
+	"""Checks the order the monitoring layer depends on.
 
-	The broker must bind before the container exists, or a shell can reach a
-	socket that is not listening. The shim must be installed and proved before
-	the agent runs, or a broken mount yields an empty trace and no error. The
-	broker must stop before the container does, so no command is left in
-	flight against a socket that is going away.
+	The broker must bind before the container exists, or a shell can reach a socket that is not
+	listening. The shim must be installed and tested before the agent runs, or a broken mount yields
+	an empty trace and no error. The broker must stop before the container does, so no command is
+	left running against a socket that is going away.
 	"""
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
@@ -546,7 +545,7 @@ def test_monitored_case_orders_the_broker_and_cush(
 		"audit",
 		"cleanup",
 	]
-	# Cupola's own shells bypass the shim; the agent's do not.
+	# Cupola's own shells bypass the shim. The agent's shells do not.
 	assert captured["shell_path"] == REAL_SHELL_PATH
 
 	monitor = result.runtime_result.command_monitor
@@ -554,7 +553,7 @@ def test_monitored_case_orders_the_broker_and_cush(
 	assert monitor.command_count == 7
 	# Commands still running when the broker stopped, flushed from the trace.
 	assert monitor.in_flight_at_stop == 2
-	# The trace lives in a per-case store keyed by a token, not in the run dir.
+	# The trace lives in a per-task store keyed by a token, outside the run directory.
 	trace_dir = Path(monitor.trace_path).parent
 	assert trace_dir.parent.name == "monitor"
 	assert trace_dir.name == monitor.run_token
@@ -569,8 +568,8 @@ def test_monitored_case_orders_the_broker_and_cush(
 
 
 def test_monitoring_requires_docker(tmp_path: Path) -> None:
-	# The fixture case runs locally; monitoring it would mean replacing the
-	# shell on the developer's own machine.
+	# The fixture task runs locally. Monitoring it would replace the shell on the developer's own
+	# machine.
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
 	state = load_project_config(project)
@@ -591,8 +590,8 @@ def test_monitoring_requires_docker(tmp_path: Path) -> None:
 
 
 def test_workdir_snapshots_require_command_monitoring(tmp_path: Path) -> None:
-	# The snapshot hook asks the aeshell broker, which only a monitored run starts;
-	# the CLI offers --workdir-snapshots on case monitor alone.
+	# The snapshot hook asks the aeshell broker, which only a monitored run starts. The CLI offers
+	# --workdir-snapshots only on case monitor.
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
 	state = load_project_config(project)
@@ -673,7 +672,7 @@ def test_a_case_that_uses_docker_sees_a_workspace_path_that_does_not_name_the_ca
 
 	assert runner.error is None
 	assert runner.session is not None and runner.agent_support_dir is not None
-	# The agent's working directory is the host path, as the artifact was cloned.
+	# The agent's working directory is the host path the artifact was cloned to.
 	workspace = Path(runner.session.runtime_workspace)
 	assert workspace == runner.workspace == runner.workspace_root
 	assert (workspace / "README.md").is_file()

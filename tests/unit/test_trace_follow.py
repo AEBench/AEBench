@@ -308,7 +308,7 @@ def test_follow_latest_moves_to_a_newer_run_when_one_starts(
 	tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
 	monkeypatch.setenv("COLUMNS", "120")
-	# A run that stopped without a case result, e.g. after a crash.
+	# A run that stopped without a task result, such as after a crash.
 	_start_run(tmp_path, "case_a", "2026-11-24_09-00-00_000000", "stuck run")
 	thread, stop = _follow_latest_in_thread(tmp_path, monkeypatch)
 

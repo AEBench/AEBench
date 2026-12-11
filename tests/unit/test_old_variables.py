@@ -1,4 +1,4 @@
-"""Variables named for the old framework are ignored, and Cupola says which to set instead."""
+"""Variables named for the old framework are ignored, and Cupola names the variables to set."""
 
 from __future__ import annotations
 

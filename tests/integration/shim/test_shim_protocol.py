@@ -1,8 +1,7 @@
 """What the shim must report to the broker for one ordinary command.
 
-The command is ``cat``: it proves stdin reaches the child, that what the child
-wrote comes back to the agent unchanged, and that the broker is told about all
-of it.
+The command is cat. It shows that stdin reaches the child, that the child's output comes back to the
+agent unchanged, and that the broker is told about all of it.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ pytestmark = pytest.mark.cush
 
 STDIN_TEXT = "hello from stdin\n"
 
-#: Written into the child's environment to prove only names are reported.
+# Set in the child's environment to show that only names are reported.
 SECRET_NAME = "CUPOLA_TEST_SECRET"
 SECRET_VALUE = "sk-value-that-must-never-be-reported"
 
@@ -37,7 +36,7 @@ def test_cat_reports_every_expected_message(
 		env={SECRET_NAME: SECRET_VALUE},
 	)
 
-	# What the agent saw: stdin reached cat, its output came back untouched.
+	# What the agent saw. stdin reached cat, and its output came back untouched.
 	assert result.returncode == 0
 	assert result.stdout == STDIN_TEXT
 	assert result.stderr == ""
@@ -45,8 +44,7 @@ def test_cat_reports_every_expected_message(
 	session = broker.wait_for_session()
 	assert session.error is None
 
-	# The full conversation. cat writes nothing to stderr, and an empty stream
-	# is sent as no frame at all rather than an empty one.
+	# The full exchange. cat writes nothing to stderr, and an empty stream sends no message at all.
 	assert session.kind_names == ["command_info", "started", "stdout", "end"]
 
 	info = session.command_info

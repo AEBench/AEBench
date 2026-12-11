@@ -145,7 +145,7 @@ def test_recorder_stop_reports_incomplete_recordings(
 			recorder.stop(timeout=1)
 		assert raw.closed
 	assert calls == [["docker", "rm", "-f", "recorder"]]
-	# The trace is kept, followed by the lost-event line stop() always appends.
+	# The trace is kept, followed by the lost-event line stop always appends.
 	assert recorder.raw_path.read_text(encoding="utf-8") == (
 		"partial trace" + file_events.lost_line(recorder.log_path)
 	)
@@ -184,8 +184,8 @@ def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 
 
 def test_only_the_recorder_image_installs_bpftrace() -> None:
-	# The recorder runs next to the agent's container; a tracer inside the agent
-	# image is unused and tells the agent it may be traced.
+	# The recorder runs next to the agent's container. A tracer inside the agent image would go
+	# unused and tell the agent it may be traced.
 	root = Path(__file__).resolve().parents[2]
 	agent_image = (root / "Dockerfile").read_text(encoding="utf-8")
 	recorder_image = (file_events.ASSETS_DIR / "Dockerfile").read_text(encoding="utf-8")
@@ -309,7 +309,7 @@ def test_the_file_events_monitor_records_the_container_into_the_trace_dir(
 	assert recorder.kwargs["log_path"] == tmp_path / "trace" / file_events.LOG_BASENAME
 	assert recorder.kwargs["build_log"] == tmp_path / "infra.log"
 	assert recorder.kwargs["mode"] == "all"
-	# Stopped once, then summarized; abort after stop does nothing.
+	# Stopped once, then summarized. Calling abort after stop does nothing.
 	assert recorder.calls == ["start:c0ffee", "saw_exec", "stop", "summary"]
 	reported = monitor.report(_INFO)
 	assert reported is not None and reported.file_events is not None

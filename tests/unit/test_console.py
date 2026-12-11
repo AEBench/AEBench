@@ -58,7 +58,7 @@ def test_shell_runs_a_typed_command_and_shows_its_output(
 		assert app.query_one(console.CommandLine).text == ""
 		await _until(pilot, lambda: "[exit 3]" in _timeline(app))
 		lines = _timeline(app).splitlines()
-		# A leading "cupola" is dropped, and quotes group words as in a shell.
+		# A leading cupola is dropped, and quotes group words as in a shell.
 		assert lines[0].endswith("cupola   $ cupola task run 'my case'")
 		assert lines[1].endswith("cupola   args ['task', 'run', 'my case']")
 		assert lines[2].endswith("error    [exit 3]")
@@ -177,7 +177,7 @@ def test_status_line_counts_the_runs_commands_and_snapshots(tmp_path: Path) -> N
 	monitor = case_dir / "monitor" / "f1c69d40"
 	monitor.mkdir(parents=True)
 	(monitor / "trace_meta.json").write_text("{}")
-	# The monitor of an older run of the same case is not counted.
+	# The monitor of an older run of the same task is not counted.
 	(case_dir / "monitor" / "old").mkdir()
 	(case_dir / "monitor" / "old" / "trace_meta.json").write_text("{}")
 	os.utime(case_dir / "monitor" / "old" / "trace_meta.json", (0, 0))

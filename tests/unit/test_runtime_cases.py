@@ -98,7 +98,7 @@ def test_validate_and_runtime_agree_on_local_artifact(
 	upstream = ['source_type = "local"', 'path = "upstream"']
 	if mode is not None:
 		upstream.append(f'artifact_mode = "{mode.value}"')
-	# The fixture's [upstream] table is last, so replace it wholesale.
+	# The fixture's [upstream] table is last, so the test replaces the whole table.
 	text = text[: text.index("[upstream]")] + "\n".join(["[upstream]", *upstream]) + "\n"
 	manifest.write_text(text, encoding="utf-8")
 	artifact_dir = case_dir / "artifact"
