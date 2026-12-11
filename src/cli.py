@@ -31,7 +31,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 	case_run = case_sub.add_parser("run", help="Run one task.")
 	_add_run_options(case_run)
-	case_run.add_argument("case_ref", metavar="task")
+	case_run.add_argument("task_ref", metavar="task")
 	case_run.add_argument("--save-path", default=None)
 
 	case_monitor = case_sub.add_parser(
@@ -39,7 +39,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	)
 	_add_run_options(case_monitor)
 	_add_monitor_options(case_monitor)
-	case_monitor.add_argument("case_ref", metavar="task")
+	case_monitor.add_argument("task_ref", metavar="task")
 	case_monitor.add_argument("--save-path", default=None)
 	case_monitor.set_defaults(monitor_commands=True)
 
@@ -51,17 +51,17 @@ def _build_parser() -> argparse.ArgumentParser:
 	case_init.add_argument("--target-dir", default=None)
 
 	case_template = case_sub.add_parser("template", help="Write starter oracle templates.")
-	case_template.add_argument("case_ref", metavar="task")
+	case_template.add_argument("task_ref", metavar="task")
 	case_template.add_argument("--expected-output", default="results/output.txt")
 
 	case_validate = case_sub.add_parser("validate", help="Validate a task.")
-	case_validate.add_argument("case_ref", metavar="task")
+	case_validate.add_argument("task_ref", metavar="task")
 
 	_add_unavailable(case_sub, "export", "Export tasks to JSONL.", "task export")
 	_add_unavailable(case_sub, "summarize", "Summarize existing task outputs.", "task summarize")
 
 	case_oracle = case_sub.add_parser("oracle", help="Run oracle evaluation for a task.")
-	case_oracle.add_argument("case_ref", metavar="task")
+	case_oracle.add_argument("task_ref", metavar="task")
 	case_oracle.add_argument("--output-dir", default=None)
 	case_oracle.add_argument("--workspace-dir", default=None)
 	_add_oracle_options(case_oracle)
@@ -346,7 +346,7 @@ def _case_run(args: argparse.Namespace) -> int:
 	from runtime.case_runner import run_case
 
 	context = _build_context()
-	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
+	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
 	result = run_case(
 		context,
 		case_dir,
@@ -420,7 +420,7 @@ def _case_template(args: argparse.Namespace) -> int:
 	from evaluator.authoring import write_oracle_templates
 
 	context = _build_context()
-	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
+	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
 	write_oracle_templates(case_dir, expected_output_path=args.expected_output)
 	print(f"Wrote oracle templates: {case_dir / 'oracles'}")
 	return 0
@@ -430,7 +430,7 @@ def _case_validate(args: argparse.Namespace) -> int:
 	from evaluator.authoring.validate import validate_case_bundle
 
 	context = _build_context()
-	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
+	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
 	result = validate_case_bundle(case_dir)
 	if result.ok:
 		print(f"Task is valid: {case_dir}")
@@ -445,7 +445,7 @@ def _case_oracle(args: argparse.Namespace) -> int:
 	from models import RunResult
 
 	context = _build_context()
-	case_dir = resolve_case_ref(args.case_ref, project_state=context.project_state)
+	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
 	case = load_case_spec(case_dir)
 	output_dir = _optional_path(args.output_dir) or (case_dir / "output")
 	output_dir.mkdir(parents=True, exist_ok=True)
