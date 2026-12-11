@@ -190,7 +190,7 @@ Commands recorded: 148
 Requirements and caveats:
 
 - Rebuild the agent image first (`docker build -t agent-env:latest .`).
-  The image carries the shim; an older image fails the run with a message
+  The image carries the shell monitor; an older image fails the run with a message
   saying so rather than running unmonitored.
 - The task must use `runtime.mode = "docker"`.
 - A low command count is meaningful: the trace holds one record per shell

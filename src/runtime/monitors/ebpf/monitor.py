@@ -67,7 +67,7 @@ class FileEventsMonitor(Monitor):
 		self.info = FileEventsInfo(status="unavailable", reason=reason)
 
 	def verify(self, runtime: BenchRuntime) -> None:
-		# The aeshell monitor, verified before this one, ran its probe shell, so its exec should be
+		# The shell monitor, verified before this one, ran its probe shell, so its exec should be
 		# recorded.
 		if self._recorder is not None and not self._recorder.saw_exec():
 			logger.warning("the eBPF file recorder saw no exec of the monitoring probe")

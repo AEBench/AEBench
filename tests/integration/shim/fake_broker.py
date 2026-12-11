@@ -1,7 +1,9 @@
-"""A fake command broker that drives the real aeshell binary.
+"""A fake command broker that drives the real cush binary.
 
-The shim is under test, so these tests do not talk to broker.py. A failure here must point at the
-shim, never at the real broker. This is the smallest server that speaks the shim's protocol
+The shell monitor is under test, so these tests do not talk to broker.py. A failure here must point
+at the
+shell monitor, never at the real broker. This is the smallest server that speaks the shell
+monitor's protocol
 correctly. It records every message it receives and lets a test choose the verdict.
 
 Wire format, as implemented in src/runtime/monitors/aeshell/shim/src/main.rs::
@@ -10,11 +12,11 @@ Wire format, as implemented in src/runtime/monitors/aeshell/shim/src/main.rs::
 
 One shell invocation is one connection::
 
-	shim -> command_info
+	cush -> command_info
 		 <- decision
-	shim -> started                (once the child is running)
-	shim -> stdout / stderr        (once, after the child has exited)
-	shim -> end
+	cush -> started                (once the child is running)
+	cush -> stdout / stderr        (once, after the child has exited)
+	cush -> end
 """
 
 from __future__ import annotations
@@ -46,12 +48,12 @@ FRAME_NAMES = {
 
 _HEADER = struct.Struct(">IB")
 
-#: How long a test waits for the shim to finish before giving up.
+#: How long a test waits for the shell monitor to finish before giving up.
 DEFAULT_TIMEOUT = 30.0
 
 
 class BrokerError(RuntimeError):
-	"""Raised when the shim sends something the protocol does not allow."""
+	"""Raised when the shell monitor sends something the protocol does not allow."""
 
 
 def encode_frame(kind: int, payload: bytes) -> bytes:
@@ -73,7 +75,7 @@ def _read_exactly(reader: IO[bytes], size: int) -> bytes | None:
 
 
 def read_frame(reader: IO[bytes]) -> tuple[int, bytes] | None:
-	"""Reads one message, or returns None once the shim has closed the connection."""
+	"""Reads one message, or returns None once the shell monitor has closed the connection."""
 	header = _read_exactly(reader, _HEADER.size)
 	if header is None:
 		return None
@@ -111,7 +113,7 @@ class Decision:
 
 @dataclass
 class Session:
-	"""Everything one shim connection sent, in the order it arrived."""
+	"""Everything one shell monitor connection sent, in the order it arrived."""
 
 	frames: list[tuple[int, bytes]] = field(default_factory=list)
 	error: str | None = None
@@ -170,7 +172,7 @@ class Session:
 
 
 class FakeBroker:
-	"""A broker that listens on a unix socket and records what the shim says.
+	"""A broker that listens on a unix socket and records what the shell monitor says.
 
 	It is started before a test gets it, so the socket already exists and no readiness sleep is
 	needed. Each connection is served on its own thread, the way a real broker serves nested shells.

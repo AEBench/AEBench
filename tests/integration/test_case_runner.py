@@ -395,7 +395,8 @@ def test_monitored_case_orders_the_broker_and_cush(
 	"""Checks the order the monitoring layer depends on.
 
 	The broker must bind before the container exists, or a shell can reach a socket that is not
-	listening. The shim must be installed and tested before the agent runs, or a broken mount yields
+	listening. The shell monitor must be installed and tested before the agent runs, or a broken
+	mount yields
 	an empty trace and no error. The broker must stop before the container does, so no command is
 	left running against a socket that is going away.
 	"""
@@ -545,7 +546,7 @@ def test_monitored_case_orders_the_broker_and_cush(
 		"audit",
 		"cleanup",
 	]
-	# Cupola's own shells bypass the shim. The agent's shells do not.
+	# Cupola's own shells bypass the shell monitor. The agent's shells do not.
 	assert captured["shell_path"] == REAL_SHELL_PATH
 
 	monitor = result.runtime_result.command_monitor
@@ -590,7 +591,7 @@ def test_monitoring_requires_docker(tmp_path: Path) -> None:
 
 
 def test_workdir_snapshots_require_command_monitoring(tmp_path: Path) -> None:
-	# The snapshot hook asks the aeshell broker, which only a monitored run starts. The CLI offers
+	# The snapshot hook asks the command broker, which only a monitored run starts. The CLI offers
 	# --workdir-snapshots only on case monitor.
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)

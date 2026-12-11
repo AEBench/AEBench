@@ -1,4 +1,4 @@
-"""The shim and broker against a real container and the real Rust binary.
+"""The shell monitor and broker against a real container and the real Rust binary.
 
 Skipped unless the agent image is built. This is the only test that proves the pieces fit. The
 binary runs under the image's glibc, the socket survives the bind mount, and the container's
@@ -109,7 +109,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 		assert probe[0]["argv"][0] == "/bin/bash"
 		assert probe[0]["exit_code"] == 0
 
-		# The shim is transparent. Status, stdout and stdin all pass through.
+		# The shell monitor is transparent. Status, stdout and stdin all pass through.
 		result = runtime.run_process(
 			[
 				"runuser",
@@ -140,7 +140,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 		assert nested.returncode == 5
 		_wait_for_records(broker, 4)
 
-		# The shim stays in place for the snapshot, so the trace keeps growing
+		# The shell monitor stays in place for the snapshot, so the trace keeps growing
 		# for as long as the container lives.
 		assert broker.command_count() >= 4
 	finally:
@@ -149,10 +149,12 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 
 
 def test_the_cush_runs_unmonitored_with_no_socket_at_all(tmp_path: Path) -> None:
-	"""With no socket the shim runs the command unmonitored, which is why the shell is never restored.
+	"""With no socket the shell monitor runs the command unmonitored, which is why the shell is
+	never restored.
 
 	The container started from the committed snapshot, the one the oracle scores, has no socket
-	mounted anywhere, exactly as here. Its bash -c checks run through the shim and behave normally,
+	mounted anywhere, exactly as here. Its bash -c checks run through the shell monitor and behave
+	normally,
 	so putting the real shell back before committing would gain nothing.
 	"""
 	_require_docker_image()

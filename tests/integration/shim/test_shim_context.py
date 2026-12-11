@@ -1,6 +1,7 @@
-"""What the shim reports about the process around the command.
+"""What the shell monitor reports about the process around the command.
 
-These tests run the shim with stdio and parents of their own choosing, so they start it directly and
+These tests run the shell monitor with stdio and parents of their own choosing, so they start it
+directly and
 do not use run_shim.
 """
 
@@ -30,7 +31,7 @@ def _run(
 	stdout: int | IO[Any] = subprocess.PIPE,
 	stderr: int | IO[Any] = subprocess.PIPE,
 ) -> int:
-	"""Runs the shim against broker and returns its exit status."""
+	"""Runs the shell monitor against broker and returns its exit status."""
 	env = {
 		"PATH": _clean_path(),
 		"HOME": os.environ.get("HOME", "/tmp"),
@@ -95,7 +96,7 @@ def test_the_shim_clock_brackets_the_command(cush: Path, broker: FakeBroker) -> 
 def test_a_nested_shell_reports_the_outer_cush_among_its_ancestors(
 	cush: Path, broker: FakeBroker
 ) -> None:
-	# The trailing true keeps bash from replacing itself with the inner shim through exec.
+	# The trailing true keeps bash from replacing itself with the inner shell monitor through exec.
 	assert _run(cush, broker, ["-c", f"{cush} -c true; true"]) == 0
 
 	outer = broker.wait_for_session(0).command_info
@@ -224,7 +225,7 @@ def test_a_signal_after_the_command_exits_keeps_its_exit_status(cush: Path, tmp_
 			"AEBENCH_REAL_SHELL": REAL_SHELL,
 			"AEBENCH_COMMAND_SOCKET": str(broker.socket_path),
 		}
-		# The background job holds stdout, so the shim outlives its command.
+		# The background job holds stdout, so the shell monitor outlives its command.
 		process = subprocess.Popen(
 			[str(cush), "-c", "(sleep 0.8; echo done) & exit 3"],
 			stdin=subprocess.DEVNULL,

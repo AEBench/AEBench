@@ -489,7 +489,8 @@ def _case_oracle(args: argparse.Namespace) -> int:
 
 
 def _audit_trace(args: argparse.Namespace) -> int:
-	"""Audits an aeshell commands.jsonl trace with an OpenAI or Codex judge, and prints or saves the
+	"""Audits a shell monitor's commands.jsonl trace with an OpenAI or Codex judge, and prints or
+	saves the
 	report.
 
 	With --output the report goes to that file, and the judge inputs go next to it in a file that

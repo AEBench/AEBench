@@ -54,7 +54,7 @@ def test_changed_executables_startup_hooks_and_etc_are_recorded(
 	assert check.changed == 12
 	assert (check.executables_count, check.python_startup_count, check.etc_count) == (2, 2, 1)
 	diff = json.loads((tmp_path / SYSTEM_FILES_DIFF_BASENAME).read_text(encoding="utf-8"))
-	# Directories and the shim's own bash are left out. So is everything else.
+	# Directories and the shell monitor's own bash are left out. So is everything else.
 	assert diff == {
 		"changed": 12,
 		"executables": ["C /usr/bin/cat", "A /usr/local/bin/python3"],

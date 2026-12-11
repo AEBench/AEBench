@@ -614,8 +614,10 @@ def test_docker_run_mounts_the_tool_hooks_read_only(tmp_path: Path) -> None:
 def test_agent_shell_command_can_bypass_the_cush() -> None:
 	"""Under monitoring the harness runs on the preserved real bash.
 
-	Its outer shell carries the agent's whole transcript through a pipe, and the shim buffers a
-	command's output until the command ends. Routing it through the shim would hold the entire run's
+	Its outer shell carries the agent's whole transcript through a pipe, and the shell monitor
+	buffers a
+	command's output until the command ends. Routing it through the shell monitor would hold the
+	entire run's
 	output in container RAM, and would record Cupola's own two shells as if the agent had run them.
 	"""
 	real_shell = "/usr/lib/shell-wrapper/bash.real"
@@ -628,7 +630,7 @@ def test_agent_shell_command_can_bypass_the_cush() -> None:
 	assert f'-- {real_shell} "$AGENT_SUPPORT_DIR"/support/entry.sh' in command[-1]
 	assert "-- bash " not in command[-1]
 	# The entry script sources agent.sh in that same shell, so agent.sh never runs on /bin/bash,
-	# which is the shim.
+	# which is the shell monitor.
 	entry = (Path(agent_runner.__file__).with_name("agent_support") / "entry.sh").read_text()
 	assert '\n. "$AGENT_DIR/agent.sh"\n' in entry
 
