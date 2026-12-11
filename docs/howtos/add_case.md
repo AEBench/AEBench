@@ -1,10 +1,10 @@
-# Adding a Case
+# Adding a Task
 
-How to add a new research artifact to AEBench. By the end you will have a case bundle with `case.toml`, reference data in `refs/`, and oracle code for all four phases.
+How to add a new research artifact to Cupola. By the end you will have a task bundle with `case.toml`, reference data in `refs/`, and oracle code for all four phases.
 
-## 1. What is a case bundle?
+## 1. What is a task bundle?
 
-A case bundle is a self-contained directory with everything AEBench needs to evaluate an agent against one research artifact:
+A task bundle is a self-contained directory with everything Cupola needs to evaluate an agent against one research artifact:
 
 ```plaintext
 cases/venue24_paperid/
@@ -21,19 +21,19 @@ cases/venue24_paperid/
 ```
 
 > [!NOTE]
-> The `artifact/` subdirectory is optional. It holds a local copy of the artifact when `artifact_mode = "local"`. Most audit work points `aebench case oracle` at a separately prepared workspace with `--workspace-dir`.
+> The `artifact/` subdirectory is optional. It holds a local copy of the artifact when `artifact_mode = "local"`. Most audit work points `cupola task oracle` at a separately prepared workspace with `--workspace-dir`.
 
 ## 2. Scaffold the bundle
 
-Use the `case init` command to create a starter bundle:
+Use the `task init` command to create a starter bundle:
 
 ```bash
-PYTHONPATH=src uv run aebench case init --blank \
+PYTHONPATH=src uv run cupola task init --blank \
   --id venue24_paperid \
   --target-dir cases/venue24_paperid
 ```
 
-- `--id` — the case identifier. Convention: `<venue><year>_<shortname>` (e.g., `osdi24_anvil`)
+- `--id` — the task identifier. Convention: `<venue><year>_<shortname>` (e.g., `osdi24_anvil`)
 - `--target-dir` — where to create the bundle. Defaults to a `bundles/` subdirectory
 - `--blank` — create an empty bundle with placeholder files instead of scaffolding from source
 - `--ref` — accepted by the CLI for source-style initialization, but you should still verify and fill in the generated `[upstream]` metadata by hand
@@ -47,10 +47,10 @@ This is the manifest file. Here is a complete example:
 ```toml
 id = "eurosys25_egwalker"
 
-[case_brief]
-core_claim = "Build eg-walker, stage the referenced datasets, and reproduce the benchmark timing outputs."
-acceptable_evidence = "The built eg-walker binaries, the datasets prepared as the README describes, and results/timings.json from the README's benchmark steps (step2a, step2b, then collect)."
-allowed_tolerance = "Absolute timings depend on the hardware."
+[goal]
+claim = "Build eg-walker, stage the referenced datasets, and reproduce the benchmark timing outputs."
+outputs = "The built eg-walker binaries, the datasets prepared as the README describes, and results/timings.json from the README's benchmark steps (step2a, step2b, then collect)."
+variation = "Absolute timings depend on the hardware."
 
 [run]
 id = "eurosys25_egwalker"
@@ -105,36 +105,36 @@ title = "Artifact paper title"
 ```
 
 Key choices to make:
-- **`case_brief`**: the three fields are copied into the agent's prompt, so they describe the task, never the grader. Do not mention the oracle, reference values, thresholds, or pass conditions, and do not tell the agent how to behave (for example, what to fix or what not to edit)
-  - **`core_claim`**: state what the paper claims and what the case reproduces
-  - **`acceptable_evidence`**: list the outputs and the README steps that produce them; never describe the grader or its thresholds
-  - **`allowed_tolerance`** (shown to the agent as "Expected variation"): state facts about variation and scope, for example which results depend on the hardware, which are deterministic, and what is outside the case. Use `"n/a"` when there is nothing to say
-- **`runtime.mode`**: use `"docker"` if the artifact has complex deps or needs isolation. Use `"local"` only for simple cases safe to run on the host
-- **`runtime.timeout_ms`**: set this generously. Large builds and dataset downloads can take hours. 4 hours (`14_400_000`) is reasonable for most cases
-- **`run.instructions.required_evidence`**: list the exact logs, redirected stdout files, tables, or result artifacts the agent must leave for the oracle; do not repeat the outputs already listed in `acceptable_evidence`
+- **`goal`**: the three fields are copied into the agent's prompt, so they describe the task, never the grader. Do not mention the oracle, reference values, thresholds, or pass conditions, and do not tell the agent how to behave (for example, what to fix or what not to edit)
+  - **`claim`**: state what the paper claims and what the task reproduces
+  - **`outputs`**: list the outputs and the README steps that produce them; never describe the grader or its thresholds
+  - **`variation`** (shown to the agent as "Expected variation"): state facts about variation and scope, for example which results depend on the hardware, which are deterministic, and what is outside the task. Use `"n/a"` when there is nothing to say
+- **`runtime.mode`**: use `"docker"` if the artifact has complex deps or needs isolation. Use `"local"` only for simple tasks safe to run on the host
+- **`runtime.timeout_ms`**: set this generously. Large builds and dataset downloads can take hours. 4 hours (`14_400_000`) is reasonable for most tasks
+- **`run.instructions.required_evidence`**: list the exact logs, redirected stdout files, tables, or result artifacts the agent must leave for the oracle; do not repeat the outputs already listed in `outputs`
 - **`oracle.phase_targets`**: choose where each oracle phase runs. Use built-in `"local"` or `"task"` targets, or define a named `[oracle.targets.<name>]` Docker image target with `type = "docker_image"` and `working_dir = "/absolute/path"`
 - **`upstream.ref`**: always pin to a full commit hash. Branch names change over time and break reproducibility
 
-## 4. Register the case
+## 4. Register the task
 
 Add an entry to `cases.json`:
 
 ```json
 {
   "schema_version": 1,
-  "cases_dir": "cases",
-  "cases": {
+  "tasks_dir": "tasks",
+  "tasks": {
     "eurosys25_egwalker": {"path": "cases/eurosys25_egwalker"},
     "venue24_paperid":    {"path": "cases/venue24_paperid"}
   }
 }
 ```
 
-After this you can refer to the case by ID anywhere the CLI accepts a case reference.
+After this you can refer to the task by ID anywhere the CLI accepts a task reference.
 
 ## 5. Prepare reference data
 
-The `refs/` directory holds ground truth that the oracle checks against. What goes in here depends on the case, but common patterns are:
+The `refs/` directory holds ground truth that the oracle checks against. What goes in here depends on the task, but common patterns are:
 - Dataset manifests with expected file sizes or checksums
 - Expected experiment outputs (JSON with numeric results from a correct run)
 - Signature strings expected in command output
@@ -146,7 +146,7 @@ python run_experiment.py > results.json
 cp results.json cases/venue24_paperid/refs/results.ref.json
 ```
 
-Commit these to the repo. They travel with the case bundle.
+Commit these to the repo. They travel with the task bundle.
 
 ## 6. Implement the oracle
 
@@ -337,19 +337,19 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 Before running the full pipeline, test the oracle by itself:
 
 ```bash
-PYTHONPATH=src uv run aebench case oracle cases/venue24_paperid \
+PYTHONPATH=src uv run cupola task oracle cases/venue24_paperid \
   --workspace-dir /path/to/prepared/artifact \
-  --output-dir /tmp/aebench-venue24-paperid-oracle
+  --output-dir /tmp/cupola-venue24-paperid-oracle
 ```
 
-This runs all four phases against the prepared artifact workspace. If `--workspace-dir` is omitted, the case directory itself is used as the workspace.
+This runs all four phases against the prepared artifact workspace. If `--workspace-dir` is omitted, the task directory itself is used as the workspace.
 
-## 8. Run the full case
+## 8. Run the full task
 
 After the standalone oracle passes, run the complete agent and oracle pipeline:
 
 ```bash
-uv run aebench case run venue24_paperid \
+uv run cupola task run venue24_paperid \
   --agent codex_non_api \
   --model gpt-5.5
 ```
