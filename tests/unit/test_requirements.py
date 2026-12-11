@@ -154,7 +154,7 @@ def test_oracle_check_target_defaults_and_explicit_override(tmp_path: Path) -> N
 	phase = FakeExecutor(exists=False, is_file=False)
 	alternate = FakeExecutor(exists=True, is_file=True)
 	context = SimpleNamespace(
-		case_dir=tmp_path / "case",
+		case_dir=tmp_path / "task",
 		artifact_dir=tmp_path / "artifact",
 		workspace_dir=tmp_path / "workspace",
 		output_dir=tmp_path / "output",

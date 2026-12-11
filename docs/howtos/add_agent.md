@@ -63,11 +63,11 @@ On the Chameleon instance, restrict access to the file and select it for the
 run:
 
 ```bash
-mkdir -p ~/.config/aebench
-chmod 700 ~/.config/aebench
-install -m 600 ~/codex_auth.json ~/.config/aebench/codex_auth.json
+mkdir -p ~/.config/cupola
+chmod 700 ~/.config/cupola
+install -m 600 ~/codex_auth.json ~/.config/cupola/codex_auth.json
 rm ~/codex_auth.json
-export CUPOLA_CODEX_AUTH_FILE=~/.config/aebench/codex_auth.json
+export CUPOLA_CODEX_AUTH_FILE=~/.config/cupola/codex_auth.json
 
 uv run cupola task run asplos24_gaia \
   --agent codex_non_api \
@@ -91,23 +91,23 @@ claude setup-token
 ```
 
 Copy the token printed by this command into
-`~/.config/aebench/claude_oauth_token`. The file must contain only the token.
+`~/.config/cupola/claude_oauth_token`. The file must contain only the token.
 Restrict access to the file, then copy it to the Chameleon instance:
 
 ```bash
-chmod 600 ~/.config/aebench/claude_oauth_token
-scp ~/.config/aebench/claude_oauth_token cc@<floating-ip>:~/claude_oauth_token
+chmod 600 ~/.config/cupola/claude_oauth_token
+scp ~/.config/cupola/claude_oauth_token cc@<floating-ip>:~/claude_oauth_token
 ```
 
 On the Chameleon instance, restrict access to the token and select it for the
 run:
 
 ```bash
-mkdir -p ~/.config/aebench
-chmod 700 ~/.config/aebench
-install -m 600 ~/claude_oauth_token ~/.config/aebench/claude_oauth_token
+mkdir -p ~/.config/cupola
+chmod 700 ~/.config/cupola
+install -m 600 ~/claude_oauth_token ~/.config/cupola/claude_oauth_token
 rm ~/claude_oauth_token
-export CUPOLA_CLAUDE_OAUTH_TOKEN_FILE=~/.config/aebench/claude_oauth_token
+export CUPOLA_CLAUDE_OAUTH_TOKEN_FILE=~/.config/cupola/claude_oauth_token
 
 uv run cupola task run osdi24_kondo \
   --agent claude_non_api \
@@ -137,12 +137,12 @@ uv run cupola task run osdi24_kondo \
   --model claude-opus-4-8
 ```
 
-Replace the example task ID with a task ID from `cases.json`.
+Replace the example task ID with a task ID from `tasks.json`.
 
 The agent CLI can read its credential and can run commands without approval.
 Use a credential that you can revoke and a disposable Chameleon instance.
 
-Some `case.toml` files set `[run.artifact_requirements] docker = true` because the
+Some `task.toml` files set `[run.artifact_requirements] docker = true` because the
 artifact must build or run its own Docker image. Add `--allow-host-docker` only
 for those tasks:
 
@@ -286,7 +286,7 @@ and `cupola trace export`.
 
 ### Agents outside this repository
 
-Put them in an `agents/` directory next to your project's `aebench.toml`. An
+Put them in an `agents/` directory next to your project's `cupola.toml`. An
 agent name may appear only once across that directory and this repository's
 `agents/`. Their
 `install.sh` is not run by this repository's `Dockerfile`; build an image from

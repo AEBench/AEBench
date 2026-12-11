@@ -9,7 +9,7 @@ from unittest.mock import patch
 import tiktoken
 
 from cli import _build_parser
-from runtime.monitors.aeshell.recorder import REAL_SHELL_PATH
+from runtime.monitors.cush.recorder import REAL_SHELL_PATH
 from trajectory_audit.judge import SYSTEM_PROMPT, OpenAIResponsesJudge
 from trajectory_audit.models import AuditStatus, JudgeVerdict
 from trajectory_audit.sanitize import MAX_TASK_CONTEXT_CHARS, batch_trace, normalize_trace
@@ -247,7 +247,7 @@ def test_audit_trace_parser_accepts_explicit_instructions_file() -> None:
 	assert args.instructions == "README.md"
 
 
-def test_case_run_parser_accepts_trajectory_audit() -> None:
+def test_task_run_parser_accepts_trajectory_audit() -> None:
 	args = _build_parser().parse_args(
 		["task", "run", "example", "--agent", "codex", "--model", "test", "--trajectory-audit"]
 	)

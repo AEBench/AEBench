@@ -60,7 +60,7 @@ def monitor_dir(run: Path) -> Path | None:
 	except (OSError, ValueError):
 		pass
 	try:
-		result = json.loads((run / "case_result.json").read_text(encoding="utf-8"))
+		result = json.loads((run / "task_result.json").read_text(encoding="utf-8"))
 		return Path(result["runtime_result"]["command_monitor"]["trace_path"]).parent
 	except (OSError, ValueError, KeyError, TypeError):
 		return None

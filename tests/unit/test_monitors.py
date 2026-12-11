@@ -1,4 +1,4 @@
-"""Tests of the interface the case runner drives every monitor through, and of which monitors a run's
+"""Tests of the interface the task runner drives every monitor through, and of which monitors a run's
 options turn on.
 """
 
@@ -11,11 +11,11 @@ import pytest
 
 from cli import _build_parser, _run_options
 from runtime.agents import AgentConfig, AgentDefinition
-from runtime.case_runner import _CaseRunner
 from runtime.monitors import base
-from runtime.monitors.aeshell.monitor import ShellMonitor
+from runtime.monitors.cush.monitor import ShellMonitor
 from runtime.monitors.ebpf.monitor import FileEventsMonitor
 from runtime.monitors.workspace.monitor import WorkspaceMonitor
+from runtime.task_runner import _CaseRunner
 from runtime.workspace import SNAPSHOTS_DIRNAME, TOOL_HOOKS_DIRNAME
 
 
@@ -75,7 +75,7 @@ def test_a_monitor_must_define_its_whole_lifecycle() -> None:
 
 
 def _runner(tmp_path: Path, command: str, *flags: str) -> _CaseRunner:
-	"""A runner past workspace setup, with the options the CLI gives case <command>."""
+	"""A runner past workspace setup, with the options the CLI gives task <command>."""
 	args = ["task", command, "demo", "--agent", "claude", "--model", "m", *flags]
 	runner = _CaseRunner(
 		SimpleNamespace(settings=SimpleNamespace(command_socket_root=tmp_path / "sockets")),

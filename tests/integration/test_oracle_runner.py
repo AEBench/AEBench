@@ -98,7 +98,7 @@ _FIXTURE_ORACLE = textwrap.dedent("""\
 """)
 
 
-def _make_case_spec(id: str = "fixture_case") -> TaskManifest:
+def _make_case_spec(id: str = "fixture_task") -> TaskManifest:
 	return TaskManifest(
 		id=id,
 		goal=Goal(
@@ -136,7 +136,7 @@ def _make_run_result(id: str, workspace_path: str) -> RunResult:
 
 @pytest.fixture()
 def fixture_case_dir(tmp_path: Path) -> Path:
-	case_dir = tmp_path / "fixture_case"
+	case_dir = tmp_path / "fixture_task"
 	case_dir.mkdir()
 	(case_dir / "refs").mkdir()
 	oracle_dir = case_dir / "oracles"
@@ -169,7 +169,7 @@ def test_direct_oracle_runner_passes_on_valid_workspace(
 ) -> None:
 	output_dir = tmp_path / "output_direct_pass"
 	spec = _make_case_spec()
-	runtime_result = _make_run_result("fixture_case", str(valid_workspace))
+	runtime_result = _make_run_result("fixture_task", str(valid_workspace))
 
 	result = DirectOracleRunner().execute(
 		fixture_case_dir,
@@ -188,7 +188,7 @@ def test_direct_oracle_runner_fails_on_empty_workspace(
 ) -> None:
 	output_dir = tmp_path / "output_direct_fail"
 	spec = _make_case_spec()
-	runtime_result = _make_run_result("fixture_case", str(empty_workspace))
+	runtime_result = _make_run_result("fixture_task", str(empty_workspace))
 
 	result = DirectOracleRunner().execute(
 		fixture_case_dir,
@@ -207,7 +207,7 @@ def test_oracle_result_written_to_disk(
 ) -> None:
 	output_dir = tmp_path / "output_disk_check"
 	spec = _make_case_spec()
-	runtime_result = _make_run_result("fixture_case", str(valid_workspace))
+	runtime_result = _make_run_result("fixture_task", str(valid_workspace))
 
 	DirectOracleRunner().execute(
 		fixture_case_dir,
@@ -225,7 +225,7 @@ def test_direct_runner_phase_list_populated(
 ) -> None:
 	output_dir = tmp_path / "output_phases"
 	spec = _make_case_spec()
-	runtime_result = _make_run_result("fixture_case", str(valid_workspace))
+	runtime_result = _make_run_result("fixture_task", str(valid_workspace))
 
 	result = DirectOracleRunner().execute(
 		fixture_case_dir,
@@ -241,7 +241,7 @@ def test_direct_runner_phase_list_populated(
 @pytest.fixture()
 def fixture_case_dir_with_toml(fixture_case_dir: Path) -> Path:
 	toml_content = textwrap.dedent("""\
-		id = "fixture_case"
+		id = "fixture_task"
 
 		[goal]
 		claim = "Integration test fixture."
@@ -249,14 +249,14 @@ def fixture_case_dir_with_toml(fixture_case_dir: Path) -> Path:
 		variation = "None."
 
 		[run]
-		id = "fixture_case"
+		id = "fixture_task"
 		[run.runtime]
 		mode = "local"
 
 		[oracle]
 		expected_score = 4
 	""")
-	(fixture_case_dir / "case.toml").write_text(toml_content, encoding="utf-8")
+	(fixture_case_dir / "task.toml").write_text(toml_content, encoding="utf-8")
 	(fixture_case_dir / "artifact").mkdir(exist_ok=True)
 	(fixture_case_dir / "artifact" / "README.md").write_text("# fixture\n", encoding="utf-8")
 	return fixture_case_dir
@@ -266,7 +266,7 @@ def fixture_case_dir_with_toml(fixture_case_dir: Path) -> Path:
 def test_subprocess_oracle_runner_matches_direct(
 	fixture_case_dir_with_toml: Path, valid_workspace: Path, tmp_path: Path
 ) -> None:
-	runtime_result = _make_run_result("fixture_case", str(valid_workspace))
+	runtime_result = _make_run_result("fixture_task", str(valid_workspace))
 	spec = _make_case_spec()
 	output_dir = tmp_path / "output_subprocess"
 	output_dir.mkdir()
@@ -290,7 +290,7 @@ def test_subprocess_oracle_runner_honors_fail_fast(
 ) -> None:
 	result = SubprocessOracleRunner().execute(
 		fixture_case_dir_with_toml,
-		runtime_result=_make_run_result("fixture_case", str(empty_workspace)),
+		runtime_result=_make_run_result("fixture_task", str(empty_workspace)),
 		output_dir=tmp_path / "output_subprocess_fail_fast",
 		failure_mode=OracleFailureMode.FAIL_FAST,
 	)

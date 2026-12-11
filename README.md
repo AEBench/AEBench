@@ -78,24 +78,24 @@ Before starting, users should make sure that the dependencies listed in "[Requir
 
 1. Clone the Cupola repository:
 ```bash
-git clone https://github.com/AEBench/AEBench.git
-cd AEBench
+git clone https://github.com/cupola-org/cupola.git
+cd cupola
 ```
 
 The repository structure should look similar to the one below:
 ```plaintext
-AEBench/
+cupola/
   ├── README.md
   ├── Dockerfile        # the image agents run in
-  ├── aebench.toml      # marks the repository root as a Cupola workspace
-  ├── cases.json        # the catalog of official tasks
+  ├── cupola.toml       # marks the repository root as a Cupola workspace
+  ├── tasks.json        # the catalog of official tasks
   ├── agents/           # one directory per agent harness
-  ├── cases/            # one directory per task
+  ├── aebench/          # one directory per task
   ├── docs/
   ├── src/              # the Cupola command-line tool and runtime
   └── tests/
 ```
-The `cases` directory contains the benchmark itself, while the `agents` directory holds the scripts that start each supported agent.
+The `aebench` directory contains the benchmark itself, while the `agents` directory holds the scripts that start each supported agent.
 
 2. Install the Python dependencies with [`uv`](https://docs.astral.sh/uv/):
 ```bash
@@ -116,11 +116,11 @@ If successful, users should see a message similar to
 ```text
 usage: cupola [-h] {init,run,task,runtime,agent,trace,audit-trace} ...
 
-AEBench benchmark, task, and runtime CLI.
+Cupola benchmark, task, and runtime CLI.
 ```
 
 > [!NOTE]
-> Users should run every `cupola` command from the repository root, since Cupola finds its task catalog by walking up from the current directory to `aebench.toml` or `cases.json`. Also, users should rebuild the Docker image (step 3) after every `git pull`, since a run uses the image as it was last built, not the code in the checkout.
+> Users should run every `cupola` command from the repository root, since Cupola finds its task catalog by walking up from the current directory to `cupola.toml` or `tasks.json`. Also, users should rebuild the Docker image (step 3) after every `git pull`, since a run uses the image as it was last built, not the code in the checkout.
 
 ## 4. Running example: reproducing GAIA
 
@@ -134,7 +134,7 @@ uv run cupola task validate asplos24_gaia
 ```
 which should yield
 ```text
-Task is valid: /path/to/AEBench/cases/asplos24_gaia
+Task is valid: /path/to/cupola/aebench/asplos24_gaia
 ```
 
 3. Provide the agent's credentials:
@@ -152,7 +152,7 @@ Note that `--agent` and `--model` are required for every run. Cupola passes `--m
 
 Before the agent starts, Cupola prints the directory where it saves the run's data:
 ```text
-Output: /home/<user>/.cache/aebench/case-runs/asplos24_gaia/<timestamp>
+Output: /home/<user>/.cache/cupola/task-runs/asplos24_gaia/<timestamp>
 ```
 
 5. Wait for the run to finish. The agent installs GAIA's dependencies, runs its four figure scripts, and leaves the resulting CSV files under `results/simulation/pai_1k/`. The oracle then compares these files against the paper's reference values. At the end, Cupola prints the task status and the oracle score, similar to
@@ -162,9 +162,9 @@ Oracle score: 4
 ```
 To watch the agent while it works, run `uv run cupola trace follow` in a second terminal, which prints a line per agent event of the newest run. Alternatively, `uv run cupola console` opens a full-screen view with a command line on top (type `task run ...` there instead of in a terminal) and, below it, a status line and one timeline of the agent's events and Cupola's output (see [docs/howtos/view_agent_trace.md](docs/howtos/view_agent_trace.md#watch-a-run-live)).
 
-6. Inspect what the agent did. The output directory contains the agent's log (`runner_output.log`), the prompt the agent received, and the result (`case_result.json`). For a more readable view, users can export the run as a website and open it in a browser:
+6. Inspect what the agent did. The output directory contains the agent's log (`runner_output.log`), the prompt the agent received, and the result (`task_result.json`). For a more readable view, users can export the run as a website and open it in a browser:
 ```bash
-uv run cupola trace export ~/.cache/aebench/case-runs/asplos24_gaia/<timestamp> \
+uv run cupola trace export ~/.cache/cupola/task-runs/asplos24_gaia/<timestamp> \
   --output-dir /tmp/cupola-traces
 uv run cupola trace serve /tmp/cupola-traces --port 8766
 ```
@@ -179,11 +179,11 @@ uv run cupola task oracle asplos24_gaia \
 
 ## 5. Choosing and running other tasks
 
-`cases.json` lists the official tasks, and each task lives in `cases/<case_id>/`. A task's `case.toml` describes the paper, the claim to reproduce, the time limit (`[run.runtime] timeout_ms`), and what the task needs from the host. Time limits range from 1 hour to 96 hours.
+`tasks.json` lists the official tasks, and each task lives in `aebench/<task_id>/`. A task's `task.toml` describes the paper, the claim to reproduce, the time limit (`[run.runtime] timeout_ms`), and what the task needs from the host. Time limits range from 1 hour to 96 hours.
 
-Before running a task, users should check its `case.toml` for the following settings, which require an extra option:
+Before running a task, users should check its `task.toml` for the following settings, which require an extra option:
 
-| Setting in `case.toml` | Option to add | Effect |
+| Setting in `task.toml` | Option to add | Effect |
 | --- | --- | --- |
 | `[run.artifact_requirements] docker = true` | `--allow-host-docker` | Gives the agent control of the host's Docker daemon |
 | `[run.runtime] mode = "local"` | `--allow-unsafe-local` | Runs the agent directly on the host, without a container |
@@ -202,12 +202,12 @@ Before running a task, users should check its `case.toml` for the following sett
 
 To add a new task, users should create a task directory, generate starter oracle files, and validate the result:
 ```bash
-uv run cupola task init --blank --id my-case --target-dir cases/my-case
-uv run cupola task template cases/my-case
-uv run cupola task validate cases/my-case
+uv run cupola task init --blank --id my-task --target-dir aebench/my-task
+uv run cupola task template aebench/my-task
+uv run cupola task validate aebench/my-task
 ```
 
-The generated files are templates. Users then need to fill in the upstream metadata in `case.toml`, register the task in `cases.json`, prepare the oracle's reference data, and implement one oracle per phase. [docs/howtos/add_case.md](docs/howtos/add_case.md) walks through each of these steps. We recommend using an existing task, such as `cases/osdi24_kondo/`, as a model.
+The generated files are templates. Users then need to fill in the upstream metadata in `task.toml`, register the task in `tasks.json`, prepare the oracle's reference data, and implement one oracle per phase. [docs/howtos/add_task.md](docs/howtos/add_task.md) walks through each of these steps. We recommend using an existing task, such as `aebench/osdi24_kondo/`, as a model.
 
 ## 7. Development
 
@@ -219,18 +219,18 @@ The command-line tool and the runtime live under `src/`:
 ```plaintext
 src/
   ├── cli.py              # the `cupola` command and its subcommands
-  ├── models.py           # case.toml schema, run options, and result types
+  ├── models.py           # task.toml schema, run options, and result types
   ├── config.py           # settings and CUPOLA_* environment variables
   ├── prompting.py        # renders the prompt the agent receives
   ├── evaluator/          # loading and validating tasks, the oracle framework
   │   ├── authoring/      # `cupola task init` and `task template`
   │   └── oracles/        # base classes and checks that task oracles build on
   ├── runtime/            # running a task end to end
-  │   ├── case_runner.py  # one run: workspace, agent, oracle, results
+  │   ├── task_runner.py  # one run: workspace, agent, oracle, results
   │   ├── backend.py      # the Docker and local backends that execute commands
   │   ├── agent_runner.py # starts an agent harness inside the backend
   │   ├── agent_support/  # scripts copied into the container for every run
-  │   └── shim/           # the shell wrapper that records the agent's commands
+  │   └── monitors/cush/  # the shell monitor that records the agent's commands
   ├── trace_viewer/       # `cupola trace export` and `trace serve`
   └── trajectory_audit/   # `cupola audit-trace`
 ```
@@ -244,7 +244,7 @@ uv sync --dev
 ```
 
 > [!NOTE]
-> Changes under `src/runtime/` that affect what runs inside the container (e.g., `agent_support/` or `shim/`) only take effect after users rebuild the Docker image:
+> Changes under `src/runtime/` that affect what runs inside the container (e.g., `agent_support/` or `monitors/cush/`) only take effect after users rebuild the Docker image:
 > ```bash
 > docker build -t agent-env:latest .
 > ```
@@ -284,8 +284,8 @@ Cupola currently runs one task per command. The commands `cupola run`, `cupola t
 
 ### 8.2 Disk usage
 
-By default, every run leaves behind its output directory (under `~/.cache/aebench/case-runs/`), the artifact workspace the agent worked in (under `/tmp/workspaces/`), and a Docker image of the agent's container after the agent finished. Over several runs, these can fill the disk. To remove the workspace and the image after a run, users can pass `--cleanup-workspace` and `--delete-image`, respectively. Otherwise, we recommend checking `docker images` and the workspace directory between runs. Runs with `--workdir-snapshots` keep their workspace and snapshots under `$CUPOLA_BTRFS_WORKSPACE_ROOT` even with `--cleanup-workspace`; users can remove them with `sudo btrfs subvolume delete`.
+By default, every run leaves behind its output directory (under `~/.cache/cupola/task-runs/`), the artifact workspace the agent worked in (under `/tmp/workspaces/`), and a Docker image of the agent's container after the agent finished. Over several runs, these can fill the disk. To remove the workspace and the image after a run, users can pass `--cleanup-workspace` and `--delete-image`, respectively. Otherwise, we recommend checking `docker images` and the workspace directory between runs. Runs with `--workdir-snapshots` keep their workspace and snapshots under `$CUPOLA_BTRFS_WORKSPACE_ROOT` even with `--cleanup-workspace`; users can remove them with `sudo btrfs subvolume delete`.
 
 ### 8.3 Unregistered tasks
 
-A few directories under `cases/` (`atc25_sieve`, `eurosys25_visualinux`, and `osdi25_verified_storage`) are not listed in `cases.json` yet. Users can still validate or run them by path, e.g., `uv run cupola task validate cases/atc25_sieve`.
+A few directories under `aebench/` (`atc25_sieve`, `eurosys25_visualinux`, and `osdi25_verified_storage`) are not listed in `tasks.json` yet. Users can still validate or run them by path, e.g., `uv run cupola task validate aebench/atc25_sieve`.

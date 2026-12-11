@@ -146,7 +146,7 @@ def _worker_command(context_path: Path, result_path: Path) -> list[str]:
 		"-m",
 		"runtime.oracle_runner",
 		"--worker",
-		"--case-file",
+		"--task-file",
 		str(context_path),
 		"--result-file",
 		str(result_path),
@@ -158,11 +158,11 @@ def _worker() -> int:
 
 	parser = argparse.ArgumentParser(description="Run a Cupola oracle worker")
 	parser.add_argument("--worker", action="store_true")
-	parser.add_argument("--case-file", required=True)
+	parser.add_argument("--task-file", required=True)
 	parser.add_argument("--result-file", required=True)
 	args = parser.parse_args()
 
-	payload = json.loads(Path(args.case_file).read_text(encoding="utf-8"))
+	payload = json.loads(Path(args.task_file).read_text(encoding="utf-8"))
 	result = run_oracle(
 		Path(payload["case_dir"]).resolve(),
 		runtime_result=RunResult.model_validate(payload["runtime_result"]),

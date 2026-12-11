@@ -31,7 +31,7 @@ class ValidationResult:
 def validate_case_bundle(case_dir: Path) -> ValidationResult:
 	"""Checks a task directory and returns every problem it finds.
 
-	The task needs case.toml, refs/ and oracles/. case.toml must load, a task that runs from its
+	The task needs task.toml, refs/ and oracles/. task.toml must load, a task that runs from its
 	local artifact needs a non-empty artifact/ directory, and the oracle classes must load. Each
 	check runs after a failed one, so the result lists all the problems.
 	"""
@@ -41,7 +41,7 @@ def validate_case_bundle(case_dir: Path) -> ValidationResult:
 	oracle_dir = root / ORACLE_DIRNAME
 	issues: list[ValidationIssue] = []
 
-	_require_file(manifest_path, "missing_case_toml", issues)
+	_require_file(manifest_path, "missing_task_toml", issues)
 	_require_dir(refs_dir, "missing_refs_dir", issues)
 	_require_dir(oracle_dir, "missing_oracles_dir", issues)
 
@@ -51,7 +51,7 @@ def validate_case_bundle(case_dir: Path) -> ValidationResult:
 		except CaseBundleError as exc:
 			issues.append(
 				ValidationIssue(
-					code="invalid_case_spec",
+					code="invalid_task_spec",
 					path=str(manifest_path),
 					message=str(exc),
 				)

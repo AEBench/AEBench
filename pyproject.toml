@@ -60,7 +60,7 @@ py-modules = [
 runtime = [
   "agent_support/entry.sh",
   "agent_support/timestamp_lines.py",
-  "monitors/aeshell/broker.py",
+  "monitors/cush/broker.py",
   "monitors/ebpf/Dockerfile",
   "monitors/ebpf/file_events.bt",
 ]

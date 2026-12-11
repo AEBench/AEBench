@@ -21,7 +21,7 @@ DEFAULT_OUTPUTS_DIR: str = "./outputs"
 DEFAULT_EPHEMERAL_WORKSPACE_ROOT: str = "/tmp/workspaces"
 DEFAULT_MONITOR_SOCKET_ROOT_DIR: str = "/tmp/run-sockets"
 
-CASE_MANIFEST_FILENAME: str = "case.toml"
+CASE_MANIFEST_FILENAME: str = "task.toml"
 ORACLE_RESULT_FILENAME: str = "oracle_result.json"
 
 ARTIFACT_DIRNAME: str = "artifact"

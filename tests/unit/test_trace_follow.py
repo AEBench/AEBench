@@ -64,7 +64,7 @@ _CODEX_LINES = (
 
 def _finished_run(tmp_path: Path, log: str) -> Path:
 	(tmp_path / "runner_output.log").write_text(log, encoding="utf-8")
-	(tmp_path / "case_result.json").write_text("{}", encoding="utf-8")
+	(tmp_path / "task_result.json").write_text("{}", encoding="utf-8")
 	return tmp_path
 
 
@@ -196,7 +196,7 @@ def test_follow_trace_waits_for_the_log_and_follows_appended_lines(
 		handle.flush()
 		time.sleep(0.05)
 		handle.write("[2026-10-23T02:38:41Z] last\n")
-	(tmp_path / "case_result.json").write_text("{}", encoding="utf-8")
+	(tmp_path / "task_result.json").write_text("{}", encoding="utf-8")
 	thread.join(timeout=5)
 
 	assert not thread.is_alive()
@@ -262,20 +262,20 @@ def test_follow_latest_skips_runs_that_finished_before_it_started(
 	tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
 	monkeypatch.setenv("COLUMNS", "120")
-	old = _start_run(tmp_path, "case_a", "2026-11-24_09-00-00_000000", "old run")
-	(old / "case_result.json").write_text("{}", encoding="utf-8")
-	(tmp_path / "case_a" / "monitor").mkdir()
+	old = _start_run(tmp_path, "task_a", "2026-11-24_09-00-00_000000", "old run")
+	(old / "task_result.json").write_text("{}", encoding="utf-8")
+	(tmp_path / "task_a" / "monitor").mkdir()
 	thread, stop = _follow_latest_in_thread(tmp_path, monkeypatch)
 
 	time.sleep(0.1)
-	_start_run(tmp_path, "case_b", "2026-11-24_10-00-00_000000", "new run")
+	_start_run(tmp_path, "task_b", "2026-11-24_10-00-00_000000", "new run")
 	time.sleep(0.2)
 	stop()
 
 	assert not thread.is_alive()
 	captured = capsys.readouterr()
 	assert captured.out.splitlines() == [
-		"=== case_b/2026-11-24_10-00-00_000000",
+		"=== task_b/2026-11-24_10-00-00_000000",
 		"10:00:00  out    new run",
 	]
 	assert "Waiting for a run" in captured.err
@@ -287,19 +287,19 @@ def test_follow_latest_prints_each_run_under_a_header(
 	monkeypatch.setenv("COLUMNS", "120")
 	thread, stop = _follow_latest_in_thread(tmp_path, monkeypatch)
 
-	first = _start_run(tmp_path, "case_b", "2026-11-24_10-00-00_000000", "first run")
+	first = _start_run(tmp_path, "task_b", "2026-11-24_10-00-00_000000", "first run")
 	time.sleep(0.1)
-	(first / "case_result.json").write_text("{}", encoding="utf-8")
+	(first / "task_result.json").write_text("{}", encoding="utf-8")
 	time.sleep(0.1)
-	_start_run(tmp_path, "case_a", "2026-11-24_11-00-00_000000", "second run")
+	_start_run(tmp_path, "task_a", "2026-11-24_11-00-00_000000", "second run")
 	time.sleep(0.2)
 	stop()
 
 	assert not thread.is_alive()
 	assert capsys.readouterr().out.splitlines() == [
-		"=== case_b/2026-11-24_10-00-00_000000",
+		"=== task_b/2026-11-24_10-00-00_000000",
 		"10:00:00  out    first run",
-		"=== case_a/2026-11-24_11-00-00_000000",
+		"=== task_a/2026-11-24_11-00-00_000000",
 		"10:00:00  out    second run",
 	]
 
@@ -309,19 +309,19 @@ def test_follow_latest_moves_to_a_newer_run_when_one_starts(
 ) -> None:
 	monkeypatch.setenv("COLUMNS", "120")
 	# A run that stopped without a task result, such as after a crash.
-	_start_run(tmp_path, "case_a", "2026-11-24_09-00-00_000000", "stuck run")
+	_start_run(tmp_path, "task_a", "2026-11-24_09-00-00_000000", "stuck run")
 	thread, stop = _follow_latest_in_thread(tmp_path, monkeypatch)
 
 	time.sleep(0.1)
-	_start_run(tmp_path, "case_b", "2026-11-24_10-00-00_000000", "new run")
+	_start_run(tmp_path, "task_b", "2026-11-24_10-00-00_000000", "new run")
 	time.sleep(0.2)
 	stop()
 
 	assert not thread.is_alive()
 	assert capsys.readouterr().out.splitlines() == [
-		"=== case_a/2026-11-24_09-00-00_000000",
+		"=== task_a/2026-11-24_09-00-00_000000",
 		"10:00:00  out    stuck run",
-		"=== case_b/2026-11-24_10-00-00_000000",
+		"=== task_b/2026-11-24_10-00-00_000000",
 		"10:00:00  out    new run",
 	]
 

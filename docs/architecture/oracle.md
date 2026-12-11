@@ -47,7 +47,7 @@ The `CaseOracleXxxBase` classes add path helpers (`self.workspace_path(...)`, `s
 
 Each oracle gets instantiated with an `OracleInput` containing the relevant directories:
 
-- `case_dir`: root of the task bundle (where `case.toml` lives)
+- `case_dir`: root of the task bundle (where `task.toml` lives)
 - `artifact_dir`: the vendored artifact directory (`case_dir/artifact/`)
 - `workspace_dir`: where the agent worked (the temp workspace copy)
 - `output_dir`: where run outputs get stored
@@ -145,7 +145,7 @@ A task's status will be:
 Users can run just the oracle for a task without re-running the agent:
 
 ```bash
-cupola task oracle cases/eurosys25_egwalker
+cupola task oracle aebench/eurosys25_egwalker
 ```
 
 This is useful for iterating on oracle logic while keeping the agent's workspace output intact.

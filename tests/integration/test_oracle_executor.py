@@ -9,7 +9,7 @@ from evaluator.oracles.execution import run_oracle
 from models import OracleFailureMode, OracleStatus
 
 CASE_TOML = """\
-id = "fixture_case"
+id = "fixture_task"
 
 [goal]
 claim = "Integration test fixture."
@@ -22,7 +22,7 @@ sha256 = "2717c4619708f534915e7b567feaa6a1001e1a5f782268e47e7dabdefb380de4"
 title = "Example Paper"
 
 [run]
-id = "fixture_case"
+id = "fixture_task"
 
 [run.instructions]
 path = "README.md"
@@ -85,10 +85,10 @@ def write_case(
 	*,
 	artifact_build_requirements: str = "[]",
 ) -> Path:
-	case_dir = root / "fixture_case"
+	case_dir = root / "fixture_task"
 	case_dir.mkdir()
 
-	(case_dir / "case.toml").write_text(CASE_TOML, encoding="utf-8")
+	(case_dir / "task.toml").write_text(CASE_TOML, encoding="utf-8")
 
 	artifact_dir = case_dir / "artifact"
 	artifact_dir.mkdir()

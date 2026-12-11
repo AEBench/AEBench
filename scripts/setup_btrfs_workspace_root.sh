@@ -1,5 +1,5 @@
 #!/bin/bash
-# One-time setup, as root, of the btrfs filesystem that `cupola case monitor
+# One-time setup, as root, of the btrfs filesystem that `cupola task monitor
 # --workdir-snapshots` keeps its workspaces and snapshots on.
 #
 # Creates a sparse image file, formats it as btrfs, and loop-mounts it with

@@ -15,7 +15,7 @@ def write_oracle(oracle_dir: Path, filename: str, content: str) -> None:
 
 
 def make_case(tmp_path: Path) -> tuple[Path, Path]:
-	case_dir = tmp_path / "case"
+	case_dir = tmp_path / "task"
 	oracle_dir = case_dir / "oracles"
 	oracle_dir.mkdir(parents=True)
 	return case_dir, oracle_dir
@@ -144,7 +144,7 @@ def test_duplicate_oracle_class_for_same_step_raises(tmp_path: Path) -> None:
 
 
 def test_missing_oracle_dir_raises(tmp_path: Path) -> None:
-	case_dir = tmp_path / "case"
+	case_dir = tmp_path / "task"
 	case_dir.mkdir()
 
 	with pytest.raises(OracleLoadError, match="oracle directory is missing"):

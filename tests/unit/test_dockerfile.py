@@ -16,8 +16,8 @@ from evaluator.oracles.oracle_checks_runtime import DockerRuntimeCheckExecutor
 from models import RunConfig, RuntimeConfig
 from runtime import agent_runner
 from runtime.backend import DockerRuntime
-from runtime.monitors.aeshell import recorder as monitoring
-from runtime.monitors.aeshell.recorder import _INSTALL_CUSH, CUSH_PATH, REAL_SHELL_PATH
+from runtime.monitors.cush import recorder as monitoring
+from runtime.monitors.cush.recorder import _INSTALL_CUSH, CUSH_PATH, REAL_SHELL_PATH
 
 _DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
 
@@ -78,7 +78,7 @@ def test_the_agent_image_has_no_benchmark_named_paths() -> None:
 
 
 def test_the_shell_cush_paths_do_not_name_the_benchmark() -> None:
-	main_rs = (_DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim/src/main.rs").read_text(
+	main_rs = (_DOCKERFILE.parent / "src/runtime/monitors/cush/bin/src/main.rs").read_text(
 		encoding="utf-8"
 	)
 	default = re.search(r'const DEFAULT_REAL_SHELL: &str = "([^"]+)";', main_rs)
@@ -91,7 +91,7 @@ def test_the_shell_cush_paths_do_not_name_the_benchmark() -> None:
 
 def test_the_shell_cush_binary_strings_do_not_name_the_benchmark() -> None:
 	# The shell monitor replaces /bin/bash, so strings /bin/bash shows every literal in it.
-	cush = _DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim"
+	cush = _DOCKERFILE.parent / "src/runtime/monitors/cush/bin"
 	for source in sorted((cush / "src").glob("*.rs")):
 		code = re.sub(r"^\s*//.*$", "", source.read_text(encoding="utf-8"), flags=re.MULTILINE)
 		for literal in re.findall(r'"(?:[^"\\]|\\.)*"', code):
@@ -110,7 +110,7 @@ def test_agent_scripts_copied_into_runs_do_not_name_the_benchmark() -> None:
 	assert not identifying_names_in(_DOCKERFILE.read_text(encoding="utf-8"))
 
 
-def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
+def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_task(
 	monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
 	# An agent with the host Docker socket sees every container and image name.
@@ -124,9 +124,9 @@ def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
 	monkeypatch.setattr(DockerRuntime, "_docker_run_command", lambda _self, _session: ["run"])
 	runtime = DockerRuntime(image="image")
 	session = SimpleNamespace(
-		task_id="secret_case",
+		task_id="secret_task",
 		run_spec=RunConfig(
-			id="secret_case",
+			id="secret_task",
 			runtime=RuntimeConfig(mode="docker", include_workspace_in_snapshot=False),
 		),
 	)
@@ -152,7 +152,7 @@ def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
 	]
 	for name in names:
 		assert not identifying_names_in(name), name
-		assert "secret_case" not in name, name
+		assert "secret_task" not in name, name
 
 
 def test_the_agent_image_does_not_create_a_readme_for_the_dependency_sync() -> None:

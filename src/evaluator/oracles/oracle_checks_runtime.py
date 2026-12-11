@@ -62,7 +62,7 @@ OraclePath = HostPath | RuntimePath
 
 _PATH_MOUNT_ORDER = (
 	("workspace_dir", "/workspace"),
-	("case_dir", "/case"),
+	("case_dir", "/task"),
 	("refs_dir", "/refs"),
 	("artifact_dir", "/artifact"),
 	("output_dir", "/output"),

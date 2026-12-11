@@ -96,7 +96,7 @@ def append_run_result(output_dir: Path, result: RunResult) -> None:
 
 
 def write_case_result(output_dir: Path, result: CaseRunResult) -> Path:
-	path = output_dir / "case_result.json"
+	path = output_dir / "task_result.json"
 	path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
 	return path
 
