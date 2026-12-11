@@ -7,8 +7,8 @@ Cupola evaluates AI agents on *artifact evaluation* (AE) tasks: given the source
 The unit of work in Cupola is called a **task**. Each task is a directory (sometimes called a bundle) that packages everything needed to evaluate one research artifact:
 
 ```plaintext
-cases/eurosys25_egwalker/
-├── case.toml          # task config: identity, source, runtime, oracle config
+aebench/eurosys25_egwalker/
+├── task.toml          # task config: identity, source, runtime, oracle config
 ├── refs/              # reference data (checksums, expected results, etc.)
 │   ├── datasets.ref.json
 │   └── timings.ref.json
@@ -20,7 +20,7 @@ cases/eurosys25_egwalker/
     └── experiment_runs.py
 ```
 
-`case.toml` is the central configuration file. It declares the task ID, where to fetch the artifact from (git URL, local path, or archive), runtime parameters (Docker image, timeout), and oracle settings.
+`task.toml` is the central configuration file. It declares the task ID, where to fetch the artifact from (git URL, local path, or archive), runtime parameters (Docker image, timeout), and oracle settings.
 
 ## 2. The four evaluation phases
 
@@ -42,14 +42,14 @@ CLI
   │
   ▼
 run_case()
-  ├── load case.toml → TaskManifest
+  ├── load task.toml → TaskManifest
   ├── prepare workspace (clone repo / copy files / extract archive)
   ├── build prompt (system prompt + task instructions)
   ├── start DockerRuntime or LocalRuntime
   ├── run_agent() → run selected shell harness → AgentResult
   ├── stop and optionally commit the Docker container
   └── DirectOracleRunner.execute() → run four oracle phases → OracleResult
-        └── write case_result.json
+        └── write task_result.json
 ```
 
 The agent reads the file selected by `run.instructions.path`. It installs dependencies, builds the artifact, downloads data, and runs experiments in the workspace. After the agent exits, the oracle inspects the workspace and scores the result.
@@ -74,7 +74,7 @@ src/
 ├── git.py                    # git bundle / checkout / cache helpers
 │
 ├── runtime/                  # task execution layer
-│   ├── case_runner.py        # prepares and runs one task, then starts the oracle
+│   ├── task_runner.py        # prepares and runs one task, then starts the oracle
 │   ├── agent_runner.py       # prepares credentials and runs a shell harness
 │   ├── agents.py             # agent discovery and agent.toml validation
 │   ├── agent_support/        # entry script and output timestamper shared by all agents
@@ -85,11 +85,11 @@ src/
 │   ├── session.py            # RunSession: shared state for one task run
 │   ├── workspace.py          # temp workspace creation and cleanup
 │   ├── workspace_capture.py  # what the agent changed in the workspace and container
-│   ├── cases.py              # builds a task's run config from its case.toml
+│   ├── tasks.py              # builds a task's run config from its task.toml
 │   └── reporting.py          # output paths, report writing
 │
 ├── evaluator/                # oracle layer
-│   ├── loader.py             # load and validate case.toml → TaskManifest
+│   ├── loader.py             # load and validate task.toml → TaskManifest
 │   ├── registry.py           # workspace setup and the task registry
 │   ├── authoring/            # helpers that create and validate task bundles
 │   └── oracles/
@@ -110,12 +110,12 @@ src/
 
 Settings are resolved from several layers. Later layers take priority over earlier ones:
 
-1. **`cases.json`** — task registry (which tasks exist and where they live)
-2. **`aebench.toml`** — workspace-level config (checked into the repo)
-3. **`~/.config/aebench/config.toml`** — user config (per developer machine)
+1. **`tasks.json`** — task registry (which tasks exist and where they live)
+2. **`cupola.toml`** — workspace-level config (checked into the repo)
+3. **`~/.config/cupola/config.toml`** — user config (per developer machine)
 4. **Environment variables** — override anything at runtime
 
-The workspace is discovered by walking up from the current working directory until `aebench.toml` or `cases.json` is found.
+The workspace is discovered by walking up from the current working directory until `cupola.toml` or `tasks.json` is found.
 
 Some commonly used environment variables:
 

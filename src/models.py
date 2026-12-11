@@ -548,7 +548,7 @@ class OracleConfig(_Model):
 
 	@model_validator(mode="after")
 	def _validate_config(self) -> "OracleConfig":
-		"""Checks the oracle settings and adds the local and task targets when case.toml leaves them
+		"""Checks the oracle settings and adds the local and task targets when task.toml leaves them
 		out.
 
 		expected_score must be positive, and a target name may not be empty or start or end with

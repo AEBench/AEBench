@@ -4,7 +4,7 @@ Quick reference for the main types and functions. Not everything is listed here:
 
 ## Models (in `models.py`)
 
-- **TaskManifest**: the full task definition loaded from `case.toml`. Contains the task ID, goal, run config, oracle config, and upstream source info.
+- **TaskManifest**: the full task definition loaded from `task.toml`. Contains the task ID, goal, run config, oracle config, and upstream source info.
 - **RunConfig**: a single task's run parameters: source, instructions path, runtime settings, prompt profile. Nested inside `TaskManifest` as `task.run`.
 - **OracleConfig**: oracle settings: expected score, phase list, failure mode, score mode.
 - **RuntimeConfig**: runtime mode (docker/local), image, timeout, GPU flag.
@@ -17,7 +17,7 @@ Quick reference for the main types and functions. Not everything is listed here:
 
 ## Config loading (in `project_config.py` and `config.py`)
 
-- **ProjectConfig**: top-level project config loaded from `aebench.toml`.
+- **ProjectConfig**: top-level project config loaded from `cupola.toml`.
 - **Config**: the fully resolved runtime config (merges project config + user config + env vars).
 - **AppState**: holds `ProjectState` + `Config`. Created once per CLI command.
 

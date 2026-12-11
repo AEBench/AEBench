@@ -1,6 +1,6 @@
-"""The interface case_runner.py drives every monitor through.
+"""The interface task_runner.py drives every monitor through.
 
-case_runner.py calls each step on every active monitor, in list order, before the next step. prepare
+task_runner.py calls each step on every active monitor, in list order, before the next step. prepare
 runs before the container exists, start once it does, verify before the agent runs, stop once the
 agent exits, capture once the agent's container is stopped, then report. abort runs if the run fails
 before the agent exits. A monitor records into the run's monitor directory and never reads another

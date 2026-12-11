@@ -314,7 +314,7 @@ class CupolaConsole(App[int]):
 			return case
 		started = started.replace(tzinfo=timezone.utc)
 		try:
-			result = json.loads((self.run_dir / "case_result.json").read_text())
+			result = json.loads((self.run_dir / "task_result.json").read_text())
 			ended = datetime.fromisoformat(result["finished_at"].replace("Z", "+00:00"))
 			parts.append(f"{result['status']} after {_clock(ended - started)}")
 		except (OSError, ValueError, KeyError, TypeError):

@@ -15,10 +15,10 @@ import pytest
 from models import WorkdirSnapshotsInfo
 from runtime.agent_runner import TOOL_HOOK_SETTINGS
 from runtime.agents import AgentConfig, AgentDefinition, ToolHookFormat
-from runtime.monitors.aeshell import broker as broker_script
-from runtime.monitors.aeshell import monitor as shell_monitor
-from runtime.monitors.aeshell import recorder
-from runtime.monitors.aeshell.recorder import (
+from runtime.monitors.cush import broker as broker_script
+from runtime.monitors.cush import monitor as shell_monitor
+from runtime.monitors.cush import recorder
+from runtime.monitors.cush.recorder import (
 	BROKER_SCRIPT,
 	CUSH_PATH,
 	MAX_SOCKET_PATH_BYTES,
@@ -37,7 +37,7 @@ else:  # pragma: no cover
 
 
 class FakeRuntime:
-	"""Records what the case runner asked the container to do."""
+	"""Records what the task runner asked the container to do."""
 
 	path_separator = ":"
 
@@ -242,17 +242,17 @@ def test_the_shell_monitor_ships_from_the_monitors_package() -> None:
 	# monitor
 	# from the crate beside it.
 	root = Path(__file__).resolve().parents[2]
-	monitor_dir = root / "src" / "runtime" / "monitors" / "aeshell"
+	monitor_dir = root / "src" / "runtime" / "monitors" / "cush"
 	pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
 	package_data = pyproject["tool"]["setuptools"]["package-data"]["runtime"]
 	assert BROKER_SCRIPT.resolve() == monitor_dir / "broker.py"
-	assert BROKER_SCRIPT.is_file() and "monitors/aeshell/broker.py" in package_data
+	assert BROKER_SCRIPT.is_file() and "monitors/cush/broker.py" in package_data
 	assert (monitor_dir / "__init__.py").is_file()
-	assert (monitor_dir / "shim" / "Cargo.toml").is_file()
-	assert (monitor_dir / "shim" / "src" / "main.rs").is_file()
+	assert (monitor_dir / "bin" / "Cargo.toml").is_file()
+	assert (monitor_dir / "bin" / "src" / "main.rs").is_file()
 	dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
 	builder = dockerfile.split(" AS cush-builder", 1)[1].split("\nFROM ", 1)[0]
-	assert "COPY src/runtime/monitors/aeshell/shim ./" in builder
+	assert "COPY src/runtime/monitors/cush/bin ./" in builder
 	assert not (root / "src" / "runtime" / "monitoring.py").exists()
 
 

@@ -50,7 +50,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	case_init = case_sub.add_parser("init", help="Create a new task.")
 	case_init.add_argument("source", nargs="?", default=None)
 	case_init.add_argument("--blank", action="store_true")
-	case_init.add_argument("--id", dest="case_id", default=None)
+	case_init.add_argument("--id", dest="case_id", metavar="TASK_ID", default=None)
 	case_init.add_argument("--ref", default=None)
 	case_init.add_argument("--target-dir", default=None)
 
@@ -323,7 +323,7 @@ def _open_console(_args: argparse.Namespace) -> int:
 
 	state = _build_context().project_state
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
-	return console.launch_shell(Path("~/.cache/aebench/console").expanduser(), runs_dir)
+	return console.launch_shell(Path("~/.cache/cupola/console").expanduser(), runs_dir)
 
 
 def _show_log(args: argparse.Namespace) -> int:
@@ -355,7 +355,7 @@ def _case_run(args: argparse.Namespace) -> int:
 	Returns:
 		0 when the task status is success, and 1 otherwise.
 	"""
-	from runtime.case_runner import run_case
+	from runtime.task_runner import run_case
 
 	context = _build_context()
 	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)

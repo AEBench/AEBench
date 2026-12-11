@@ -18,7 +18,7 @@ def test_follow_reads_the_format_from_the_run_metadata_while_the_run_is_live(
 	(tmp_path / "runner_output.log").write_text(
 		'{"type":"system","subtype":"init"}\nplain\n', encoding="utf-8"
 	)
-	(tmp_path / "case_result.json").write_text("{}", encoding="utf-8")
+	(tmp_path / "task_result.json").write_text("{}", encoding="utf-8")
 
 	follow_trace(tmp_path, poll_seconds=0.01)
 

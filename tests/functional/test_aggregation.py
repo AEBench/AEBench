@@ -84,9 +84,9 @@ def render_benchmark_summary_markdown(summary, case_results, *, expected_scores)
 	lines = [
 		"# Benchmark Summary",
 		"",
-		"## Cases",
+		"## Tasks",
 		"",
-		"| Case | Status | Oracle | Score |",
+		"| Task | Status | Oracle | Score |",
 		"| --- | --- | --- | --- |",
 	]
 	for r in case_results:
@@ -154,7 +154,7 @@ def _case_result(
 	return CaseRunResult(
 		status=case_status,
 		finished_at=_now(),
-		case_dir="/tmp/case",
+		case_dir="/tmp/task",
 		artifact_dir="/tmp/artifact",
 		output_dir="/tmp/output",
 		goal=Goal(
@@ -203,15 +203,15 @@ def _summarize_results(case_results, expected_scores=None):
 	return summary
 
 
-def test_all_cases_pass_ratio_one() -> None:
-	results = [_case_result(f"case_{i}") for i in range(3)]
+def test_all_tasks_pass_ratio_one() -> None:
+	results = [_case_result(f"task_{i}") for i in range(3)]
 	summary = _summarize_results(results)
 	assert summary.case_pass_ratio == 1.0
 	assert summary.case_pass_count == 3
 
 
-def test_all_cases_pass_total_score() -> None:
-	results = [_case_result(f"case_{i}", oracle_score=4) for i in range(3)]
+def test_all_tasks_pass_total_score() -> None:
+	results = [_case_result(f"task_{i}", oracle_score=4) for i in range(3)]
 	summary = _summarize_results(results, {r.id: 4 for r in results})
 	assert summary.total_score == 12
 	assert summary.total_expected_score == 12
@@ -246,7 +246,7 @@ def test_partial_pass_total_score() -> None:
 	assert summary.total_score == 6
 
 
-def test_empty_case_list_zero_ratio() -> None:
+def test_empty_task_list_zero_ratio() -> None:
 	summary = _summarize_results([])
 	assert summary.case_pass_ratio == 0.0
 	assert summary.total_cases == 0
@@ -275,20 +275,20 @@ def test_status_partial_pass_is_error() -> None:
 	assert summary.status == "error"
 
 
-def test_markdown_contains_all_case_ids() -> None:
-	results = [_case_result("egwalker_case"), _case_result("wasabi_case")]
+def test_markdown_contains_all_task_ids() -> None:
+	results = [_case_result("egwalker_task"), _case_result("wasabi_task")]
 	summary = _summarize_results(results, {r.id: 4 for r in results})
 	md = render_benchmark_summary_markdown(
 		summary, results, expected_scores={r.id: 4 for r in results}
 	)
-	assert "egwalker_case" in md
-	assert "wasabi_case" in md
+	assert "egwalker_task" in md
+	assert "wasabi_task" in md
 
 
 def test_markdown_contains_score_column() -> None:
-	results = [_case_result("mycase", oracle_score=3)]
-	summary = _summarize_results(results, {"mycase": 4})
-	md = render_benchmark_summary_markdown(summary, results, expected_scores={"mycase": 4})
+	results = [_case_result("mytask", oracle_score=3)]
+	summary = _summarize_results(results, {"mytask": 4})
+	md = render_benchmark_summary_markdown(summary, results, expected_scores={"mytask": 4})
 	assert "3/4" in md
 
 
@@ -331,8 +331,8 @@ def test_write_benchmark_outputs_creates_files(tmp_path: Path) -> None:
 	assert Path(md_path).is_file()
 
 
-def test_benchmark_results_jsonl_has_one_line_per_case(tmp_path: Path) -> None:
-	results = [_case_result(f"case_{i}") for i in range(3)]
+def test_benchmark_results_jsonl_has_one_line_per_task(tmp_path: Path) -> None:
+	results = [_case_result(f"task_{i}") for i in range(3)]
 	summary = _summarize_results(results)
 	results_path, _, _ = write_benchmark_outputs(
 		tmp_path, results, summary, expected_scores={r.id: 4 for r in results}

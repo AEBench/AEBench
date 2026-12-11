@@ -83,7 +83,7 @@ def follow_trace(
 	stop: Callable[[], bool] | None = None,
 	show: Show | None = None,
 ) -> None:
-	"""Prints the run's agent log, then follows it until case_result.json appears.
+	"""Prints the run's agent log, then follows it until task_result.json appears.
 
 	Args:
 		run_dir: The run's directory.
@@ -122,7 +122,7 @@ def _printer(width: int) -> Show:
 
 
 def _tail_lines(run_dir: Path, poll_seconds: float, stop: Callable[[], bool]) -> Iterator[str]:
-	"""Yields the log's lines as they are written, until case_result.json appears."""
+	"""Yields the log's lines as they are written, until task_result.json appears."""
 	pending = ""
 	with (run_dir / RUNNER_LOG).open(encoding="utf-8", errors="replace") as handle:
 		while True:

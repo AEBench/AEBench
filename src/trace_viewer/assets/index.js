@@ -253,8 +253,8 @@ function filterToCell(caseId, model) {
   els.caseFilter.dispatchEvent(new Event('change', { bubbles: true }));
   els.modelFilter.dispatchEvent(new Event('change', { bubbles: true }));
   APPLYING_URL_STATE = false;
-  if (els.groupBy.value === 'case-model') OPEN_GROUP_KEY = `${caseId}|${model}`;
-  else if (els.groupBy.value === 'case') OPEN_GROUP_KEY = caseId;
+  if (els.groupBy.value === 'task-model') OPEN_GROUP_KEY = `${caseId}|${model}`;
+  else if (els.groupBy.value === 'task') OPEN_GROUP_KEY = caseId;
   else OPEN_GROUP_KEY = '';
   syncUrlState();
   render();
@@ -310,7 +310,7 @@ function addOpt(select, value, label) {
 
 function stateFromControls() {
   return {
-    case: els.caseFilter.value,
+    task: els.caseFilter.value,
     model: els.modelFilter.value,
     agent: els.agentFilter.value,
     prompt_profile: els.promptProfileFilter.value,
@@ -324,7 +324,7 @@ function stateFromControls() {
 function applyUrlState() {
   const state = CATALOG.readState(window.location.search);
   APPLYING_URL_STATE = true;
-  els.caseFilter.value = state.case;
+  els.caseFilter.value = state.task;
   els.modelFilter.value = state.model;
   els.agentFilter.value = state.agent;
   els.promptProfileFilter.value = state.prompt_profile;
@@ -455,12 +455,12 @@ function buildGroupHeader(g, mode) {
   head.className = 'run-group-head';
 
   let title = '';
-  if (mode === 'case-model') {
+  if (mode === 'task-model') {
     const [b, m] = g.key.split('|');
     title = `<span class="run-group-name">${escapeHtml(prettyCase(b))}</span>
              <span class="run-group-name-separator">·</span>
              <span class="run-group-name run-group-model">${escapeHtml(prettyModel(m))}</span>`;
-  } else if (mode === 'case') {
+  } else if (mode === 'task') {
     title = `<span class="run-group-name">${escapeHtml(prettyCase(g.key))}</span>`;
   } else {
     title = `<span class="run-group-name">${escapeHtml(g.key)}</span>`;
@@ -475,7 +475,7 @@ function buildGroupHeader(g, mode) {
     if (r.score_ratio != null && (!bestRun || r.score_ratio > bestRun.score_ratio)) bestRun = r;
   }
   const parts = [];
-  if (mode === 'case') {
+  if (mode === 'task') {
     parts.push(`${models.size} model${models.size === 1 ? '' : 's'}`);
   }
   parts.push(`${g.rows.length} run${g.rows.length === 1 ? '' : 's'}`);
@@ -497,9 +497,9 @@ function buildGroupHeader(g, mode) {
 function buildTable(rows, scoreRatioMax, mode, groupKey) {
   const t = document.createElement('table');
   t.className = 'runtable';
-  const firstHeader = mode === 'case-model'
+  const firstHeader = mode === 'task-model'
     ? 'run'
-    : mode === 'case' ? 'model' : 'task';
+    : mode === 'task' ? 'model' : 'task';
   t.innerHTML = `
     <thead><tr>
       <th class="col-case">${firstHeader}</th>
@@ -563,10 +563,10 @@ function runIdentityCell(r, mode, href) {
   const model = prettyModel(r.model) || '?';
   let primary = caseId;
   let secondary = model;
-  if (mode === 'case-model') {
+  if (mode === 'task-model') {
     primary = 'open run';
     secondary = '';
-  } else if (mode === 'case') {
+  } else if (mode === 'task') {
     primary = model;
     secondary = '';
   }

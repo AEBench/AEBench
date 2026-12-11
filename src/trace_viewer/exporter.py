@@ -12,7 +12,7 @@ from typing import Any
 
 RUNNER_LOG = "runner_output.log"
 RUN_RESULT = "result.jsonl"
-CASE_RESULT = "case_result.json"
+CASE_RESULT = "task_result.json"
 INDEX_FILE = "index.json"
 ORACLE_EVALUATIONS_DIR = "oracle-evaluations"
 EVALUATION_RECORD = "evaluation.json"
@@ -882,7 +882,7 @@ def _read_last_jsonl(path: Path) -> dict[str, Any]:
 
 def _read_json(path: Path) -> dict[str, Any]:
 	if not path.is_file():
-		raise ValueError(f"case result does not exist: {path}")
+		raise ValueError(f"task result does not exist: {path}")
 	return _read_json_if_present(path)
 
 

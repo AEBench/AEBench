@@ -1,16 +1,16 @@
 (function () {
   const DEFAULT_STATE = Object.freeze({
-    case: '',
+    task: '',
     model: '',
     agent: '',
     prompt_profile: '',
     q: '',
-    group: 'case',
+    group: 'task',
     sort: 'score-desc',
     open: '',
   });
 
-  // TODO: Define stable case and model ordering when Cupola publishes a run catalog.
+  // TODO: Define stable task and model ordering when Cupola publishes a run catalog.
   const CASE_ORDER = [];
   const MODEL_ORDER = [];
 
@@ -27,14 +27,14 @@
     const params = input instanceof URLSearchParams
       ? input
       : new URLSearchParams(typeof input === 'string' ? input : window.location.search);
-    const group = ['case-model', 'case', 'prompt-profile', 'none'].includes(params.get('group'))
+    const group = ['task-model', 'task', 'prompt-profile', 'none'].includes(params.get('group'))
       ? params.get('group')
       : DEFAULT_STATE.group;
     const sort = ['score-desc', 'score-asc', 'cost-desc', 'turns-desc', 'duration-desc'].includes(params.get('sort'))
       ? params.get('sort')
       : DEFAULT_STATE.sort;
     return {
-      case: params.get('case') || '',
+      task: params.get('task') || '',
       model: params.get('model') || '',
       agent: params.get('agent') || '',
       prompt_profile: params.get('prompt_profile') || '',
@@ -118,7 +118,7 @@
     const query = String(state.q || '').trim().toLowerCase();
     return runs.filter(run => {
       if (state.prompt_profile && run.prompt_profile !== state.prompt_profile) return false;
-      if (state.case && run.case_id !== state.case) return false;
+      if (state.task && run.case_id !== state.task) return false;
       if (state.model && run.model !== state.model) return false;
       if (state.agent && run.agent_kind !== state.agent) return false;
       if (!query) return true;
@@ -146,21 +146,21 @@
 
   function groupKey(run, mode) {
     switch (mode) {
-      case 'case-model': return `${run.case_id || '?'}|${run.model || '?'}`;
-      case 'case': return run.case_id || '?';
+      case 'task-model': return `${run.case_id || '?'}|${run.model || '?'}`;
+      case 'task': return run.case_id || '?';
       case 'prompt-profile': return run.prompt_profile || '?';
       default: return '';
     }
   }
 
   function groupSorter(mode, a, b) {
-    if (mode === 'case' || mode === 'case-model') {
+    if (mode === 'task' || mode === 'task-model') {
       const [aCase, aModel] = a.key.split('|');
       const [bCase, bModel] = b.key.split('|');
       const aCaseIndex = orderIndex(CASE_ORDER, aCase);
       const bCaseIndex = orderIndex(CASE_ORDER, bCase);
       if (aCaseIndex !== bCaseIndex) return aCaseIndex - bCaseIndex;
-      if (mode === 'case-model') {
+      if (mode === 'task-model') {
         const aModelIndex = orderIndex(MODEL_ORDER, aModel);
         const bModelIndex = orderIndex(MODEL_ORDER, bModel);
         if (aModelIndex !== bModelIndex) return aModelIndex - bModelIndex;

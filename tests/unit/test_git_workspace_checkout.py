@@ -57,16 +57,16 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
 	_git("commit", "-q", "-am", "two", cwd=upstream)
 	second = _git("rev-parse", "HEAD", cwd=upstream)
 
-	case_dir = tmp_path / "project" / "cases" / "demo"
+	case_dir = tmp_path / "project" / "aebench" / "demo"
 	case_dir.mkdir(parents=True)
-	cache_root = tmp_path / "cache" / "aebench" / "git"
-	(tmp_path / "project" / "aebench.toml").write_text(
+	cache_root = tmp_path / "cache" / "cupola" / "git"
+	(tmp_path / "project" / "cupola.toml").write_text(
 		f'[cache.git]\nroot = "{cache_root}"\n', encoding="utf-8"
 	)
-	(case_dir / "case.toml").write_text('id = "demo"\n', encoding="utf-8")
+	(case_dir / "task.toml").write_text('id = "demo"\n', encoding="utf-8")
 	return _Project(
 		upstream=upstream,
-		case_toml=case_dir / "case.toml",
+		case_toml=case_dir / "task.toml",
 		cache_root=cache_root,
 		workspaces=tmp_path / "workspaces",
 		first=first,

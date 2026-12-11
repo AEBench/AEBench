@@ -102,7 +102,7 @@ def _oracle_context(
 		targets=dict(extra_targets or {}),
 	)
 
-	case_dir = tmp_path / "case"
+	case_dir = tmp_path / "task"
 	artifact_dir = tmp_path / "artifact"
 	workspace_dir = tmp_path / "workspace"
 	output_dir = tmp_path / "output"
@@ -303,7 +303,7 @@ def test_unsupported_recorded_runtime_mode_raises(
 		registry.executor_for("task")
 
 
-def test_build_path_mounts_includes_standard_case_paths(
+def test_build_path_mounts_includes_standard_task_paths(
 	tmp_path: Path,
 ) -> None:
 	context = _oracle_context(tmp_path)
@@ -313,13 +313,13 @@ def test_build_path_mounts_includes_standard_case_paths(
 	by_runtime_path = {str(mount.runtime_root): mount.host_root for mount in mounts}
 
 	assert by_runtime_path["/workspace"] == context.workspace_dir.resolve()
-	assert by_runtime_path["/case"] == context.case_dir.resolve()
+	assert by_runtime_path["/task"] == context.case_dir.resolve()
 	assert by_runtime_path["/refs"] == (context.case_dir / "refs").resolve()
 	assert by_runtime_path["/artifact"] == context.artifact_dir.resolve()
 	assert by_runtime_path["/output"] == context.output_dir.resolve()
 
 	read_only = {str(mount.runtime_root) for mount in mounts if mount.read_only}
-	assert read_only == {"/case", "/refs"}
+	assert read_only == {"/task", "/refs"}
 
 
 def test_build_path_mounts_orders_nested_paths_first(
