@@ -7,17 +7,17 @@ from evaluator.oracles.reporting import BaseCheck, CheckResult
 
 
 def _status_lines(text: str) -> list[str]:
-	"""Non-empty, stripped lines of a validate.sh output (<bench>.hash) file."""
+	"""Return the non-empty, stripped lines of a <bench>.hash file, the validate.sh output."""
 	return [line.strip() for line in text.splitlines() if line.strip()]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class KoalaCorrectnessCheck(BaseCheck):
-	"""Validate a benchmark's saved <bench>.hash (the validate.sh output).
+	"""Validate a benchmark's saved <bench>.hash, the validate.sh output.
 
-	Implements Koala main.sh's ``correct()`` rule: the run is correct iff every
-	status line's final whitespace token is ``0``. Also requires the expected
-	number of status lines (no scripts silently skipped on --min).
+	This follows the correct function in Koala's main.sh. The run is correct only if every status
+	line ends in the token 0. It also requires the expected number of status lines, so no script was
+	silently skipped on --min.
 	"""
 
 	path: Path
@@ -58,7 +58,7 @@ class KoalaCorrectnessCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class KoalaPassLogCheck(BaseCheck):
-	"""Pass iff the harness log shows ``<bench> [pass]`` and never ``<bench> [fail]``."""
+	"""Pass only if the harness log shows <bench> [pass] and never <bench> [fail]."""
 
 	path: Path
 	bench: str

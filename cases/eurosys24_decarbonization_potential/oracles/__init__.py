@@ -1,1 +1,1 @@
-"""Case-local oracle package."""
+"""Oracle package for the eurosys24_decarbonization_potential task."""

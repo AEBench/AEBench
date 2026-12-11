@@ -11,10 +11,9 @@ from evaluator.oracles.oracle_checks_runtime import (
 )
 from evaluator.oracles.reporting import BaseCheck, CheckResult
 
-# Table 1 row regexes. Counterexample/runtime detail is ignored; only counts matter.
-# Example rows:
-#   Rules             98  86 (all types) / 93 (any type)  ...  2 (0)
-#   Type Insts.      377  245  28  104  4 (0)
+# Regexes for the Table 1 rows. They read only the counts and ignore counterexample and runtime
+# details. Example rows are Rules 98 86 (all types) / 93 (any type) ... 2 (0) and Type Insts. 377
+# 245 28 104 4 (0).
 _RULES_ROW = re.compile(
 	r"^Rules\b\s+(\d+)\s+(\d+)\s*\(all types\)\s*/\s*(\d+)\s*\(any type\).*?(\d+)\s*\(\d+\)\s*$",
 	re.MULTILINE,
@@ -30,7 +29,7 @@ _NAMED_COVERED = re.compile(r"Named covered:.*?=\s*([\d.]+)\s*%")
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FileContainsCheck(BaseCheck):
-	"""Pass iff the file exists and contains every required substring."""
+	"""Pass only if the file exists and contains every required substring."""
 
 	path: OraclePath
 	required: tuple[str, ...]
@@ -52,8 +51,8 @@ class FileContainsCheck(BaseCheck):
 class Table1CountsCheck(BaseCheck):
 	"""Validate the reproduced Table 1 counts against the reference.
 
-	Totals and failure counts must match exactly; success counts must be within a
-	tolerance below the reference (Z3-version-dependent timeouts can reduce them).
+	Totals and failure counts must match exactly. Success counts may fall below the reference by at
+	most the tolerance, because timeouts that depend on the Z3 version can reduce them.
 	"""
 
 	path: OraclePath
@@ -90,12 +89,13 @@ class Table1CountsCheck(BaseCheck):
 				errors.append(f"{label}: got {got}, expected {want}")
 
 		def expect_range(label: str, got: int, lo: int, hi: int) -> None:
-			# Floor absorbs Z3-version variance; ceiling guards against inflated output.
+			# The lower bound absorbs Z3 version differences. The upper bound catches inflated
+			# output.
 			if not (lo <= got <= hi):
 				errors.append(f"{label}: got {got}, expected in [{lo}, {hi}]")
 
-		# --- Rules row ---
-		# Totals and failures are deterministic; successes vary with Z3 (floor + ceiling).
+		# Rules row. Totals and failures are deterministic. Successes vary with Z3, so they get a
+		# lower and an upper bound.
 		expect_exact("rules_total", r_total, self.rules_total)
 		expect_exact("rules_failure", r_fail, self.rules_failure)
 		expect_range(
@@ -104,25 +104,25 @@ class Table1CountsCheck(BaseCheck):
 		expect_range(
 			"rules_success_any", r_succ_any, self.rules_success_any - self.success_tolerance, r_total
 		)
-		# "all types" is a stricter criterion than "any type", so it cannot exceed it.
+		# The all types criterion is stricter than any type, so its count cannot be higher.
 		if r_succ_all > r_succ_any:
 			errors.append(
 				f"rules success ordering violated: all={r_succ_all} > any={r_succ_any}"
 			)
 
-		# --- Type Insts. row ---
-		# Total, failures, and inapplicable are structural/deterministic -> exact.
+		# Type Insts. row. Total, failures, and inapplicable do not vary between runs, so they must
+		# match exactly.
 		expect_exact("type_insts_total", ti_total, self.type_insts_total)
 		expect_exact("type_insts_failure", ti_fail, self.type_insts_failure)
 		expect_exact("type_insts_inapplicable", ti_inapp, self.type_insts_inapplicable)
-		# Success floors out (Z3 variance) but is ceilinged by the total.
+		# Successes may fall by the Z3 tolerance but cannot exceed the total.
 		expect_range(
 			"type_insts_success", ti_succ, self.type_insts_success - self.success_tolerance, ti_total
 		)
-		# Partition identity: success + timeout + inapplicable == total. Failure is an
-		# orthogonal annotation (counterexample found; the "(0)" = 0 true failures), so it
-		# is NOT part of this sum. This pins success<->timeout (they trade off under Z3)
-		# while forbidding fabricated counts.
+		# Partition identity, success + timeout + inapplicable == total. Failure is a separate
+		# annotation for a counterexample found, and (0) means 0 true failures, so it is not part of
+		# this sum. This lets successes and timeouts trade off under Z3 while it rejects made-up
+		# counts.
 		if ti_succ + ti_timeout + ti_inapp != ti_total:
 			errors.append(
 				f"type insts partition mismatch: success({ti_succ}) + timeout({ti_timeout}) "
@@ -143,7 +143,9 @@ class Table1CountsCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CoveragePercentCheck(BaseCheck):
-	"""Validate 'Named uses'/'Named covered' percentages (deterministic on saved CSVs)."""
+	"""Validate the Named uses and Named covered percentages, which are deterministic on the saved
+	CSVs.
+	"""
 
 	path: OraclePath
 	expected_uses_pct: float

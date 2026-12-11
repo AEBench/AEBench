@@ -1,1 +1,1 @@
-"""Bundle content package for the case."""
+"""Package for the sosp24_wasabi task bundle."""

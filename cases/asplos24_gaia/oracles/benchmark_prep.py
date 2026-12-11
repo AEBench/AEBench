@@ -13,10 +13,10 @@ from .consts import (
 
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
-	"""Verify the experiment inputs are staged: the task/carbon traces and the
-	figure driver scripts. The artifact entrypoint (src/run.py) is the artifact's
-	own code, validated in artifact_build; the figure scripts are the drivers the
-	agent invokes (they call run.py internally).
+	"""Verify that the task and carbon traces and the figure scripts are staged.
+
+	The entrypoint src/run.py is the artifact's own code and is checked in artifact_build. The
+	figure scripts are what the agent runs, and they call run.py.
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:

@@ -11,7 +11,7 @@ class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[BaseCheck]:
         checks: list[BaseCheck] = []
 
-        #output folder created (located by its contents, wherever the agent made it)
+        # The output folder exists. It is located by its contents, wherever the agent created it.
         outputs_dir = find_outputs_dir(self.workspace_path(), executor=self.executor)
         checks.append(
             PathCheck(

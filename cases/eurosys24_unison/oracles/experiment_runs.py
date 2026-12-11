@@ -37,7 +37,7 @@ def _as_float(value: Any) -> float | None:
         parsed = float(value)
     except (TypeError, ValueError):
         return None
-    # NaN is truthy as an object but invalid as a metric / cluster id.
+    # NaN parses as a float but is not a valid metric or cluster id.
     if math.isnan(parsed):
         return None
     return parsed
@@ -46,8 +46,8 @@ def _as_float(value: Any) -> float | None:
 def _as_cluster_id(value: Any) -> int | None:
     """Parse a fat-tree cluster id used as a RUN_KEY_BY_SIM_CLUSTER key.
 
-    Upstream accuracy CSVs use integer clusters (2 / 4). Reject non-integral
-    floats (e.g. 1.42) instead of silently truncating with ``int(...)``.
+    Upstream accuracy CSVs use integer clusters, 2 and 4. Floats that are not whole, such as 1.42,
+    are rejected so int does not silently truncate them.
     """
     parsed = _as_float(value)
     if parsed is None:
@@ -147,7 +147,8 @@ def _load_runs_from_accuracy_csv(results_dir: Path) -> dict[str, dict[str, float
     candidates = [path for path in results_dir.glob(ACCURACY_CSV_GLOB) if path.is_file()]
     if not candidates:
         return None
-    # Prefer the newest accuracy CSV from exp.py (mtime, not lexical timestamp).
+    # Use the newest accuracy CSV from exp.py by mtime. The timestamp in the file name is not
+    # compared.
     path = max(candidates, key=lambda candidate: candidate.stat().st_mtime)
     try:
         with path.open(encoding="utf-8", newline="") as handle:
@@ -172,7 +173,7 @@ def _load_runs_from_accuracy_csv(results_dir: Path) -> dict[str, dict[str, float
 
 
 def _discover_observed_runs(repo_root: Path) -> dict[str, dict[str, float]] | None:
-    """Load allowlisted run metrics from JSON aggregate, per-run JSON, or accuracy CSV."""
+    """Load allowlisted run metrics from a JSON aggregate, per-run JSON, or the accuracy CSV."""
     results_dir = repo_root / "results"
     if not results_dir.is_dir():
         return None
@@ -190,7 +191,7 @@ def _discover_observed_runs(repo_root: Path) -> dict[str, dict[str, float]] | No
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AccuracyResultsPresentCheck(BaseCheck):
-    """Fail unless every required accuracy-style run is present and parsable."""
+    """Fail unless every required accuracy run is present and parsable."""
 
     repo_root: Path
     required_runs: tuple[str, ...]
@@ -230,7 +231,8 @@ class ReferenceRunsExactCheck(BaseCheck):
         if not isinstance(runs, dict):
             return CheckResult.failure("reference runs must be an object")
 
-        # required_runs is REQUIRED_RUNS / _ALLOWED_RUNS; compare sets directly.
+        # required_runs is REQUIRED_RUNS, the same runs as _ALLOWED_RUNS, so compare the sets
+        # directly.
         observed = set(runs)
         expected = set(self.required_runs)
         missing = sorted(expected - observed)

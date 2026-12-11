@@ -13,9 +13,9 @@ from evaluator.oracles.oracle_checks_runtime import (
 )
 from evaluator.oracles.reporting import BaseCheck, CheckResult
 
-# LaTeX commands that wrap a table value, by argument count. The value is the
-# last argument, e.g. \colorbox{func}{\makebox[{0.55cm}][r]{9.2k}} -> 9.2k and
-# \color{lightgray}{-} -> -. \phantom draws the empty bar of a mini bar chart.
+# LaTeX commands that wrap a table value, by argument count. The value is the last argument. For
+# example, \colorbox{func}{\makebox[{0.55cm}][r]{9.2k}} gives 9.2k and \color{lightgray}{-} gives -.
+# \phantom draws the empty bar of a mini bar chart.
 _WRAPPERS = {
 	"color": 2,
 	"colorbox": 2,
@@ -102,10 +102,10 @@ def normalize_cell(text: str) -> str:
 
 
 def parse_latex_rows(text: str) -> list[list[str]]:
-	"""Returns the normalized body rows of a pandas-rendered LaTeX tabular.
+	r"""Returns the normalized body rows of a LaTeX tabular rendered by pandas.
 
-	The body starts after the first \\midrule. An empty first cell continues the
-	\\multirow label above it, so it is filled from the previous row.
+	The body starts after the first \midrule. An empty first cell continues the \multirow label
+	above it, so it is filled from the previous row.
 	"""
 	lines = text.splitlines()
 	try:
@@ -177,8 +177,8 @@ def _compare_cells(
 ) -> tuple[int, int, list[str]]:
 	"""Counts the reference value cells the observed table reproduces.
 
-	Rows are matched by their label columns, so a missing row counts all of its
-	cells as wrong. Rows the reference lacks are reported but not counted.
+	Rows are matched by their label columns, so a missing row counts all of its cells as wrong. Rows
+	the reference lacks are reported but not counted.
 	"""
 	observed_by_key = {_row_key(row, key_columns): row for row in observed}
 	expected_keys = {_row_key(row, key_columns) for row in expected}
@@ -221,13 +221,12 @@ def _first_lines(errors: Sequence[str], limit: int = 10) -> str:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LatexTableCheck(BaseCheck):
-	"""Pass iff enough cells of a generated LaTeX table match the reference.
+	"""Pass only if enough cells of a generated LaTeX table match the reference.
 
-	Cells are compared as the rounded strings the notebooks print (e.g. 9.2k),
-	after their LaTeX formatting is removed. Counts can shift with the toolchain
-	that builds the dataset or the eBPF programs (e.g. a clean build of the
-	pinned BCC gives readahead no struct dependencies), so a fraction of the
-	value cells may differ.
+	Cells are compared as the rounded strings the notebooks print, such as 9.2k, after their LaTeX
+	formatting is removed. Counts can shift with the toolchain that builds the dataset or the eBPF
+	programs, so a fraction of the value cells may differ. For example, a clean build of the BCC
+	version the task uses gives readahead no struct dependencies.
 	"""
 
 	path: OraclePath
@@ -275,8 +274,8 @@ def _read_summary(path: OraclePath, executor: RuntimeCheckExecutor) -> dict[str,
 	return counts
 
 
-# Formatting copied from the notebooks that render the tables (format_val and
-# format_percent in 35_src and 39_config), so recomputed cells match exactly.
+# Formatting copied from the notebooks that render the tables, format_val and format_percent in
+# 35_src and 39_config, so recomputed cells match exactly.
 def format_config_count(count: int) -> str:
 	if count > 1000:
 		return f"{count / 1000:.1f}k"
@@ -316,10 +315,10 @@ _SRC_ISSUES = ("Added", "Removed", "Changed")
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ConfigTableProvenanceCheck(BaseCheck):
-	"""Pass iff Table 5 (cfg.tex) agrees with the per-pair diff summaries.
+	"""Pass only if Table 5, cfg.tex, agrees with the per-pair diff summaries.
 
-	Each count is recomputed from output/config/<group>/<pair>/Summary.txt with
-	the notebook's own rounding, so the table must come from this run's diffs.
+	Each count is recomputed from output/config/<group>/<pair>/Summary.txt with the notebook's own
+	rounding, so the table must come from this run's diffs.
 	"""
 
 	path: OraclePath
@@ -338,12 +337,12 @@ class ConfigTableProvenanceCheck(BaseCheck):
 			kind = _CONFIG_KINDS.get(row[0])
 			issue = _CONFIG_ISSUES.get(row[1])
 			if kind is None or issue is None:
-				continue  # The Register row is a fixed label, not a count.
+				continue  # The Register row holds a label and no count.
 			cells = row[2:]
 			if len(cells) != len(columns) + 1:
 				errors.append(f"row {row[0]} / {row[1]}: {len(cells)} value columns")
 				continue
-			# The default column shows the base kernel, i.e. the "Old" side of every pair.
+			# The default column shows the base kernel, the Old side of every pair.
 			default = (
 				format_config_count(columns[0].get(f"{kind} Old", 0)) if issue == "New" else "-"
 			)
@@ -368,10 +367,10 @@ class ConfigTableProvenanceCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SrcTableProvenanceCheck(BaseCheck):
-	"""Pass iff Table 3 (src.tex) agrees with the per-pair diff summaries.
+	"""Pass only if Table 3, src.tex, agrees with the per-pair diff summaries.
 
-	groups maps each row group label to its version pairs, as
-	(version-pair directory, Summary.txt path), in table order.
+	groups maps each row group label to its version pairs in table order, each as a version-pair
+	directory and a Summary.txt path.
 	"""
 
 	path: OraclePath
@@ -420,7 +419,8 @@ class SrcTableProvenanceCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ProgramReportsCheck(BaseCheck):
-	"""Pass iff output/report has one report per analyzed program and Table 7 lists only those."""
+	"""Pass only if output/report has one report per analyzed program and Table 7 lists only those.
+	"""
 
 	report_dir: OraclePath
 	programs: Sequence[str]

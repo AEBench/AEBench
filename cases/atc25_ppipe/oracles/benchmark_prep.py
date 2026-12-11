@@ -28,7 +28,7 @@ _MIN_PLAN_JSONS_PER_WORKLOAD = 20
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LFSFileResolvedCheck(BaseCheck):
-	"""Fail if the file is a Git LFS pointer instead of real data."""
+	"""Fail if the file is a Git LFS pointer and holds no real data."""
 
 	path: Path
 	min_size: int = _LFS_POINTER_MAX_BYTES
@@ -75,7 +75,7 @@ class LFSFileResolvedCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ModelListCountCheck(BaseCheck):
-	"""Fail if model_list.txt has fewer than expected entries."""
+	"""Fail if model_list.txt has fewer entries than expected."""
 
 	path: Path
 	expected_count: int

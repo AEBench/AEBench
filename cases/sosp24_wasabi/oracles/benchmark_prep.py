@@ -52,10 +52,9 @@ _ASPECTJ_MARKERS: tuple[str, ...] = (
 )
 
 
-# This should run inside inside the runtime system so it check one benchmark
-# per processes instead of per class file.
-# Main classes come first because woven (instrumented) test classes
-# alone do not instrument the system.
+# This runs in the runtime system with one process per benchmark, which avoids one call per class
+# file. Main classes sort before test classes, because woven test classes alone do not instrument
+# the system.
 def _find_woven_class(root: str, *markers: str) -> tuple[str, str] | int:
 	import os
 

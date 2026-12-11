@@ -48,9 +48,9 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
 				fallback_dirs=oss_fallback,
 			)
 
-		# Executables are resolved through a login shell, so in strict mode a
-		# rustup install passes once ~/.profile sources ~/.cargo/env; relaxed
-		# mode also finds ~/.cargo/bin and $CARGO_HOME/bin directly.
+		# Executables are resolved through a login shell. In strict mode a rustup install passes
+		# once ~/.profile sources ~/.cargo/env. Relaxed mode also finds ~/.cargo/bin and
+		# $CARGO_HOME/bin directly.
 		cargo_cmd = lookup.command(
 			"cargo",
 			"--version",

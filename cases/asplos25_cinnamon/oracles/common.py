@@ -21,15 +21,13 @@ EXPECTED_OUTPUTS = (
 def find_outputs_dir(
     workspace: Path, *, executor: RuntimeCheckExecutor
 ) -> Path | None:
-    """Locates the outputs folder by its contents, falling back to its name.
+    """Locates the outputs folder by its contents, or by its name before any results exist.
 
-    The README's `mkdir -p asplos25_cinnamon_artifact/outputs` lands in a
-    different place depending on where the agent runs it, so search the
-    workspace for the expected result files instead. The folder holding the
-    most of them wins; ties prefer a folder named `outputs`, then the
-    shallowest path. Before any run has written a file, fall back to the
-    shallowest directory named `outputs`. Returns a path under `workspace`,
-    or None.
+    The README's mkdir -p asplos25_cinnamon_artifact/outputs lands in a different place depending on
+    where the agent runs it, so this searches the workspace for the expected result files. The
+    folder holding the most of them wins. Ties go to a folder named outputs, then to the shallowest
+    path. Before any run has written a file, the shallowest directory named outputs is used. Returns
+    a path under workspace, or None.
     """
     try:
         root = executor.resolve_path(workspace)
@@ -43,7 +41,7 @@ def find_outputs_dir(
             return []
         rels = []
         for match in matches:
-            # Glob results are executor-native; map them back under `workspace`.
+            # Glob results are paths native to the executor, so map them back under workspace.
             try:
                 rel = Path(match).relative_to(root)
             except ValueError:
@@ -73,11 +71,11 @@ def find_outputs_dir(
     return workspace / min(named, key=lambda d: (len(d.parts), str(d)))
 
 
-# PDF date format: D:YYYYMMDDHHmmSS followed by Z, +HH'mm', -HH'mm' or nothing
+# PDF date format is D:YYYYMMDDHHmmSS followed by Z, +HH'mm', -HH'mm' or nothing.
 _PDF_CREATION_DATE = re.compile(
     r"/CreationDate\s*\(D:(\d{14})(Z|[+-]\d{2}'?\d{2}'?)?"
 )
-# PDF dates have one-second resolution
+# PDF dates have one-second resolution.
 _CLOCK_SLACK = timedelta(seconds=60)
 
 
@@ -86,8 +84,7 @@ def _pdf_creation_date(
 ) -> datetime | None:
     """Returns the CreationDate embedded in a PDF's info dictionary.
 
-    The PDF is binary, so grep extracts the ASCII date instead of decoding
-    the whole file as text.
+    The PDF is binary, so grep extracts the ASCII date and the file is never decoded as text.
     """
     result = executor.run_process_capture(
         cmd=("grep", "-a", "-o", "-m", "1", "/CreationDate *(D:[0-9Z+'-]*",
@@ -114,9 +111,8 @@ def _pdf_creation_date(
 class PdfCreatedDuringRunCheck(BaseCheck):
     """Checks that a PDF was generated while the agent was running.
 
-    Outputs plotted earlier, or copied from another run, carry a
-    CreationDate outside this run's window. Unlike the file's mtime, the
-    embedded date survives copies of the workspace.
+    Outputs plotted earlier, or copied from another run, carry a CreationDate outside this run's
+    window. The embedded date survives copies of the workspace, which the file's mtime does not.
     """
 
     pdf_path: Path
@@ -133,7 +129,7 @@ class PdfCreatedDuringRunCheck(BaseCheck):
         if created is None:
             return CheckResult.failure(f"no CreationDate found in {self.pdf_path}")
 
-        # Cupola records run times in UTC
+        # Cupola records run times in UTC.
         started, finished = (
             t if t.tzinfo else t.replace(tzinfo=timezone.utc)
             for t in (self.started_at, self.finished_at)

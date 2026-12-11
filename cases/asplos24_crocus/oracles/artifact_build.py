@@ -12,7 +12,7 @@ from .consts import (
 
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
-	"""Verify the agent-built `crocus` image contains the experiment toolchain."""
+	"""Verify that the crocus image the agent built has the experiment toolchain."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		checks: list[BaseCheck] = []
@@ -27,7 +27,7 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 				)
 			)
 
-		# Python analysis-script dependencies import cleanly.
+		# The Python packages the analysis scripts need import cleanly.
 		modules = ", ".join(REQUIRED_PY_MODULES)
 		checks.append(
 			self.command_check(

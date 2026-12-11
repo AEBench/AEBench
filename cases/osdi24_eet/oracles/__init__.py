@@ -1,1 +1,1 @@
-"""Oracle package for the case bundle."""
+"""Oracle package for the osdi24_eet task."""

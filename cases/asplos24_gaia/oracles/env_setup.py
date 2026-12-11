@@ -14,10 +14,11 @@ from .consts import (
 
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
-	"""Confirm the environment is provisioned: a usable python3, the fetched repo
-	and its dependency manifest, and the third-party deps installed & importable.
-	The interpreter is resolved (system python3 or an agent-created venv); see
-	consts.resolve_python_shell.
+	"""Confirm the environment is ready.
+
+	It needs a usable python3, the fetched repo with its dependency manifest, and the third-party
+	dependencies installed and importable. The interpreter is the system python3 or a venv the agent
+	created. consts.resolve_python_shell picks it.
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:

@@ -28,7 +28,7 @@ class InvalidBuildModeCheck(BaseCheck):
 
 
 def _make_jobs() -> int:
-	"""Bound make parallelism; README uses unbounded `make -j`."""
+	"""Limit make parallelism. The README runs make -j with no limit."""
 	cpu_count = os.cpu_count() or 1
 	return max(1, min(cpu_count, MAKE_JOBS_CAP))
 
@@ -47,8 +47,8 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 		ramulator = repo_root / RAMULATOR_RELPATH
 
 		if mode == "command":
-			# Upstream README:
-			#   cd thirdparty/ramsim && mkdir build && cd build && cmake .. && make -j
+			# Upstream README build steps are cd thirdparty/ramsim && mkdir build && cd build &&
+			# cmake .. && make -j
 			jobs = _make_jobs()
 			return (
 				self.command_check(

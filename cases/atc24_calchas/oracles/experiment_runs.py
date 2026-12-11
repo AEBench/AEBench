@@ -10,7 +10,7 @@ from .parsing import CalchasMetricsCheck, ExperimentLogCheck
 
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
-	"""Validate complete Figure 12/13 logs and their prediction metrics."""
+	"""Validate the complete Figure 12 and 13 logs and their prediction metrics."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		reference = json.loads(self.ref_path("results.ref.json").read_text(encoding="utf-8"))

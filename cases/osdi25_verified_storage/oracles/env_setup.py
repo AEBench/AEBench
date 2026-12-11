@@ -7,39 +7,39 @@ from evaluator.oracles.bases import CaseOracleEnvSetupBase
 class OracleEnvSetup(CaseOracleEnvSetupBase):
     def requirements(self) -> Sequence[BaseCheck]:
         return (
-            # - python3 (needed for the line-counting and plotting scripts)
-            #   Ubuntu 22.04 and Debian Bookworm (supported OSes) use Python 3.10+
+            # python3 is needed for the line-counting and plotting scripts. The supported OSes,
+            # Ubuntu 22.04 and Debian Bookworm, ship Python 3.10 or newer.
             self.version_check(
                 name="python3_version",
                 cmd=("python3", "--version"),
                 min_version=(3, 10, 0),
             ),
             
-            # - cargo/rustc (needed for CapybaraKV)
-            #   The setup.sh mentions issues with Cargo 1.82.0 and edition 2024,
-            #   implying the artifact assumes a relatively recent Rust toolchain.
+            # cargo and rustc are needed for CapybaraKV. setup.sh mentions issues with Cargo 1.82.0
+            # and edition 2024, so the artifact assumes a fairly recent Rust toolchain.
             self.version_check(
                 name="cargo_version",
                 cmd=("cargo", "--version"),
                 min_version=(1, 75, 0),
             ),
             
-            # - scons (the build system used for CapybaraNS)
-            #   SCons 4.0.0+ is the modern standard for Python 3 environments.
+            # scons is the build system for CapybaraNS. SCons 4.0.0 and newer is the standard for
+            # Python 3.
             self.version_check(
                 name="scons_version",
                 cmd=("scons", "--version"),
                 min_version=(4, 0, 0),
             ),
 
-            # - dafny (needed for CapybaraNS verification)
+            # dafny is needed to verify CapybaraNS.
             self.command_check(
                 name="dafny_exists",
                 cmd=("bash", "-c", "find ~ -name Dafny.dll -type f 2>/dev/null | grep -q 'Dafny.dll'"),
                 timeout_seconds=30.0,
             ),
             
-            # - Check that the PM device (e.g., /mnt/pmem/) is mounted and available, as the performance benchmarks rely on this.
+            # Check that the PM device, such as /mnt/pmem/, is mounted, since the performance
+            # benchmarks need it.
             self.command_check(
                 name="pmem_mounted",
                 cmd=("mountpoint", "-q", "/mnt/pmem"),

@@ -65,7 +65,7 @@ def _discover_herbie_report(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ResultsJSONStructureCheck(BaseCheck):
-	"""Fail if results.json is missing or has invalid structure."""
+	"""Fail if results.json is missing or has an invalid structure."""
 
 	results_path: OraclePath
 
@@ -96,7 +96,7 @@ class ResultsJSONStructureCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HerbieNoRegressionCheck(BaseCheck):
-	"""Fail if any test has end > start (accuracy regression)."""
+	"""Fail if any test has an end value above its start value, which is an accuracy regression."""
 
 	results_path: OraclePath
 
@@ -185,7 +185,7 @@ def _extract_values(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HerbieValueSimilarityCheck(BaseCheck):
-	"""Pearson similarity of a numeric field against reference."""
+	"""Pearson similarity of a numeric field against the reference."""
 
 	results_path: OraclePath
 	reference_path: OraclePath

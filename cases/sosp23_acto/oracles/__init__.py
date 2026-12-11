@@ -1,1 +1,1 @@
-"""Oracle package for the case bundle."""
+"""Oracle package for the sosp23_acto task."""

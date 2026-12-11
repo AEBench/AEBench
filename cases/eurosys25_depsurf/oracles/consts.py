@@ -2,14 +2,14 @@ from __future__ import annotations
 
 TABLES_REF = "tables.ref.json"
 
-# Fraction of each table's value cells that must match the reference
+# Fraction of each table's value cells that must match the reference.
 TABLE_MIN_MATCH_FRACTION = 0.8
 
 TABLES_DIR = ("paper", "tabs")
 FIGURES_DIR = ("paper", "figs")
 OUTPUT_DIR = ("output",)
 
-# Paper table to .tex file (see DepSurf's save_latex)
+# Maps each paper table to its .tex file. See save_latex in DepSurf.
 TABLE_FILES = {
 	"table3_src": "src.tex",
 	"table4_breakdown": "breakdown.tex",
@@ -19,23 +19,24 @@ TABLE_FILES = {
 	"table8_summary": "summary.tex",
 }
 
-# Paper figure to .pdf file (see DepSurf's save_fig)
+# Maps each paper figure to its .pdf file. See save_fig in DepSurf.
 FIGURE_FILES = {
 	"figure4_report": "report.pdf",
 	"figure5_inline": "inline.pdf",
 	"figure6_rename": "rename.pdf",
 }
 
-# Object files (see DepSurf's save_pkl) need to generate tables and figures
+# Object files that the tables and figures are generated from. See save_pkl in DepSurf.
 PKL_FILES = ("src.pkl", "config.pkl", "inline.pkl", "rename.pkl", "dup.pkl", "bcc.pkl")
 
-# Per-version text format logs for the 40_inline covers script
+# Per-version text logs for the inline and dup outputs, as the file name and the minimum number of
+# versions.
 VERSION_DUMPS = {
 	"inline": ("selective.txt", 21),
 	"dup": ("static_static.txt", 5),
 }
 
-# Log files content written by 30_diff (Table 3)
+# Summary logs that 30_diff writes for Table 3, by row group and version pair.
 SRC_DIFF_PAIRS = {
 	"LTS (2 yr)": ("LTS", ("4.4_4.15", "4.15_5.4", "5.4_5.15", "5.15_6.8")),
 	"Regular Releases (6 mo)": (
@@ -61,7 +62,7 @@ SRC_DIFF_PAIRS = {
 	),
 }
 
-# 30_diff generated files (Table 5)
+# Files that 30_diff writes for Table 5.
 CONFIG_DIFF_PAIRS = (
 	"Arch/amd64_arm64",
 	"Arch/amd64_armhf",

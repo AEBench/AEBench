@@ -50,8 +50,8 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 			)
 
 		if mode == "verify":
-			# Without a built libcinnamon.so every simulation aborts and plot.py
-			# writes nothing, so the comparison PDFs prove the build works.
+			# Without a built libcinnamon.so every simulation aborts and plot.py writes nothing, so
+			# the comparison PDFs prove the build works.
 			outputs_dir = (
 				find_outputs_dir(repo_root, executor=self.executor)
 				or repo_root / "outputs"

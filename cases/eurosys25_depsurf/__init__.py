@@ -1,1 +1,1 @@
-"""Bundle content package for the case."""
+"""Package for the eurosys25_depsurf task bundle."""

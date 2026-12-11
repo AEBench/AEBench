@@ -13,17 +13,17 @@ from .consts import (
 
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
-	"""The artifact is pure Python with no compile step or image, so "build" means
-	the artifact's own code is in a runnable state: its shared helper library
-	(global_modules) imports, and every scoped experiment script parses. (The
-	third-party deps are an environment concern, verified in env_setup.)
+	"""Check that the artifact's own code is runnable.
+
+	The artifact is pure Python with no compile step or image. Here build means its shared helper
+	library global_modules imports and every scoped experiment script parses. The third-party
+	dependencies belong to the environment and are checked in env_setup.
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		imports = ", ".join(GLOBAL_MODULES_IMPORTS)
-		# Compile in-memory rather than via py_compile: py_compile writes __pycache__
-		# next to each source file even under -B, and the oracles must not alter the
-		# container they observe.
+		# Compile in memory, because py_compile writes __pycache__ next to each source file even
+		# under -B, and the oracles must not change the container they observe.
 		compile_cmd = (
 			"python3",
 			"-B",

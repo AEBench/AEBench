@@ -17,7 +17,8 @@ _REQUIRED_IMPORTS = (
 )
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
-    """Verify the morphenv Conda environment contains the correctly built dependencies and versions."""
+    """Verify that the morphenv Conda environment has the right dependencies at the right versions.
+    """
 
     def requirements(self) -> Sequence[BaseCheck]:
         env_name = os.environ.get("AE_MORPHQPV_CONDA_ENV", _DEFAULT_CONDA_ENV_NAME).strip()
@@ -44,7 +45,7 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
                 min_version=(0, 32, 0),
                 max_version=(0, 32, 99),
             ),
-            # Check all other dependencies
+            # Check all other dependencies.
             self.command_check(
                 name="conda_env_packages_importable",
                 cmd=(

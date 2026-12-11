@@ -22,7 +22,7 @@ from .consts import (
 
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
-	"""Validate the full experiment matrix and the paper-facing evaluation outputs."""
+	"""Validate the full experiment matrix and the evaluation outputs the paper reports."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		expected_names = expected_result_names()

@@ -53,7 +53,8 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 		mode = self._build_mode()
 
 		if mode == "command":
-			#ensure conda env exists(py3.12), install requirements, ensures simulator is up
+			# Creates the conda env with Python 3.12 if it is missing, installs the requirements,
+			# and builds the simulator with gradlew installDist.
 			build_script = (
 				f"(conda env list | grep -qE '^{env_name}[[:space:]]' "
 				f"|| conda create -n {env_name} python=3.12 -y) && "

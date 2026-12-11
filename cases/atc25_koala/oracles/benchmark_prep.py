@@ -9,18 +9,16 @@ from .consts import BENCHMARKS, SPEC_SCRIPTS
 
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
-	"""Verify each selected benchmark is staged & runnable inside the koala image.
+	"""Verify each selected benchmark is staged and runnable inside the koala image.
 
-	Paths are relative to app_dir = /koala. Koala's Dockerfile installs deps but
-	does not fetch inputs (main.sh fetches them at run time), so we check the
-	benchmark sources are present rather than inputs/; input correctness is
-	exercised by experiment_runs.
+	Paths are relative to app_dir, which is /koala. Koala's Dockerfile installs the dependencies but
+	does not fetch inputs, since main.sh fetches them at run time. So this checks that the benchmark
+	sources are present, and experiment_runs covers input correctness.
 
-	We check the benchmark directory and its five Koala support scripts
-	(install/fetch/execute/validate/clean.sh) — the uniform contract across all
-	sets. We do NOT require a scripts/ subdir: 10 sets keep their computation in
-	scripts/, but ci-cd uses riker/ + makeself/ instead. The computation scripts
-	are exercised by execute.sh in experiment_runs.
+	It checks the benchmark directory and its five Koala support scripts, install.sh, fetch.sh,
+	execute.sh, validate.sh and clean.sh, which every set has. A scripts/ subdirectory is not
+	required. 10 sets keep their computation in scripts/, but ci-cd uses riker/ and makeself/.
+	experiment_runs runs the computation scripts through execute.sh.
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:

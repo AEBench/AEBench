@@ -18,11 +18,11 @@ from .consts import (
 
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
-	"""Validate the agent-saved Koala outputs under script-results/.
+	"""Validate the Koala outputs the agent saved under script-results/.
 
-	For each of the 11 benchmarks (run on --min): the harness reported [pass]
-	(and never [fail]), and the saved <bench>.hash shows every validate.sh status
-	line at 0 with the expected count. Dynamic metrics are ignored.
+	For each of the 11 benchmarks, run with --min, the harness reported <bench> [pass] and never
+	<bench> [fail], and the saved <bench>.hash shows every validate.sh status line at 0 with the
+	expected count. Dynamic metrics are ignored.
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:
@@ -41,8 +41,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 		)
 
 		for bench in BENCHMARKS:
-			# Optional benchmarks still run and are logged, but a failure is
-			# reported as a warning rather than sinking the phase.
+			# Optional benchmarks still run and are logged, but a failure is only reported as a
+			# warning and does not fail the phase.
 			optional = bench in OPTIONAL_BENCHMARKS
 			checks.append(
 				KoalaPassLogCheck(

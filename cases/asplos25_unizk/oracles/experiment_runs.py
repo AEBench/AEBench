@@ -144,11 +144,12 @@ class ReferenceWorkloadsExactCheck(BaseCheck):
 
 
 def _expected_metrics(reference: dict[str, Any], workload: str) -> list[tuple[str, int, float]]:
-	"""(metric, expected value, relative tolerance) for one workload in a reference.
+	"""Return each metric with its expected value and relative tolerance for one workload in a
+	reference.
 
-	A metric is either a plain value checked with the reference's top-level
-	rel_tolerance, or an object with its own value, rel_tolerance and source.
-	Metrics a reference does not list are not checked.
+	A metric is either a plain value checked with the reference's top-level rel_tolerance, or an
+	object with its own value, rel_tolerance and source. Metrics a reference does not list are not
+	checked.
 	"""
 	entry = reference["workloads"].get(workload)
 	if not isinstance(entry, dict):
@@ -168,7 +169,7 @@ def _expected_metrics(reference: dict[str, Any], workload: str) -> list[tuple[st
 
 
 def _mismatches(observed: dict[str, int], expected: list[tuple[str, int, float]]) -> list[str]:
-	"""The metrics outside their tolerance, described for the report."""
+	"""Describe the metrics outside their tolerance for the report."""
 	out: list[str] = []
 	for metric, value, tolerance in expected:
 		got = observed[metric]
@@ -181,8 +182,8 @@ def _mismatches(observed: dict[str, int], expected: list[tuple[str, int, float]]
 class WorkloadMatchesConfigurationCheck(BaseCheck):
 	"""Pass when one workload's log matches either reference configuration.
 
-	Each workload is compared on its own, so a run may use the smaller
-	configuration for some workloads and the full size for others.
+	Each workload is compared on its own, so a run may use the smaller configuration for some
+	workloads and the full size for others.
 	"""
 
 	repo_root: Path
