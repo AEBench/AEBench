@@ -102,16 +102,16 @@ def test_an_unmonitored_run_has_no_monitors(tmp_path: Path) -> None:
 def test_command_monitoring_turns_on_shell_monitor_then_file_events_then_workspace(
 	tmp_path: Path, command: str, flags: tuple[str, ...]
 ) -> None:
-	aeshell, file_events, workspace = _runner(tmp_path, command, *flags)._select_monitors()
+	shell_monitor, file_events, workspace = _runner(tmp_path, command, *flags)._select_monitors()
 
-	assert isinstance(aeshell, ShellMonitor) and isinstance(file_events, FileEventsMonitor)
+	assert isinstance(shell_monitor, ShellMonitor) and isinstance(file_events, FileEventsMonitor)
 	assert isinstance(workspace, WorkspaceMonitor)
 	# One monitor directory per run, keyed by a token, shared by all monitors.
-	assert aeshell.trace_dir.parent == (tmp_path / "runs" / "demo" / "monitor").resolve()
-	assert file_events.trace_dir == workspace.trace_dir == aeshell.trace_dir
-	assert workspace.workspace == aeshell.broker.workspace_dir
-	assert aeshell.broker.workspace_dir == tmp_path / "ae_workspace_demo" / "workspace" / "repo"
-	assert aeshell.broker.workdir_snapshots is None
+	assert shell_monitor.trace_dir.parent == (tmp_path / "runs" / "demo" / "monitor").resolve()
+	assert file_events.trace_dir == workspace.trace_dir == shell_monitor.trace_dir
+	assert workspace.workspace == shell_monitor.broker.workspace_dir
+	assert shell_monitor.broker.workspace_dir == tmp_path / "ae_workspace_demo" / "workspace" / "repo"
+	assert shell_monitor.broker.workdir_snapshots is None
 	assert file_events.mode == "filtered"
 	assert file_events.build_log == tmp_path / "infra.log"
 
@@ -128,12 +128,12 @@ def test_the_file_events_mode_reaches_the_file_events_monitor(tmp_path: Path, mo
 
 def test_workdir_snapshots_are_a_feature_of_the_shell_monitor(tmp_path: Path) -> None:
 	runner = _runner(tmp_path, "monitor", "--workdir-snapshots", "--socket-dir", "/tmp/s")
-	aeshell, _file_events, _workspace = runner._select_monitors()
+	shell_monitor, _file_events, _workspace = runner._select_monitors()
 
-	assert isinstance(aeshell, ShellMonitor)
-	target = aeshell.broker.workdir_snapshots
+	assert isinstance(shell_monitor, ShellMonitor)
+	target = shell_monitor.broker.workdir_snapshots
 	assert target is not None and target.subvolume == runner.workspace_root
 	assert target.snapshot_dir == tmp_path / "ae_workspace_demo" / SNAPSHOTS_DIRNAME
-	assert aeshell.tool_hooks_dir == tmp_path / "ae_workspace_demo" / TOOL_HOOKS_DIRNAME
-	assert aeshell.agent is runner.agent_definition
-	assert aeshell.broker._socket_root == Path("/tmp/s")
+	assert shell_monitor.tool_hooks_dir == tmp_path / "ae_workspace_demo" / TOOL_HOOKS_DIRNAME
+	assert shell_monitor.agent is runner.agent_definition
+	assert shell_monitor.broker._socket_root == Path("/tmp/s")

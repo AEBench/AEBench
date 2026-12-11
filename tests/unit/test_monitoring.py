@@ -240,14 +240,14 @@ def test_the_shell_monitor_ships_from_the_monitors_package() -> None:
 	# The runner starts the broker from the installed package, and the agent
 	# image builds the shim from the crate beside it.
 	root = Path(__file__).resolve().parents[2]
-	aeshell = root / "src" / "runtime" / "monitors" / "aeshell"
+	monitor_dir = root / "src" / "runtime" / "monitors" / "aeshell"
 	pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
 	package_data = pyproject["tool"]["setuptools"]["package-data"]["runtime"]
-	assert BROKER_SCRIPT.resolve() == aeshell / "broker.py"
+	assert BROKER_SCRIPT.resolve() == monitor_dir / "broker.py"
 	assert BROKER_SCRIPT.is_file() and "monitors/aeshell/broker.py" in package_data
-	assert (aeshell / "__init__.py").is_file()
-	assert (aeshell / "shim" / "Cargo.toml").is_file()
-	assert (aeshell / "shim" / "src" / "main.rs").is_file()
+	assert (monitor_dir / "__init__.py").is_file()
+	assert (monitor_dir / "shim" / "Cargo.toml").is_file()
+	assert (monitor_dir / "shim" / "src" / "main.rs").is_file()
 	dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
 	builder = dockerfile.split(" AS cush-builder", 1)[1].split("\nFROM ", 1)[0]
 	assert "COPY src/runtime/monitors/aeshell/shim ./" in builder
