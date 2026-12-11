@@ -13,6 +13,12 @@ from evaluator.oracles.reporting import BaseCheck
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Checks the tool versions and the repo layout.
+
+		git and git-lfs must be 2.0.0 or later, python3 3.11.0 or later and conda 4.9.0 or later.
+		The Gurobi check, 10.0.0 or later through gurobipy, is optional. The repo root must hold
+		requirements.txt and the cluster-sim, milp_solver and data directories.
+		"""
 		repo_root = self.workspace_path()
 
 		return (

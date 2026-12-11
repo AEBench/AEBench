@@ -9,6 +9,12 @@ from evaluator.oracles.checks import PathKind
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
     def requirements(self) -> Sequence[reporting.BaseCheck]:
+        """Returns minimum version checks for the build tools and libraries, and checks that the
+        workspace and depsurf/btf/bpftool/src exist.
+
+        The tools are uv, make, patch, pkg-config, clang, llvm-config and pahole. The libraries are
+        libelf and libcap, whose versions come from pkg-config --modversion.
+        """
         repo_root = self.workspace_path()
         bpftool_src_dir = repo_root / "depsurf" / "btf" / "bpftool" / "src"
 

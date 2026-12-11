@@ -161,6 +161,15 @@ class LogsCSVStructureCheck(BaseCheck):
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the agent's outputs directory for the maf19, maf21 and ablation
+		workloads.
+
+		For each workload, the MILP plan throughputs in outputs/plans must have a Pearson similarity
+		of at least 0.95 with the plans in refs/plans, and its logs.csv under outputs/cluster-logs
+		must have the required columns and at least 10 rows. outputs/prepartition_mappings must hold
+		at least one CSV. For each of fig6, fig7, fig8 and fig10, outputs must hold an entry whose
+		name contains it.
+		"""
 		repo_root = self.workspace_path()
 		outputs = repo_root / "outputs"
 		refs_plans = self.ref_path("plans")

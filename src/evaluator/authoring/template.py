@@ -43,6 +43,13 @@ def write_oracle_templates(
 
 
 def render_oracle_templates(*, instruction_path: str, expected_output_path: str) -> dict[str, str]:
+	"""Returns the text of each starter oracle file, keyed by its file name.
+
+	case_constants.py holds instruction_path and expected_output_path. Each phase file has one
+	check. env_setup.py checks that the instructions exist, artifact_build.py checks that the
+	directory of the output exists, benchmark_prep.py checks that refs/expected_result.txt exists,
+	and experiment_runs.py checks that the output equals that reference.
+	"""
 	constants_py = f"""\
 from __future__ import annotations
 

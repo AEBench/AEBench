@@ -111,6 +111,14 @@ def _injected_locations(
 def oracle_experiment_runs(
 	context: OracleInput, executor: RuntimeCheckExecutor
 ) -> Sequence[BaseCheck]:
+	"""Returns the checks that the WASABI result CSVs reproduce the bugs in refs/bugs_ground_truth.csv.
+
+	A bug counts as found when a result CSV names its bug type and location and a test log under
+	test-reports has an [Injection] line for that location. ground_truth_coverage passes when at
+	least 75 percent of the bugs in the scored benchmarks are found. unscored_benchmark_coverage
+	runs the same test on cassandra and elasticsearch and is optional. If no results directory is
+	found, the only check is one that fails and lists the paths searched.
+	"""
 	truth_path = context.case_dir / "refs" / "bugs_ground_truth.csv"
 	results_root, searched = find_eval_dir(executor, context.workspace_dir, "results")
 	if results_root is None:

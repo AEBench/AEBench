@@ -6,6 +6,11 @@ from evaluator.oracles.bases import CaseOracleEnvSetupBase
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
     def requirements(self) -> Sequence[BaseCheck]:
+        """Returns the checks on the tools the CapybaraKV and CapybaraNS builds and scripts need.
+
+        python3 must be at least 3.10, cargo at least 1.75 and scons at least 4.0. A Dafny.dll must
+        exist under the home directory. The check that /mnt/pmem is mounted is optional.
+        """
         return (
             # python3 is needed for the line-counting and plotting scripts. The supported OSes,
             # Ubuntu 22.04 and Debian Bookworm, ship Python 3.10 or newer.

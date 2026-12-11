@@ -178,6 +178,15 @@ class SimulationMetricCorrelationCheck(BaseCheck):
     normalize_jct: bool = False
 
     def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+        """Computes metric for each policy and trace from the result CSVs in new_data and correlates
+        the values with the reference CSV.
+
+        Traces missing from the reference and missing result CSVs are skipped. A CSV that does not
+        parse is skipped with a warning. With normalize_jct, the values of each trace are divided by
+        the lowest one. _POLICY_MAP_TO_REF gives each policy's column name in the reference. The
+        check needs at least 3 paired values and passes when their Pearson similarity reaches
+        threshold.
+        """
         try:
             ref_data = _load_reference_csv(self.reference_path, executor=executor)
         except (OSError, ValueError) as exc:
@@ -245,6 +254,15 @@ class SimulationMetricCorrelationCheck(BaseCheck):
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
+        """Returns the checks on the simulator outputs in new_data and their correlation with the
+        reference CSVs.
+
+        Each policy's result CSV for the themis1 toy workload, the two workload 2 traces and the
+        gavel workload must exist and be non-empty, and so must timing_expt.pkl and
+        size_error_expt.pkl. On the workload 2 traces, the average JCT, divided by the lowest policy
+        value in each trace, must correlate with the reference at 0.85 or more, and the average and
+        p99 prediction errors at 0.80 or more.
+        """
         new_data = self.workspace_path("new_data")
 
         reqs: list[BaseCheck] = [

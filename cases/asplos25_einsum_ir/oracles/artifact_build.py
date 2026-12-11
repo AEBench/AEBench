@@ -28,6 +28,12 @@ class BenchmarkSmokeCheck(BaseCheck):
 	cwd: OraclePath
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Runs each bench_expression it finds on a small matrix product with the TPP backend.
+
+		It looks for bench_expression under cwd and on PATH. The check passes on the first run that
+		exits 0 and prints CSV_DATA: einsum_ir. If no run passes, the failure lists each
+		executable's error or exit code.
+		"""
 		try:
 			candidates = {
 				RuntimePath.from_parts(str(path))

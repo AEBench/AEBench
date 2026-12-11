@@ -174,6 +174,14 @@ class VersionCheck(BaseCheck):
 		return f"<= {self._format_version(self.max_version)}"
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Runs cmd and checks the version it prints against min_version and max_version.
+
+		The executable is looked up on PATH through the executor. When version_regex has a capture
+		group, the group holds the version text, and otherwise the whole match does. The first
+		major.minor or major.minor.patch number in that text is the version, and a missing patch
+		counts as 0. The check fails if the command cannot run, times out, exits nonzero or prints
+		no version in range.
+		"""
 		executable = self.cmd[0]
 		try:
 			resolved = resolve_check_executable(executable, executor=executor)
@@ -401,6 +409,12 @@ class CommandCheck(BaseCheck):
 		return " ".join(shlex.quote(arg) for arg in self.cmd)
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Runs cmd and checks that it exits with 0 and, when signature is set, prints the signature.
+
+		When cwd is set, it must be an existing directory. A signature found in stdout or in stderr
+		passes. The search keeps the tail of each stream between chunks, so a signature split across
+		two chunks is found. A timeout fails the check.
+		"""
 		cwd = self.cwd
 		# Executors need the original OraclePath. CheckResult stores a Path for reporting.
 		reported_cwd = None if cwd is None else pathlib.Path(str(cwd))

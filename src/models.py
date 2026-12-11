@@ -548,6 +548,13 @@ class OracleConfig(_Model):
 
 	@model_validator(mode="after")
 	def _validate_config(self) -> "OracleConfig":
+		"""Checks the oracle settings and adds the local and task targets when case.toml leaves them
+		out.
+
+		expected_score must be positive, and a target name may not be empty or start or end with
+		whitespace. The names local and task are kept for targets of those types. Each phase in
+		phase_targets must name a known target. Blank notes become None.
+		"""
 		if self.expected_score <= 0:
 			raise ValueError("oracle.expected_score must be positive")
 

@@ -64,6 +64,13 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
         return raw or "verify"
 
     def requirements(self) -> Sequence[BaseCheck]:
+        """Returns the checks on the Unison ns-3 build, chosen by the AE_UNISON_BUILD_MODE variable.
+
+        In verify mode, the default, the ns3 driver, the mtp module sources, the build directory,
+        the optimized fat-tree binary and the MTP library must exist. In command mode the checks run
+        ./ns3 configure with --enable-mtp and ./ns3 build fat-tree, then look for the binary and the
+        library. Any other mode gives one check that fails.
+        """
         repo_root = find_repo_root(self.workspace_path())
         mode = self._build_mode()
         binary_dir = repo_root / FAT_TREE_BINARY_DIR

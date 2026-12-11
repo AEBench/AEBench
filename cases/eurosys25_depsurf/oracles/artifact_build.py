@@ -12,6 +12,13 @@ from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
     def requirements(self) -> Sequence[reporting.BaseCheck]:
+        """Returns the checks that build the DepSurf tools and look for their outputs.
+
+        uv must run, and under uv the depsurf package must import and jupyter lab must start. The
+        checks then build bpftool, the BCC libbpf-tools and the Tracee BPF object with make. They
+        look for the bpftool binary, at least one .bpf.o file in the BCC output directory and
+        tracee.bpf.o.
+        """
         repo_root = self.workspace_path()
 
         parallelism = str(max(os.cpu_count() or 1, 1))

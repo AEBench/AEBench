@@ -160,6 +160,13 @@ class VerifyAllLogCheck(BaseCheck):
 	path: OraclePath
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Checks that each section of the verify-all log shows a passing Dafny run.
+
+		Each header in _VERIFY_SECTIONS must appear once, and no other section header may appear.
+		The text under a header needs at least one Dafny summary, every summary with 0 errors and 0
+		timeouts, and at least one verified obligation in all. It may not contain a Dafny error line
+		or a timeout message.
+		"""
 		try:
 			text = _read_runtime_text(
 				self.path,
@@ -228,6 +235,12 @@ class SlocReferenceCheck(BaseCheck):
 	tolerance: int = _SLOC_TOLERANCE
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Compares the sync_spec, manual_proof and sync_proof line counts in sloc.csv with the
+		reference.
+
+		sloc.csv and the reference must both list exactly the protocols in PROTOCOLS. Each count may
+		differ from the reference by at most tolerance lines. A negative tolerance fails the check.
+		"""
 		if self.tolerance < 0:
 			return CheckResult.failure(f"invalid tolerance: {self.tolerance}; expected >= 0")
 

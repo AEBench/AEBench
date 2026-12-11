@@ -67,6 +67,13 @@ class Table1CountsCheck(BaseCheck):
 	success_tolerance: int
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Parses the Rules and Type Insts. rows from the output file and compares them with the
+		reference counts.
+
+		It also fails when the all types success count is higher than the any type count, or when
+		the Type Insts. success, timeout and inapplicable counts do not add up to the total. The
+		class docstring gives the tolerances.
+		"""
 		try:
 			text = check_read_file_text(self.path, encoding="utf-8", executor=executor)
 		except (OSError, UnicodeError) as exc:

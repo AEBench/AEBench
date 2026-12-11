@@ -43,6 +43,12 @@ class DatasetManifestCheck(BaseCheck):  # type: ignore[misc]
     max_items_to_report: int = 10
 
     def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+        """Checks that each dataset file in refs/datasets.ref.json is in the workspace with the listed
+        size in bytes.
+
+        The size comes from wc -c in the oracle runtime. The failure lists up to max_items_to_report
+        missing files and size mismatches.
+        """
         try:
             text = check_read_file_text(self.reference_path, executor=executor)
             entries = list(_dataset_entries(json.loads(text)))

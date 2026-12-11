@@ -137,6 +137,17 @@ class BrokerProcess:
 		return None if self.socket_dir is None else self.socket_dir / COMMAND_SOCKET_BASENAME
 
 	def start(self) -> None:
+		"""Starts the broker as a child process on a new socket under the socket root.
+
+		It writes the tracked file list and trace_meta.json into trace_dir, binds the socket, and
+		passes the listening descriptor to the child. The broker writes its output to broker.log.
+		When workdir_snapshots is set, the broker also gets the subvolume and the snapshot
+		directory. If a step fails, the broker is stopped and its socket directory removed.
+
+		Raises:
+			RuntimeError: The broker is already running, or the socket path is longer than AF_UNIX
+				allows.
+		"""
 		if self._process is not None:
 			raise RuntimeError("the command broker is already running")
 

@@ -13,6 +13,13 @@ from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor, Runtim
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[reporting.BaseCheck]:
+        """Checks the dataset layout that refs/dataset_manifest.json describes.
+
+        The dataset_root directory and each directory in subdirs must exist under the repo root.
+        Every subdir must also hold a file for each name in basenames, compared by file stem. A
+        manifest that cannot be read, or that has a bad dataset_root, subdirs or basenames field,
+        raises ValueError.
+        """
         repo_root = self.workspace_path()
 
         manifest = self._load_json_object(

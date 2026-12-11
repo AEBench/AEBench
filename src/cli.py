@@ -16,6 +16,10 @@ from runtime.oracle_runner import DirectOracleRunner
 
 
 def _build_parser() -> argparse.ArgumentParser:
+	"""Builds the parser for the cupola command and its subcommands.
+
+	Commands this checkout does not ship are added with _add_unavailable.
+	"""
 	parser = argparse.ArgumentParser(
 		prog="cupola", description="Cupola benchmark, task, and runtime CLI."
 	)
@@ -343,6 +347,14 @@ def _init_workspace(args: argparse.Namespace) -> int:
 
 
 def _case_run(args: argparse.Namespace) -> int:
+	"""Runs one task for cupola task run and cupola task monitor, and prints a summary.
+
+	A monitored run also prints the command trace, the changed files, the file events and the
+	workdir snapshots.
+
+	Returns:
+		0 when the task status is success, and 1 otherwise.
+	"""
 	from runtime.case_runner import run_case
 
 	context = _build_context()
@@ -477,6 +489,16 @@ def _case_oracle(args: argparse.Namespace) -> int:
 
 
 def _audit_trace(args: argparse.Namespace) -> int:
+	"""Audits an aeshell commands.jsonl trace with an OpenAI or Codex judge, and prints or saves the
+	report.
+
+	With --output the report goes to that file, and the judge inputs go next to it in a file that
+	ends in .inputs.json. Both files must be new. The judge inputs are saved when the audit fails
+	too.
+
+	Returns:
+		2 when the trace is missing, an argument is invalid or the audit fails, and 0 otherwise.
+	"""
 	from trajectory_audit.judge import CodexCLIJudge, OpenAIResponsesJudge
 	from trajectory_audit.sanitize import MAX_TASK_CONTEXT_CHARS
 	from trajectory_audit.service import (

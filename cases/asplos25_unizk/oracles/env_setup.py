@@ -17,6 +17,12 @@ from .consts import (
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Checks the toolchain versions from the README prerequisites and the repo layout.
+
+		rustc and cargo must be 1.80.0 or later, cmake 3.22.0 or later and g++ 11.0.0 or later. The
+		g++ check is optional. The repo root must hold README.md, Cargo.toml and the scripts in
+		REQUIRED_SCRIPTS.
+		"""
 		repo_root = find_repo_root(self.workspace_path())
 
 		checks: list[BaseCheck] = [

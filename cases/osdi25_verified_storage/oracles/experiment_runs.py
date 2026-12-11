@@ -18,6 +18,13 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
         )
 
     def _verify_performance(self) -> CheckResult:
+        """Checks the CapybaraKV performance trends against refs/results.json.
+
+        It reads the startup times, the latencies, the memory and storage log and the YCSB
+        throughput under osdi25/capybaraKV/evaluation. It returns a failure for the first trend that
+        does not hold, and an error while reading a file fails the check with its message. The
+        comment before each step states its trend.
+        """
         eval_dir = self.workspace_path("osdi25", "capybaraKV", "evaluation")
         results_dir = eval_dir / "results" / "artifact_evaluation_results"
         

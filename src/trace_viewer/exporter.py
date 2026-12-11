@@ -137,6 +137,13 @@ def read_codex_events(
 def read_claude_events(
 	lines: Iterable[str], secrets: Mapping[str, str], usage: dict[str, int]
 ) -> Iterator[dict[str, Any]]:
+	"""Yields viewer events for Claude Code's stream-json lines, and adds each assistant message's
+	token usage to usage.
+
+	It keeps the assistant, user and result events, and the system events whose subtype is in
+	_CLAUDE_SYSTEM_EVENTS. Each session gets an index in the order it first appears. A system event
+	that has a task_id and no task_type gets the type from an earlier event for the same task.
+	"""
 	session_indexes: dict[str, int] = {}
 	task_types: dict[tuple[str, str], str] = {}
 
@@ -188,6 +195,12 @@ def _claude_event(
 	session_idx: int,
 	secrets: Mapping[str, str],
 ) -> dict[str, Any]:
+	"""Converts one Claude Code event into a viewer event.
+
+	A system event keeps its redacted payload in raw. An assistant or user event keeps its content
+	blocks, its usage and its model. A result event keeps its duration, turn count, cost, stop
+	reason, usage and final text.
+	"""
 	event_type = str(payload["type"])
 	event: dict[str, Any] = {
 		"ts": timestamp,
@@ -538,6 +551,14 @@ def _build_record(
 	trace_format: str,
 	secrets: Mapping[str, str],
 ) -> dict[str, Any]:
+	"""Builds the JSON record the viewer loads for one run.
+
+	The record holds the run's metadata, its row in index.json, a summary, the sessions, the oracle
+	result, the prompt and the events. The oracle result is the newest one under oracle-evaluations/
+	when the run was evaluated again, and the run's own otherwise. expected_score is the number of
+	phases in that result. The goal, the oracle result and the prompt are redacted with secrets
+	here, and the events arrive redacted.
+	"""
 	runtime_value = run_result.get("runtime")
 	runtime: dict[str, Any] = runtime_value if isinstance(runtime_value, dict) else {}
 	agent_value = run_result.get("agent")
@@ -734,6 +755,12 @@ def _trace_format(run_result: Mapping[str, Any]) -> str:
 
 
 def _sessions(events: list[dict[str, Any]], fallback_model: str) -> list[dict[str, Any]]:
+	"""Lists the sessions in the events by session index, with the details from each session's init
+	event.
+
+	A session without an init event keeps fallback_model and empty details. With no events the list
+	holds one empty session, so the summary can read the first entry.
+	"""
 	sessions: dict[int, dict[str, Any]] = {}
 	for event in events:
 		session_idx = event.get("session_idx")

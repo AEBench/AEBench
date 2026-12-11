@@ -19,6 +19,15 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 	"""Validate full verification coverage and both paper-evaluation tables."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the verification log and the two result tables, then one file check
+		per generated file.
+
+		verify-all.log must show every protocol verified with no errors or timeouts. hints.csv and
+		sloc.csv are compared with refs/basilisk_results.ref.json. Each protocol's automate_gen2
+		directory must hold the footprints, message invariants and monotonicity invariants that
+		Basilisk generates. distributedLock, shardedKv, shardedKvBatched and lockServer must also
+		hold the ownership invariants.
+		"""
 		ref_path = self.ref_path(_RESULTS_REF)
 		checks: list[BaseCheck] = [
 			VerificationLogCheck(

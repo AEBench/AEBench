@@ -17,6 +17,12 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
 	"""Confirm the documented Basilisk toolchain and source tree are present."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the tool versions and the source directories.
+
+		python3 must be at least 3.6, dotnet at least 6, and java and javac at least 17. make must
+		be on PATH. The README, the local Dafny source and the basilisk and kondo directories must
+		exist.
+		"""
 		return (
 			self.version_check(
 				name="python3_version",

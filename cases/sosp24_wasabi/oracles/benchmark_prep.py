@@ -74,6 +74,14 @@ def _find_woven_class(root: str, *markers: str) -> tuple[str, str] | int:
 def oracle_benchmark_prep(
 	context: OracleInput, executor: RuntimeCheckExecutor
 ) -> Sequence[BaseCheck]:
+	"""Returns the checks that the hadoop, hbase and hive benchmarks are cloned, use the weaving pom
+	and are woven with AspectJ.
+
+	find_eval_dir locates the benchmarks directory. If it is missing, the result is one failing
+	check that lists the paths searched. For each benchmark, HEAD must be at the commit in
+	_BENCHMARK_SPECS, pom.xml must pass the check from _make_pom_swap_check, and a compiled class
+	must carry an AspectJ marker. For hive, the standalone-metastore pom gets the same check.
+	"""
 	benchmarks_root, searched = find_eval_dir(executor, context.workspace_dir, "benchmarks")
 	if benchmarks_root is None:
 		return (missing_dir_check("benchmarks_root_exists", searched),)
@@ -138,6 +146,11 @@ def oracle_benchmark_prep(
 			active_pom: str,
 			backup_pom: str,
 		) -> reporting.Check:
+			"""Returns a check that run.py has swapped the pom in root for the weaving pom.
+
+			The check passes when active_pom and backup_pom both exist, differ, and active_pom names
+			aspectj-maven-plugin. Its name is <name>_pom_swap.
+			"""
 			def _check(executor: RuntimeCheckExecutor) -> reporting.CheckResult:
 				pom_path = RuntimePath(root.value / active_pom)
 				backup_path = RuntimePath(root.value / backup_pom)

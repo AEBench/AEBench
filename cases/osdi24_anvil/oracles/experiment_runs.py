@@ -57,6 +57,13 @@ def _load_reference_ratios(
 
 @experiment_runs
 def oracle_experiment_runs(context: OracleInput) -> Sequence[Checkable]:
+	"""Checks results/table3.md, the reproduced Table 3, against refs/anvil-table-3.ref.json.
+
+	Both files must exist and list the same controllers. For each controller the oracle divides the
+	verified Anvil value by the unverified reference value, once for the mean column and once for
+	the max column. Each ratio must be at least 0.75 similar to the reference ratio. The two files
+	are parsed once, and the three checks share the result.
+	"""
 	anvil_root = context.workspace_dir
 	results_path = anvil_root / "results" / "table3.md"
 	reference_path = context.case_dir / "refs" / "anvil-table-3.ref.json"

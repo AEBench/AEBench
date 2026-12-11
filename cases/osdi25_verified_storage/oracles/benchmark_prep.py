@@ -6,6 +6,12 @@ from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[BaseCheck]:
+        """Returns the checks that run the CapybaraKV and CapybaraNS verification and the Table 2 line
+        counts.
+
+        Each check runs a command and looks for a line in its output. The comment before each check
+        says which line.
+        """
         return (
             # CapybaraKV verification, correctness and speed. Runs verify-ae.sh and requires the
             # output to contain verification results:: 707 verified, 0 errors. timeout_seconds=180.0

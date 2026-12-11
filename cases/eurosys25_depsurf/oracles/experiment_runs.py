@@ -32,6 +32,10 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 	"""Validate the tables, figures, and intermediate data the notebooks write."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the pickles, version dumps, figures and Tables 3 to 8.
+
+		The expected table cells and the list of analyzed programs come from TABLES_REF.
+		"""
 		refs = json.loads(self.read_text(self.ref_path(TABLES_REF)))
 		tables = self.workspace_path(*TABLES_DIR)
 		output = self.workspace_path(*OUTPUT_DIR)

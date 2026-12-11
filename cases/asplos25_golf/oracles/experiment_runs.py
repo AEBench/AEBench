@@ -217,6 +217,14 @@ class PerfCSVStructureCheck(BaseCheck):
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the RQ1a detection report and the RQ2 performance outputs.
+
+		The detection report, results, must show an aggregated detection rate of at least 90
+		percent, at least 121 go instructions and no cgo-examples entries. results-perf.csv must
+		have the Target, GC cycles, mark clock and CPU utilization columns, and results.tex must
+		exist. The parse checks also look in tester/, but the existence checks for results and
+		results-perf.csv look only in the workspace root.
+		"""
 		results_path = _find_result_file(self.workspace_path(), "results", executor=self.executor)
 		perf_csv_path = _find_result_file(
 			self.workspace_path(), "results-perf.csv", executor=self.executor

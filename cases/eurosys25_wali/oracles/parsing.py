@@ -226,6 +226,16 @@ class BenchmarkResultsCheck(BaseCheck):
 	reference_path: Path
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Checks the bash, lua and sqlite3 benchmark results and the paper's runtime and memory claims
+		on them.
+
+		Each <app>.csv must have one row for each benchmark key in refs/evaluation.ref.json and each
+		of the five modes, and each row must equal its raw result file <app>/<key>.<mode>. For each
+		app, lines fitted to the wall times against the native wall times, over the pairs where both
+		are under 4 seconds, must give WALI a lower intercept than Docker and a lower slope than
+		QEMU. The median ratio of WALI's maxrss to the sum of the docker and docker-inner maxrss
+		must be below 1.
+		"""
 		try:
 			reference = _load_reference(self.reference_path)
 			benchmark_refs = reference["benchmarks"]

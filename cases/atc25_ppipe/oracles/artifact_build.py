@@ -46,6 +46,15 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 		return raw or _DEFAULT_CONDA_ENV_NAME
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the build checks for the mode in AE_PPIPE_BUILD_MODE, which is verify by default.
+
+		In verify mode the checks look for the conda env named by AE_PPIPE_CONDA_ENV, ppipe by
+		default. They check that its Python is 3.12 or later, that gurobipy, pandas, numpy,
+		matplotlib and fire import, that gurobipy can create a model with the installed license,
+		that gradlew tasks runs in cluster-sim, and that the simulator binary exists. In command
+		mode they run the build and then look for the simulator binary. Any other mode gives one
+		failing check.
+		"""
 		repo_root = self.workspace_path()
 		simulator_binary = repo_root / _SIMULATOR_BINARY
 

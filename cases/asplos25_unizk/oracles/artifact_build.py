@@ -40,6 +40,13 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 		return raw or "verify"
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the RamSim build, chosen by the AE_UNIZK_BUILD_MODE variable.
+
+		In verify mode, the default, the ramsim CMakeLists.txt, the build directory and the
+		ramulator2 binary must exist. In command mode the checks run the README's mkdir, cmake and
+		make steps in thirdparty/ramsim, then look for ramulator2. Any other mode gives one check
+		that fails.
+		"""
 		repo_root = find_repo_root(self.workspace_path())
 		mode = self._build_mode()
 		ramsim_dir = repo_root / "thirdparty" / "ramsim"

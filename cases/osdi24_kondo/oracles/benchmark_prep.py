@@ -36,6 +36,13 @@ class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
 	"""Check that Kondo's protocol inputs and evaluation drivers are staged."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the file checks for the evaluation drivers and for every protocol in PROTOCOLS.
+
+		The drivers are verify-all, evaluation/eval.py and evaluation/file_sloc.py under
+		kondoPrototypes, and evaluation/protocols.csv must list the same protocols as PROTOCOLS.
+		Each protocol directory needs hosts.dfy and types.dfy, plus the Dafny files and verify
+		script of its sync, manual and async-kondo variants.
+		"""
 		reqs: list[BaseCheck] = [
 			self.path_check(
 				name="verify_all_script",

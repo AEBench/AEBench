@@ -262,6 +262,13 @@ class AccuracyMetricSimilarityCheck(BaseCheck):
     required_runs: tuple[str, ...]
 
     def check(self) -> CheckResult:
+        """Correlates one flow monitor metric of the four required runs with the reference, for the
+        accuracy results of Table 2 and Figure 2.
+
+        Every required run must be in refs/accuracy_metrics.ref.json and in the agent's results,
+        which _discover_observed_runs reads. The check passes when the Pearson similarity reaches
+        threshold.
+        """
         try:
             reference = _load_reference(self.reference_path)
         except (OSError, json.JSONDecodeError, ValueError) as exc:

@@ -53,6 +53,14 @@ def _load_reference_floats(
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
+        """Checks the performance simulation outputs against refs/results.json.
+
+        performance.pdf and performance_per_dollar.pdf must be in the outputs folder, with a
+        creation date inside this run. The numbers in performance_table.txt must have a Pearson
+        correlation of at least 0.95 with the reference, and each number must be at least 0.95
+        similar to its reference value. The table is read when the checks are built, so a missing
+        table gives an empty list of numbers.
+        """
         outputs_dir = (
             find_outputs_dir(self.workspace_path(), executor=self.executor)
             or self.workspace_path() / "outputs"

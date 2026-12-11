@@ -16,6 +16,11 @@ from .consts import (
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Checks that the three test suites under tester/tests are in place.
+
+		deadlock/gobench/goker, deadlock/cgo-examples and correct must each be a directory with at
+		least as many main.go files as benchmarks.ref.json lists for it.
+		"""
 		ref = json.loads(self.read_text(self.ref_path(BENCHMARKS_REF)))
 
 		return (

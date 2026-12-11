@@ -325,6 +325,13 @@ class ConfigTableProvenanceCheck(BaseCheck):
 	summaries: Sequence[OraclePath]
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Compares each count cell in cfg.tex with the value recomputed from the Summary.txt files.
+
+		summaries is in column order. The first value column is the default kernel. Its New row
+		shows the Old count of the first summary, and its other rows show a dash. Rows whose kind or
+		issue is not in _CONFIG_KINDS or _CONFIG_ISSUES are skipped. The check fails if no cell was
+		compared.
+		"""
 		try:
 			rows = _read_table(self.path, executor)
 			columns = [_read_summary(path, executor) for path in self.summaries]
@@ -377,6 +384,14 @@ class SrcTableProvenanceCheck(BaseCheck):
 	groups: Mapping[str, Sequence[tuple[str, OraclePath]]]
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Builds the expected src.tex rows from the Summary.txt files and compares them with the
+		table.
+
+		Each version pair gives a row with the old version's Function, Struct and Tracepoint counts
+		and the percent of each that was added, removed or changed. The newest version in each group
+		gets one more row with its counts alone. Rows are matched on the group and version columns,
+		so a missing or extra row also fails the check.
+		"""
 		try:
 			observed = _read_table(self.path, executor)
 			expected: list[list[str]] = []

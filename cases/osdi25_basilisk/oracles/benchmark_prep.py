@@ -16,6 +16,12 @@ class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
 	"""Check that all 16 protocol inputs and evaluation drivers are staged."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns one file check per evaluation driver and four per protocol in PROTOCOLS.
+
+		The drivers are basilisk/evaluation/protocols.csv, basilisk/evaluation/eval.py and
+		basilisk/verify_all. Each protocol needs hosts.dfy, and distributedSystem.dfy,
+		applicationProofDemo.dfy and the verify driver in its automate_gen2 directory.
+		"""
 		checks: list[BaseCheck] = [
 			self.path_check(
 				name="protocol_manifest",
