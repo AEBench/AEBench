@@ -61,6 +61,16 @@ def _load_benchmark_metadata(
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns checks that each database in refs/benchmark_bench_metadata.json has its source at
+		the listed version and a built binary.
+
+		For each database, the source directory <db>_test/<source> must exist,
+		_SOURCE_VERSION_SCRIPT must find the listed release or commit there, and
+		_BUILT_BINARY_SCRIPT must find an executable with the listed binary name under it.
+
+		Raises:
+			ValueError: The metadata file cannot be read or is malformed.
+		"""
 		repo_root = self.workspace_path()
 		metadata_path = self.ref_path("benchmark_bench_metadata.json")
 

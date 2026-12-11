@@ -72,6 +72,12 @@ class SubprocessOracleRunner:
 		runtime_backend: Any | None = None,
 		failure_mode: OracleFailureMode = OracleFailureMode.CONTINUE,
 	) -> OracleResult:
+		"""Runs the oracle in a child Python process and returns its result.
+
+		The arguments go to the child in a JSON context file, and the child writes the result to a
+		JSON file. It drops case, runtime_session and runtime_backend, as the class docstring says.
+		If the child exits nonzero or writes no result, the result has status ERROR and score 0.
+		"""
 		_ = case, runtime_session, runtime_backend
 		case_root = case_dir.resolve()
 

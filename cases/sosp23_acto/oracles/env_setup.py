@@ -16,6 +16,12 @@ from models import OracleInput
 
 @env_setup
 def oracle_env_setup(context: OracleInput) -> Sequence[Checkable]:
+	"""Returns the environment checks for Acto.
+
+	docker, pip3, python3, go, kind and kubectl must meet minimum versions. The workspace must hold
+	a .venv and a go directory, and PATH must contain go and go/bin. The references for Tables 5 to
+	8 must exist. The checks for table5.txt to table8.txt in the workspace are optional.
+	"""
 	repo_root = context.workspace_dir
 	venv_dir = context.workspace_dir / ".venv"
 	go_root = context.workspace_dir / "go"

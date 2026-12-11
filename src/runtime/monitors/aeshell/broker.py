@@ -429,6 +429,15 @@ class FileSnapshot(CommandProbe):
 		ctx.state[self.name] = self._snapshot()
 
 	def after_command(self, ctx: CommandContext) -> Record | None:
+		"""Compares the workspace with the snapshot taken before the command and returns the changes.
+
+		If either snapshot was skipped, the record holds only the reason. Otherwise it lists the
+		created, modified and deleted paths, up to MAX_LISTED_PATHS each, with their totals. With a
+		tracked list, untracked changes go into the *_untracked lists, and changes under big
+		untracked-only folders are summarised in collapsed_untracked. The *_untracked lists are None
+		when the untracked walk stopped early. Each listed created or modified path gets its size
+		and a SHA-256 hash.
+		"""
 		if self.name not in ctx.state:
 			return None
 

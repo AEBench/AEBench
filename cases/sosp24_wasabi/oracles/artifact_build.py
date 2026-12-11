@@ -141,6 +141,15 @@ def _repo_path(
 
 
 def oracle_artifact_build(context: OracleInput) -> Sequence[BaseCheck]:
+	"""Returns the checks that WASABI was built and installed with Maven.
+
+	build_inputs parses every pom.xml under wasabi-testing in the workspace. A module that leaves
+	out groupId or version takes it from its parent or from the root pom.xml. The check fails if a
+	POM does not parse or still lacks one of the two. primary_module_artifact finds the wasabi
+	module in group edu.uchicago.cs.systems and compares the SHA-256 of the newest jar in its target
+	directory with the newest jar for it in ~/.m2/repository. Both checks parse the POMs once and
+	share the result.
+	"""
 	# Only WASABI's own module. Benchmark clones may sit inside the workspace.
 	repo_root = context.workspace_dir / "wasabi-testing"
 	cache: dict[str, list[dict[str, Any]]] = {}

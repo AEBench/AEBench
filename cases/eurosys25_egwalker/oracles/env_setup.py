@@ -15,6 +15,11 @@ _CARGO_PATH = 'export PATH="$HOME/.cargo/bin:$PATH"; '
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the Rust and Node toolchains and the task's reference files.
+
+		rustc and cargo must be at least RUST_MIN_VERSION, and node must be installed. The make
+		check is optional. The workspace, datasets.ref.json and timings.ref.json must exist.
+		"""
 		return (
 			self.version_check(
 				name="rustc",

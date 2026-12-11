@@ -34,6 +34,13 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 		return raw or "verify"
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the build checks for the mode that AE_CINNAMON_BUILD_MODE selects.
+
+		In the default verify mode, keyswitch_comparison.pdf and bootstrap_comparison.pdf must exist
+		in the outputs folder and carry a creation date inside this run. In command mode the oracle
+		runs ./build_cinnamon.sh in the cinnamon container itself. Any other mode gives one failing
+		InvalidBuildModeCheck.
+		"""
 		repo_root = self.workspace_path()
 
 		mode = self._build_mode()

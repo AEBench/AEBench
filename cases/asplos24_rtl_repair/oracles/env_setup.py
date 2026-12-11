@@ -24,6 +24,13 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
 		return dirs
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns version checks for python3, cargo and the EDA tools, and a check that the workspace
+		exists.
+
+		AE_RTL_REPAIR_TOOL_LOOKUP selects how the tools are found, as described in common.py. An
+		unknown value gives one failing InvalidModeCheck. bitwuzla must report 1.0-prerelease,
+		verilator a 4.x release and iverilog version 12.0.
+		"""
 		mode = env_mode(TOOL_LOOKUP_ENV, "relaxed")
 		if mode not in TOOL_LOOKUP_MODES:
 			return (

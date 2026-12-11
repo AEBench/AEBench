@@ -29,6 +29,12 @@ class ValidationResult:
 
 
 def validate_case_bundle(case_dir: Path) -> ValidationResult:
+	"""Checks a task directory and returns every problem it finds.
+
+	The task needs case.toml, refs/ and oracles/. case.toml must load, a task that runs from its
+	local artifact needs a non-empty artifact/ directory, and the oracle classes must load. Each
+	check runs after a failed one, so the result lists all the problems.
+	"""
 	root = case_dir.resolve()
 	manifest_path = root / CASE_MANIFEST_FILENAME
 	refs_dir = root / REFS_DIRNAME

@@ -30,6 +30,14 @@ _BUILD_ARTIFACTS = (
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 	def _verify_requirements(self, repo_root: Path) -> list[BaseCheck]:
+		"""Returns the checks that inspect an existing build.
+
+		They look for requirements.txt and venv/bin/python, check that the venv's Python is 3.10 or
+		later, compile rtlrepair.py, import each package in _REQUIRED_PACKAGES and run rtlrepair.py
+		--help. For the synth and osdd binaries they check that the file exists and that it runs
+		with --help. requirements uses these checks alone in verify mode, and after the build
+		commands in command mode.
+		"""
 		reqs: list[BaseCheck] = [
 			self.path_check(
 				name="requirements_txt_exists",
@@ -100,6 +108,12 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 		return reqs
 
 	def _command_requirements(self, repo_root: Path, *, tool_lookup_mode: str) -> list[BaseCheck]:
+		"""Returns the checks that run the build for command mode.
+
+		They create venv with python3 -m venv, install requirements.txt into it, and run cargo build
+		--release in synth and in scripts/osdd. In relaxed tool_lookup_mode, when cargo is missing
+		from PATH, the checks look for it in the directories rustup installs it into.
+		"""
 		lookup = ToolLookup(self.executor, workspace_dir=repo_root)
 		cargo_build = lookup.command(
 			"cargo",

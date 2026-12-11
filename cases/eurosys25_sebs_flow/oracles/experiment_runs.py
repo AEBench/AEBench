@@ -48,6 +48,12 @@ def _compare_results(
 	label: str,
 	errors: list[str],
 ) -> int:
+	"""Compares observed with reference value by value and returns how many values it compared.
+
+	Every key of a reference object must be in observed. A number must match within a relative
+	tolerance of 1e-5 or an absolute tolerance of 1e-6, and any other value must be equal. Each
+	mismatch is added to errors, under its dotted path that starts with label.
+	"""
 	if isinstance(reference, dict):
 		if not isinstance(observed, dict):
 			errors.append(f"{label}: expected an object")

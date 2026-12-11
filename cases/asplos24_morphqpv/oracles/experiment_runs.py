@@ -176,6 +176,13 @@ class CorrelationCheck(BaseCheck):
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
+        """Returns the checks on the plots and result CSVs the example scripts write under examples/.
+
+        Each plot and CSV must exist and must not be empty. A deterministic column, such as
+        morph_confidence in the Table 4 overhead CSV, must stay within a relative band of the
+        reference. A sampled column must have a Pearson correlation of at least 0.70 with the
+        reference.
+        """
         examples_dir = self.workspace_path("examples")
         reqs: list[BaseCheck] = [
             self.path_check(

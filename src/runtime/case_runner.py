@@ -123,6 +123,13 @@ class _CaseRunner:
 		self._monitors_captured = False
 
 	def prepare_case(self) -> None:
+		"""Loads the task and the agent, checks the run options, then prepares the workspace, runtime
+		and monitors.
+
+		A problem with the task, the agent or the options raises at once. A later failure is written
+		to error and to the infra log, and execute_agent and run_oracle then do nothing. An
+		interrupt is kept in interrupted, and finalize raises it again.
+		"""
 		self.case_root = self.case_dir.expanduser().resolve()
 		self.case = load_case_spec(self.case_root)
 		discover_oracle_classes(self.case_root)
@@ -316,6 +323,13 @@ class _CaseRunner:
 			self._pipeline_failed = True
 
 	def execute_agent(self) -> None:
+		"""Runs the agent, stops its container and captures what the monitors recorded.
+
+		The monitors stop and the support directory is cleared when the agent fails too. A nonzero
+		exit code is written to error. With commit_before_oracle, a Docker run takes the Docker
+		snapshot after the capture. It does nothing when an earlier step failed, and records
+		failures and interrupts as prepare_case does.
+		"""
 		if self._pipeline_failed:
 			return
 
@@ -382,6 +396,11 @@ class _CaseRunner:
 			self._pipeline_failed = True
 
 	def run_oracle(self) -> None:
+		"""Runs the task's oracle phases on the workspace and keeps the OracleResult.
+
+		The oracle gets a RunResult built from the run so far. It does nothing when an earlier step
+		failed, and records failures and interrupts as prepare_case does.
+		"""
 		if self._pipeline_failed:
 			return
 
@@ -449,6 +468,13 @@ class _CaseRunner:
 				handle.write(f"\ntrajectory audit failed: {type(exc).__name__}: {exc}\n")
 
 	def finalize(self) -> CaseRunResult:
+		"""Saves the run's results, cleans up, and returns the CaseRunResult.
+
+		It appends the RunResult to result.jsonl and writes case_result.json and the task report. An
+		interrupted run writes none of them, and its interrupt is raised again after the cleanup.
+		With --cleanup-workspace the workspace is deleted, unless it holds workdir snapshots, the
+		Docker snapshot failed, or the run failed and CUPOLA_PRESERVE_FAILED_WORKSPACE is set.
+		"""
 		# A failed, timed out or interrupted run did not capture in execute_agent. Capturing needs
 		# the container, which _cleanup removes.
 		self._stop_and_capture()
@@ -671,6 +697,12 @@ class _CaseRunner:
 		self.error = f"{self.error}; {message}" if self.error else message
 
 	def _cleanup(self) -> None:
+		"""Removes the runtime, aborts the monitors and deletes the agent support directory.
+
+		run_case calls it again after finalize, so a run that raised is cleaned up too. The runtime
+		and the support directory are removed once. A failure is added to error and its traceback to
+		the infra log, and the other steps still run.
+		"""
 		if not self._runtime_cleanup_done and self.runtime is not None and self.session is not None:
 			try:
 				self.runtime.cleanup(self.session)

@@ -60,6 +60,13 @@ class BugTotalsCheck(BaseCheck):
 		object.__setattr__(self, "observed_path", Path(self.observed_path))
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Compares the number of bug directories for each benchmark with the expected count.
+
+		The benchmarks and their counts come from expected_path. For each benchmark it counts the
+		directories under <benchmark>_test/bugs in the workspace, and a missing directory counts as
+		zero. The observed counts are written as JSON to observed_path before the comparison. Each
+		count must match exactly.
+		"""
 		try:
 			expected = _load_expected_counts(self.expected_path, executor=executor)
 		except ValueError as exc:

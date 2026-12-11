@@ -33,6 +33,12 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
         return raw or "verify"
 
     def requirements(self) -> Sequence[BaseCheck]:
+        """Returns the build checks for the mode in AE_PCS_BUILD_MODE, which is verify by default.
+
+        In verify mode the checks look for requirements.txt and import numpy, pandas, scipy, ray,
+        matplotlib and seaborn with python3. In command mode the one check runs bash setup.sh. Any
+        other mode gives one failing check.
+        """
         repo_root = self.workspace_path()
         mode = self._build_mode()
 

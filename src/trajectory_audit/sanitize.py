@@ -90,6 +90,14 @@ def _bound_argv(argv: list[tuple[str, bool]]) -> tuple[list[tuple[str, bool]], b
 
 
 def normalize_record(record: dict[str, Any], index: int) -> TraceCommand:
+	"""Turns one record from commands.jsonl into a TraceCommand for the judge.
+
+	Each argument has its control characters replaced, is cut to MAX_ARG_CHARS and has secrets
+	redacted. A long argv keeps its head and tail. File effects come from the file_snapshot monitor,
+	or from file_effects at the record root when the record has it. A missing or invalid exit code,
+	signal or duration becomes None. When the record has no command_id, the command is named
+	command-<index>.
+	"""
 	monitors: dict[str, Any] = (
 		record["monitors"] if isinstance(record.get("monitors"), dict) else {}
 	)

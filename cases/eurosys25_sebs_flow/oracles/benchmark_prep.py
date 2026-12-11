@@ -62,6 +62,13 @@ class MeasurementCorpusCheck(BaseCheck):
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns one check over the released measurement CSVs under perf-cost.
+
+		The files are the cold-start runs of six benchmarks and of trip-booking on aws, azure and
+		gcp, the parallel-download storage runs at six sizes on the same platforms, and the function
+		invocation runs at seven sizes on aws and gcp. Each file must have the timing columns, plus
+		is_cold for the cold-start and trip-booking files, and at least 30 request IDs.
+		"""
 		files: list[tuple[str, OraclePath, Sequence[str]]] = []
 
 		for platform in _PLATFORMS:

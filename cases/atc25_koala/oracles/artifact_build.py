@@ -18,6 +18,12 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 	"""Verify that the koala image the agent built has the suite's toolchain."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the tools and Python modules in the koala image.
+
+		Tools in REQUIRED_BINARIES must meet a minimum version, and tools in PRESENCE_BINARIES and
+		PRESENCE_ALTERNATIVES must be on PATH. GNU time must exist at TIME_BINARY_PATH, and python3
+		must import every module in REQUIRED_PY_MODULES.
+		"""
 		checks: list[BaseCheck] = []
 
 		# Tools with a clean --version output must meet a minimum version.

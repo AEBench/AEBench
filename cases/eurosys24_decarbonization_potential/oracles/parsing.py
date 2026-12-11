@@ -87,6 +87,11 @@ class CsvNumericMatchCheck(BaseCheck):
 	reference_path: Path
 	rel_tol: float
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Compares the output CSV with the reference, the header, then the row keys, then each cell.
+
+		A mismatch in the header or the row keys fails the check at once. Cell mismatches are
+		collected, and the failure lists the first 8.
+		"""
 		try:
 			ref_header, ref_rows = _read_csv(self.reference_path, executor)
 		except (OSError, ValueError) as exc:

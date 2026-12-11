@@ -58,6 +58,15 @@ def infer_case_id(source: str | None, *, explicit_id: str | None = None) -> str:
 def create_case_bundle(
 	case_dir: Path, options: CaseInitOptions, *, overwrite: bool = False
 ) -> TaskManifest:
+	"""Creates a task directory with its case.toml and returns the manifest it wrote.
+
+	It makes the artifact and refs directories. With options.template, it writes the starter
+	oracles. With options.quick_check, it also writes an expected result in refs and starter
+	instructions in artifact, and the oracle config is not marked as a placeholder.
+
+	Raises:
+		FileExistsError: case_dir has files and overwrite is False.
+	"""
 	if case_dir.exists() and any(case_dir.iterdir()) and not overwrite:
 		raise FileExistsError(f"task directory is not empty: {case_dir}")
 

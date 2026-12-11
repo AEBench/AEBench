@@ -20,6 +20,11 @@ from .consts import (
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
     def requirements(self) -> Sequence[BaseCheck]:
+        """Checks the README toolchain versions and that the repo root holds README.md and the drivers
+        in REQUIRED_SCRIPTS.
+
+        The minimum versions are in consts.py. The mpirun check is optional.
+        """
         repo_root = find_repo_root(self.workspace_path())
 
         checks: list[BaseCheck] = [

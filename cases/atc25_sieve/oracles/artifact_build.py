@@ -6,6 +6,8 @@ from evaluator.oracles.bases import CaseOracleArtifactBuildBase
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
     def requirements(self) -> Sequence[BaseCheck]:
+        """Returns the checks on the Docker image, network and container files the Sieve build creates.
+        """
         return (
             # Checks with docker image inspect that the xx/failslow:0.1 Docker image was built.
             self.command_check(

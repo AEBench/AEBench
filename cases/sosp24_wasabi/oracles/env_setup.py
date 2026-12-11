@@ -11,6 +11,14 @@ from .common import find_eval_dir, missing_dir_check, shell_env_var
 
 
 def oracle_env_setup(context: OracleInput, executor: RuntimeCheckExecutor) -> Sequence[BaseCheck]:
+	"""Returns the environment checks for WASABI, used by OracleEnvSetup.requirements.
+
+	git, Maven 3.6.3 or later, Ant 1.10 or later, python3 3.10 or later and Java 8 must be
+	installed. The gradle and tree checks are optional. In the agent's shell, WASABI_ROOT_DIR must
+	name a directory that holds wasabi-testing/utils/run.py, and JAVA_HOME must name a Java 8
+	install. The benchmarks directory and the wasabi-testing config, utils and Hadoop config files
+	must exist.
+	"""
 	repo_root = context.workspace_dir
 	testing_root = repo_root / "wasabi-testing"
 	benchmarks_root, searched = find_eval_dir(executor, repo_root, "benchmarks")

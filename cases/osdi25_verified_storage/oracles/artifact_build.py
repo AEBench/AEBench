@@ -11,6 +11,11 @@ from evaluator.oracles.checks import PathKind
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
     def requirements(self) -> Sequence[BaseCheck]:
+        """Returns the checks that the CapybaraKV baselines and CapybaraNS were built.
+
+        The checks look for the pmem-Redis, pmem-RocksDB, Viper wrapper and YCSB build outputs under
+        osdi25/capybaraKV/evaluation, and for a NotaryServer executable in osdi25/capybaraNS/bin.
+        """
         # mode = (os.environ.get(_BUILD_MODE_ENV, "verify") or "verify").strip().lower()
         # 
         # if mode == "command":

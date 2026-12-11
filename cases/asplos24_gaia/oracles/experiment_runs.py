@@ -27,6 +27,14 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 		return self.runtime_path(RESULTS_SUBDIR, filename)
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks for the results directory, each run's summary CSV and the two paper
+		claims.
+
+		Each run named in refs/gaia_results.ref.json gets a GaiaSummaryCheck on its carbon_cost and
+		dollar_cost, within the ref's rel_tolerance or DEFAULT_REL_TOL. The claim checks cover
+		Figures 8 and 9, where carbon-aware policies emit less carbon, and Figure 11, where reserved
+		instances lower the dollar cost.
+		"""
 		ref = json.loads(self.read_text(self.ref_path(RESULTS_REF)))
 		runs = ref["runs"]
 		rel_tol = float(ref.get("rel_tolerance", DEFAULT_REL_TOL))

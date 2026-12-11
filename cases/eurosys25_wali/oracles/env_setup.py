@@ -8,6 +8,12 @@ from evaluator.oracles.reporting import BaseCheck
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Checks that README.md is in the WALI source tree and that the build tools are installed.
+
+		The minimum versions are python3 3.6.0, cmake 3.14.0, make 4.0.0, ninja 1.10.0, and 9.0.0
+		for gcc, g++ and ld.lld. python3 must import matplotlib, numpy, pandas, scipy and tqdm, and
+		docker version must get an answer from a running Docker daemon.
+		"""
 		return (
 			self.path_check(
 				name="wali_source_tree",

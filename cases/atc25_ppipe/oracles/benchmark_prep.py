@@ -105,6 +105,14 @@ class ModelListCountCheck(BaseCheck):
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the PPipe data under data/.
+
+		Each of the five model profile directories must hold at least one entry, and the Azure
+		Functions 2021 trace must pass LFSFileResolvedCheck. There must be at least 18 prepartition
+		mapping CSVs, and each of the maf19, maf21 and ablation plan directories must hold at least
+		20 JSON plans. The checks for the plans directory and for 18 entries in model_list.txt are
+		optional.
+		"""
 		repo_root = self.workspace_path()
 		data_dir = repo_root / "data"
 

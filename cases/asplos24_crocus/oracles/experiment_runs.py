@@ -25,6 +25,11 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 	"""Validate the experiment outputs the agent saved under script-results/."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the Table 1 counts, the six case studies, the Figure 4 CDF and the
+		Section 4.2 rule coverage.
+
+		The expected Table 1 counts and coverage percentages come from TABLE1_REF and COVERAGE_REF.
+		"""
 		table1 = json.loads(self.read_text(self.ref_path(TABLE1_REF)))
 		coverage = json.loads(self.read_text(self.ref_path(COVERAGE_REF)))
 

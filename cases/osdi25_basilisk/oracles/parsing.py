@@ -64,6 +64,14 @@ def _parse_integer_csv(
 	header: tuple[str, ...],
 	label: str,
 ) -> dict[str, dict[str, int]]:
+	"""Parses hints.csv or sloc.csv into a dict from protocol to its integer columns.
+
+	The file must have exactly header, one row for each protocol in PROTOCOLS and an integer in
+	every other cell. label names the file in error messages.
+
+	Raises:
+		ValueError: The file breaks one of these rules.
+	"""
 	reader = csv.DictReader(io.StringIO(text))
 	if tuple(reader.fieldnames or ()) != header:
 		raise ValueError(
@@ -121,6 +129,15 @@ class VerificationLogCheck(BaseCheck):
 	path: OraclePath
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Checks that verify-all.log shows Dafny verified every protocol in PROTOCOLS with no errors
+		or timeouts.
+
+		The log is split into one block per protocol. A ===== BEGIN <protocol> ===== marker starts a
+		block that needs a matching END marker with status=0. A Verifying <protocol> line also
+		starts a block, which may end without a marker. Each block needs a Dafny verifier summary,
+		every summary must report 0 errors and 0 timeouts, and the summaries must verify at least
+		one proof obligation. An Error: line or any mention of a timeout fails the block.
+		"""
 		try:
 			text = _read_runtime_text(self.path, label="verification log", executor=executor)
 		except ValueError as exc:
@@ -262,6 +279,13 @@ class SlocCsvCheck(BaseCheck):
 	reference_path: Path
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Compares sloc.csv with the reference and checks that Basilisk needs fewer proof lines than
+		Kondo.
+
+		Each Kondo value must match exactly, and each Basilisk value within basilisk_sloc_tolerance.
+		Over the protocols with a kondo_total of 0 or more, the sum of basilisk_total must be below
+		the sum of kondo_total.
+		"""
 		try:
 			text = _read_runtime_text(self.path, label="sloc.csv", executor=executor)
 			observed = _parse_integer_csv(text, header=_SLOC_HEADER, label="sloc.csv")

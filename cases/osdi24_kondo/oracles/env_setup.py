@@ -10,6 +10,9 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
 	"""Confirm the documented Kondo toolchain and source tree are present."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns minimum version checks for dotnet 6, java and javac 17 and python3 3.6, a check that
+		make is on PATH, and checks for the local-dafny and kondoPrototypes directories.
+		"""
 		return (
 			self.version_check(
 				name="dotnet",

@@ -104,6 +104,19 @@ def _validate_rows(
 	workload: str,
 	aten_comparable: bool,
 ) -> tuple[float, float | None]:
+	"""Checks one workload's benchmark rows and returns the median GFLOPS of Einsum IR and ATen.
+
+	The rows must hold the codes einsum_ir and at::matmul, plus at::einsum when aten_comparable is
+	set. Each code needs the same number of samples, at least 3. Each code must report positive
+	values for the metrics it measures and zero for the others.
+
+	Returns:
+		The median gflops_eval of the einsum_ir rows, and the median gflops_total of the at::einsum
+			rows or None when the workload is not comparable with ATen.
+
+	Raises:
+		ValueError: The rows break one of these rules.
+	"""
 	counts = Counter(row.code for row in rows)
 	expected_codes = {"einsum_ir", "at::matmul"}
 	if aten_comparable:
@@ -180,6 +193,13 @@ class EinsumEvaluationCheck(BaseCheck):
 	reference_path: Path
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Checks the benchmark log of each workload and the speedup of TPP over ATen.
+
+		Each log needs CSV_DATA rows with the reference operation count and one FP32 marker per
+		sample. For the seven workloads comparable with ATen, each sample also needs a numerical
+		comparison with a relative error of at most 1e-4. TPP must beat ATen on at least 6 of them,
+		with a geometric-mean speedup of at least 1.5.
+		"""
 		try:
 			reference = _parse_reference(self.reference_path)
 		except (OSError, json.JSONDecodeError, ValueError) as exc:

@@ -222,6 +222,15 @@ class HerbieValueSimilarityCheck(BaseCheck):
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Checks the Herbie report in the workspace against refs/results.ref.json.
+
+		It uses the report directory whose results.json has the most tests and that also holds
+		report.html or index.html. The checks look for the HTML report, check the structure of
+		results.json, fail any test that ends with more error than it started with, and require at
+		least as many tests as the reference. The Pearson similarity to the reference must be at
+		least 0.90 for the start errors and 0.50 for the end errors. If no report directory is
+		found, the only check is that graphs/results.json exists.
+		"""
 		repo_root = self._workspace_dir
 		report = _discover_herbie_report(repo_root, executor=self.executor)
 		reference_path = self.ref_path("results.ref.json")

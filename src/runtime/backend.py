@@ -121,6 +121,14 @@ class DockerRuntime:
 	path_separator: str = ":"
 
 	def _docker_run_command(self, session: RunSession) -> list[str]:
+		"""Returns the docker run command that starts the task container.
+
+		The container runs sleep infinity, and each later command runs in it through docker exec.
+		The workspace and the agent support directory are always mounted. The refs, the command
+		socket directory and the tool hooks directory are mounted read-only when the session has
+		them. The host Docker socket is mounted when the artifact needs Docker, and all GPUs are
+		passed when gpu is set on the runtime or in the run spec.
+		"""
 		assert self.container_name is not None
 		assert self.resolved_image is not None
 		cmd = [
@@ -326,6 +334,13 @@ class DockerRuntime:
 		return tag
 
 	def _copy_workspace_into(self, tag: str, session: RunSession) -> None:
+		"""Adds the host workspace to the committed image tag, at session.runtime_workspace.
+
+		Raises:
+			RuntimeError: A docker command fails, or the image declares a volume at, above or under
+				the workspace path.
+			subprocess.TimeoutExpired: A docker command runs longer than snapshot_timeout_seconds.
+		"""
 		# docker commit leaves out bind mounts, so copy the workspace into a container created
 		# without one and commit it over the same tag. The oracle mounts the host workspace over
 		# this copy, so what it sees is unchanged.

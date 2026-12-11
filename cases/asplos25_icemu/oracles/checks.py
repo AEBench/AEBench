@@ -131,6 +131,15 @@ class EvaluationCheck(BaseCheck):
 		return _parse_metrics(text, filename)
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Compares the -Os benchmark results with refs/evaluation.ref.json and checks the NACHO
+		runtime trend.
+
+		Each metric of each benchmark and system in the reference must match within
+		relative_tolerance. Averaged over the benchmarks, NACHO's cycles normalized to plain_c must
+		be below those of clank, prowl and replay_cache. For each power-failure run, NACHO's
+		re-execution overhead in percent over its continuous run must match the reference within
+		power_reexecution_abs_tolerance. The failure lists up to 8 mismatches.
+		"""
 		try:
 			reference = json.loads(self.reference_path.read_text(encoding="utf-8"))
 			if not isinstance(reference, dict) or not isinstance(reference.get("runs"), dict):

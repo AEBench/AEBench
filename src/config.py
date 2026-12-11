@@ -55,6 +55,16 @@ def old_variable_warnings(environ: Mapping[str, str]) -> list[str]:
 def resolve_settings(
 	project_state: ProjectState, *, environ: Mapping[str, str] | None = None
 ) -> Config:
+	"""Builds the Config from the CUPOLA_ environment variables and the project config.
+
+	Each setting reads its CUPOLA_ variable, and the default in constants.py when the variable is
+	unset. When CUPOLA_LOG_LEVEL or CUPOLA_LOG_RENDERER is unset, the logging table of the project
+	config gives the value, and INFO or CONSOLE when that table is empty too. A relative path
+	resolves against the project root.
+
+	Args:
+		environ: The variables to read. When it is None or empty, os.environ is read.
+	"""
 	env = environ or os.environ
 	config = project_state.config
 

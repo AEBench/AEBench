@@ -184,6 +184,18 @@ def run_agent(
 	shell_path: str = "bash",
 	tool_hook_settings: str | None = None,
 ) -> AgentResult:
+	"""Runs the agent's entry script in the runtime and writes its timestamped output to output_path.
+
+	The prompt, with the agent's prompt_append added, goes into the support directory as a file. GNU
+	timeout sends SIGTERM after timeout_seconds, then SIGKILL after a grace period. If the host
+	stops waiting as well, the result has exit code 124, the code timeout uses.
+
+	Args:
+		host_support_dir: The directory from prepare_agent_support_dir, on the host.
+		runtime_support_dir: The same directory as the runtime sees it.
+		tool_hook_settings: The path from install_workdir_snapshot_hook, or None when the run takes
+			no workdir snapshots.
+	"""
 	reasoning_effort = agent.config.reasoning_effort
 	_write_private(
 		host_support_dir / SUPPORT_SUBDIR / PROMPT_FILE, _prompt_for_agent(agent, prompt)

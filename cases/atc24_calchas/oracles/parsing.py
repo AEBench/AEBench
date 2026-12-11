@@ -180,6 +180,13 @@ class CalchasMetricsCheck(BaseCheck):
 	reference: Mapping[str, object]
 
 	def check(self, executor: RuntimeCheckExecutor) -> CheckResult:
+		"""Reads the Figure 12 and 13 metric files and checks them against refs/results.ref.json.
+
+		Each figure directory under evaluation must hold the CSV files the reference names and no
+		others. Each file has a prob-<threshold> row at the expected threshold and a Default RF row,
+		each with four metrics between 0 and 1. When every file parses, _check_claims tests the
+		paper's claims on them. Otherwise the failure lists up to 8 errors.
+		"""
 		figures = self.reference.get("figures")
 		if not isinstance(figures, Mapping):
 			return CheckResult.failure("metrics reference: figures must be an object")
@@ -242,6 +249,23 @@ class CalchasMetricsCheck(BaseCheck):
 		metrics: Mapping[tuple[str, str, str], tuple[float, float, float, float]],
 		claims: Mapping[str, object],
 	) -> CheckResult:
+		"""Checks the paper's Figure 12 and 13 claims on the parsed metrics.
+
+		For the random forest in Figure 12, the mean precision, recall and F1 over the row, col,
+		bank and server predictors must fall in the reference ranges, each predictor's F1 must reach
+		its minimum, and the row predictor's recall must reach figure12_row_recall_min. For the SVM
+		in Figure 13, the mean precision must be at most svm_mean_precision_max and the mean recall
+		at least svm_mean_recall_min. On the row, col and bank predictors, the mean F1 of the tree
+		models, RF and GBDT, must beat the SVM's by at least tree_micro_f1_advantage_min.
+
+		Args:
+			metrics: The four metrics of each file, keyed by figure, model and predictor.
+			claims: The claims object of the reference.
+
+		Raises:
+			KeyError: A figure, model or predictor that a claim needs has no metrics.
+			ValueError: A claim in the reference is malformed.
+		"""
 		errors: list[str] = []
 		figure12_ranges = claims.get("figure12_mean_ranges")
 		figure12_f1_min = claims.get("figure12_f1_min")

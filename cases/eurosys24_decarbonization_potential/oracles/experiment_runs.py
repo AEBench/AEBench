@@ -31,6 +31,12 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns one CsvNumericMatchCheck per entry in SCOPED_OUTPUTS, then the two claim checks.
+
+		The first claim check is the Figures 5 and 6 claim on one_and_inf/savings_mean.csv. The
+		second is the idle capacity claim on capacity_latency/emissions.csv. consts.py describes
+		both.
+		"""
 		checks: list[BaseCheck] = []
 
 		# Parts A and B. Each experiment's numbers must reproduce the committed reference CSVs.

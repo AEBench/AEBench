@@ -14,6 +14,11 @@ from models import OracleInput
 
 @env_setup
 def oracle_env_setup(context: OracleInput) -> Sequence[Checkable]:
+	"""Returns the environment checks for Anvil.
+
+	The workspace must hold the Anvil checkout with its Cargo.toml and the acto checkout with its
+	Makefile. The Table 3 reference must exist, and python3 must be at least 3.10.
+	"""
 	anvil_root = context.workspace_dir
 	acto_root = context.workspace_dir / "acto"
 

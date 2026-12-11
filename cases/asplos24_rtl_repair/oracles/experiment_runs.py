@@ -41,6 +41,14 @@ def _load_reference(path: Path, *, executor: RuntimeCheckExecutor) -> dict[str, 
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
+		"""Returns the checks on the result.toml files of the default experiment.
+
+		The experiment directory, the expected status counts, the timeout limit and the minimum
+		number of result.toml files come from default_experiment.ref.json.
+
+		Raises:
+			ValueError: The reference lacks one of these fields or has an invalid value.
+		"""
 		reference = _load_reference(
 			self.ref_path("default_experiment.ref.json"), executor=self.executor
 		)
@@ -97,6 +105,12 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 		min_result_tomls: int,
 		executor: RuntimeCheckExecutor,
 	) -> CheckResult:
+		"""Counts the status in the custom table of each result.toml under experiment_root.
+
+		The check fails if there are fewer than min_result_tomls files, if a file has no status, if
+		the count of a status in expected_counts differs from the reference, or if more than
+		max_timeout runs timed out. A status the reference does not list is logged as a warning.
+		"""
 		if not executor.path_is_dir(experiment_root):
 			return CheckResult.failure(f"experiment directory missing: {experiment_root}")
 
