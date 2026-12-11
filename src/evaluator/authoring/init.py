@@ -1,4 +1,4 @@
-"""Create the minimal files for a new Cupola case."""
+"""Creates the minimal files for a new Cupola task."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Read the instructions and case brief supplied to an agent."""
+"""Read the instructions and task brief given to an agent."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Prepare one case, run an agent harness, then execute its oracle."""
+"""Prepare one task, run an agent harness, then run its oracle."""
 
 from __future__ import annotations
 
@@ -107,9 +107,9 @@ class _CaseRunner:
 		self.agent_support_dir: Path | None = None
 		self.runtime: BenchRuntime | None = None
 		self.session: RunSession | None = None
-		# The active monitors, in the order they are driven (see _select_monitors).
+		# The active monitors, in the order they are driven. See _select_monitors.
 		self.monitors: list[Monitor] = []
-		# Where the monitors write; recorded in the run metadata before the agent starts.
+		# Where the monitors write. Recorded in the run metadata before the agent starts.
 		self.monitor_dir: Path | None = None
 		self.monitor_info: CommandMonitorInfo | None = None
 		self.task_context = ""
@@ -158,15 +158,15 @@ class _CaseRunner:
 			)
 		if self.workdir_snapshots:
 			if not self.monitor_commands:
-				# The hook asks the aeshell broker for each snapshot. Unreachable from
-				# the CLI, which offers --workdir-snapshots on case monitor alone.
+				# The hook asks the aeshell broker for each snapshot. The CLI never gets here, since
+				# it offers --workdir-snapshots on task monitor alone.
 				raise ValueError("workdir snapshots require command monitoring (task monitor)")
 			if self.agent_definition.config.tool_hooks is None:
 				raise ValueError(
 					f"agent {self.agent_definition.name!r} has no tool hooks (tool_hooks in "
 					"agent.toml), so it cannot take workdir snapshots"
 				)
-			# Fails here when unset; a root that is not on btrfs fails at create_workspace.
+			# Fails here when unset. A root that is not on btrfs fails at create_workspace.
 			self._btrfs_workspace_root()
 
 		self.case_runs_root = self.context.project_state.config.resolve_case_runs_dir(
@@ -274,7 +274,7 @@ class _CaseRunner:
 				settings=self.context.settings,
 				host_workspace=self.workspace,
 				runtime_workspace=runtime_workspace,
-				# The case's refs hold the expected results; only the oracle reads them.
+				# The task's refs hold the expected results. Only the oracle reads them.
 				host_refs=None,
 				runtime_refs=None,
 				host_agent_support_dir=self.agent_support_dir,
@@ -296,8 +296,8 @@ class _CaseRunner:
 			self.runtime.prepare(self.session)
 			prepare_agent_runtime(self.runtime)
 			check_agent_requirements(self.agent_definition, self.runtime)
-			# Every monitor starts before any verifies, so the file-events recorder
-			# sees the shell the aeshell probe runs.
+			# Every monitor starts before any verifies, so the file-events recorder sees the shell
+			# the aeshell probe runs.
 			for monitor in self.monitors:
 				monitor.start(self.runtime)
 			for monitor in self.monitors:
@@ -352,10 +352,10 @@ class _CaseRunner:
 			if self.agent_result.exit_code != 0:
 				self.error = f"agent exited with code {self.agent_result.exit_code}"
 
-			# Stop agent process (namespace) and preserve its runtime before scoring.
+			# Stop the agent and keep its runtime for scoring.
 			runtime.stop(session)
-			# Capture before the oracle mounts the workspace read-write. Stopping the
-			# runtime ensures the agent can no longer change what is captured.
+			# Capture before the oracle mounts the workspace read-write. Once the runtime is
+			# stopped, the agent can no longer change what is captured.
 			self._capture_monitors()
 
 			if (
@@ -430,7 +430,7 @@ class _CaseRunner:
 			self._pipeline_failed = True
 
 	def run_trajectory_audit(self) -> None:
-		"""Write advisory audit output without changing the benchmark result."""
+		"""Write the advisory audit output without changing the benchmark result."""
 		# The run's monitor info names the command trace the audit reads.
 		if not self.options.trajectory_audit or self.monitor_info is None:
 			return
@@ -449,8 +449,8 @@ class _CaseRunner:
 				handle.write(f"\ntrajectory audit failed: {type(exc).__name__}: {exc}\n")
 
 	def finalize(self) -> CaseRunResult:
-		# A failed, timed out or interrupted run did not capture in execute_agent.
-		# Capturing needs the container, which _cleanup() removes.
+		# A failed, timed out or interrupted run did not capture in execute_agent. Capturing needs
+		# the container, which _cleanup removes.
 		self._stop_and_capture()
 		self._cleanup()
 
@@ -528,7 +528,7 @@ class _CaseRunner:
 		return case_result
 
 	def _btrfs_workspace_root(self) -> Path:
-		"""Where workdir-snapshot workspaces go: $CUPOLA_BTRFS_WORKSPACE_ROOT."""
+		"""Returns where workdir-snapshot workspaces go, $CUPOLA_BTRFS_WORKSPACE_ROOT."""
 		root = self.context.settings.btrfs_workspace_root
 		if root is None:
 			raise ValueError(
@@ -538,8 +538,11 @@ class _CaseRunner:
 		return root
 
 	def _write_run_metadata(self, image: str) -> None:
-		"""Records run metadata (args, agent, model, relevant paths, etc.) before the agent starts.
-		Excludes keys, credentials, and the like."""
+		"""Records the run metadata before the agent starts.
+
+		It holds the arguments, agent, model and relevant paths, and leaves out keys and
+		credentials.
+		"""
 		local = self.task.runtime.mode == RuntimeMode.LOCAL
 		metadata = {
 			"case": self.case.id,
@@ -577,15 +580,13 @@ class _CaseRunner:
 	def _select_monitors(self) -> list[Monitor]:
 		"""The monitors the run's options turn on, in the order they are driven.
 
-		Command monitoring (case monitor, or --trajectory-audit) turns on the aeshell
-		monitor, with workdir snapshots if asked for, then the eBPF file-events
-		monitor, which with --file-events off only reports itself disabled. The
-		order matters: the shim is installed before the recorder starts, so the
-		recorder leaves the install out, the probe runs before the recorder checks
-		it saw an exec, and the broker stops before the recorder. The workspace
-		monitor comes last: it records what the run left behind, not the agent.
-		The aeshell monitor's summary is the run's monitor info, which the others
-		add to.
+		Command monitoring, from task monitor or --trajectory-audit, turns on the aeshell monitor,
+		with workdir snapshots if asked for, then the eBPF file-events monitor, which with
+		--file-events off only reports itself disabled. The shim is installed before the recorder
+		starts, so the recorder leaves the install out. The probe runs before the recorder checks it
+		saw an exec. The broker stops before the recorder. The workspace monitor runs after the
+		others, because it records what the run left behind. The aeshell monitor's summary is the
+		run's monitor info, which the others add to.
 		"""
 		if not self.monitor_commands:
 			return []
@@ -599,7 +600,7 @@ class _CaseRunner:
 			workspace=cast(Path, self.workspace),
 			socket_root=self._monitor_socket_root(),
 			workdir_snapshots=(
-				# A btrfs subvolume (see prepare_case), so the broker can snapshot it.
+				# A btrfs subvolume made in prepare_case, so the broker can snapshot it.
 				WorkdirSnapshotTarget(
 					subvolume=workspace_root,
 					snapshot_dir=workspace_root.parent / SNAPSHOTS_DIRNAME,
@@ -626,14 +627,14 @@ class _CaseRunner:
 			self.agent_setup = self.agent_setup.combine(monitor.prepare())
 
 	def _finish_monitoring(self) -> None:
-		"""Stops every monitor after the agent ran; never raises."""
+		"""Stops every monitor after the agent ran. Never raises."""
 		for monitor in self.monitors:
 			for error in monitor.stop():
 				self._record_error(error)
 		self._monitors_stopped = True
 
 	def _capture_monitors(self) -> None:
-		"""Runs every monitor's capture step, then collects the summaries; once."""
+		"""Runs every monitor's capture step once, then collects the summaries."""
 		if self._monitors_captured:
 			return
 		self._monitors_captured = True
@@ -645,7 +646,7 @@ class _CaseRunner:
 				self.monitor_info = monitor.report(self.monitor_info)
 
 	def _stop_and_capture(self) -> None:
-		"""After a failed run, stops the agent's container, as a finished run does, and captures."""
+		"""After a failed run, stops the agent's container as a finished run does, and captures."""
 		if self._monitors_captured or not self.monitors:
 			return
 		if self.runtime is not None and self.session is not None:
@@ -662,7 +663,7 @@ class _CaseRunner:
 			declared = resolve_secrets(self.agent_definition)
 		except AgentConfigError:
 			declared = {}
-		# As short values would redact unrelated text, the viewer's 8-character floor applies.
+		# Short values would redact unrelated text, so the viewer's 8-character minimum applies.
 		secrets.update({name: value for name, value in declared.items() if len(value) >= 8})
 		return secrets
 
@@ -685,8 +686,8 @@ class _CaseRunner:
 				self._runtime_cleanup_done = True
 
 		for monitor in self.monitors:
-			# Reached when the run failed or was interrupted before the agent
-			# finished; a monitor that already stopped does nothing.
+			# Reached when the run failed or was interrupted before the agent finished. A monitor
+			# that already stopped does nothing.
 			try:
 				monitor.abort()
 			except Exception as exc:

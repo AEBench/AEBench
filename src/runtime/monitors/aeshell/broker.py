@@ -29,16 +29,16 @@ MAX_FRAME_BYTES = 16 * 1024 * 1024
 MAX_STREAM_BYTES = 16 * 1024 * 1024
 
 MAX_LISTED_PATHS = 100
-MAX_SNAPSHOT_FILES = 20000  # Limit for full-workspace snapshots only
-MAX_UNTRACKED_FILES = 100_000  # Memory guard for the untracked walk
+MAX_SNAPSHOT_FILES = 20000  # Applies to full-workspace snapshots only
+MAX_UNTRACKED_FILES = 100_000  # Caps memory for the untracked walk
 COLLAPSE_UNTRACKED_FILES = 2_000  # Untracked-only folders above this are summarised
-TRACKED_FILES_BASENAME = "tracked_files.json"  # Host-provided list of files to track
-SNAPSHOT_BUDGET_SECONDS = 2.0  # Timeout for snapshots; does not fail the command
+TRACKED_FILES_BASENAME = "tracked_files.json"  # List of files to track, written by the host
+SNAPSHOT_BUDGET_SECONDS = 2.0  # Snapshot time limit, never fails the command
 MAX_HASH_BYTES = 64 * 1024 * 1024  # Larger changed files get a null hash
 HASH_BUDGET_SECONDS = 2.0
 _HASH_CHUNK_BYTES = 1024 * 1024
-SUBREAPER = True  # Shims adopt and report the processes their command leaves running
-SHUTDOWN_GRACE_SECONDS = 5.0  # On SIGTERM, how long an ended command may finish its snapshot
+SUBREAPER = True  # Shims adopt and report leftover processes
+SHUTDOWN_GRACE_SECONDS = 5.0  # On SIGTERM, time an ended command gets to snapshot
 
 COMMAND_INFO = 0
 STDOUT = 1
@@ -56,7 +56,7 @@ EXIT_FINAL_SNAPSHOT_FAILED = 3
 
 
 async def read_buffer(reader: asyncio.StreamReader, size: int) -> bytes | None:
-	"""Reads exactly <size> bytes from a shell shim stream socket."""
+	"""Reads exactly size bytes from a shim's stream socket."""
 	try:
 		return await reader.readexactly(size)
 	except asyncio.IncompleteReadError as exc:
@@ -67,7 +67,7 @@ async def read_buffer(reader: asyncio.StreamReader, size: int) -> bytes | None:
 
 
 async def read_frame(reader: asyncio.StreamReader) -> Frame | None:
-	"""Read one complete message from a shell shim socket."""
+	"""Reads one complete message from a shim's socket."""
 	header = await read_buffer(reader, 5)
 
 	if header is None:
@@ -98,13 +98,13 @@ async def send_frame(
 
 
 class StreamSink:
-	"""One captured stream of a command, written as frames arrive"""
+	"""One captured stream of a command, written as messages arrive."""
 
 	def __init__(self, path: str) -> None:
 		self.path = path
 		self.ceiling = MAX_STREAM_BYTES
 
-		# Keep track of how much will be truncated
+		# Counts the bytes received and kept, to report how much was truncated.
 		self.received = 0
 		self.kept = 0
 		self.tty = False
@@ -112,20 +112,21 @@ class StreamSink:
 		self.handle: BinaryIO | None = None
 
 	def write(self, chunk: bytes) -> None:
-		"""Appends the bytes in `chunk` to this stream's file.
-		Bytes past the ceiling are counted and then dropped.
+		"""Appends chunk to this stream's file.
+
+		Bytes past self.ceiling are counted and then dropped.
 		"""
 		self.received += len(chunk)
 
 		room = self.ceiling - self.kept
-		# Truncate if exceed ceil
+		# Drop everything past the ceiling.
 		if room <= 0:
 			return
 
 		keep = chunk[:room]
 
 		if self.handle is None:
-			# Opened on the first byte
+			# Opened on the first byte.
 			os.makedirs(os.path.dirname(self.path), exist_ok=True)
 			self.handle = open(self.path, "wb")
 
@@ -133,7 +134,7 @@ class StreamSink:
 		self.kept += len(keep)
 
 	def close(self) -> None:
-		"""Run it before summary; closes stream file"""
+		"""Closes the stream file. Call it before summary."""
 		if self.handle is not None:
 			self.handle.close()
 			self.handle = None
@@ -163,12 +164,12 @@ class CommandContext:
 		self.record = record
 		self.output_dir = output_dir
 		self.run_id = run_id
-		# Each probe stores a different shape (CommandTiming or FileSnapshot) here and only ever reads back its own entry.
+		# Each probe keeps its own value here under its name and reads back only that entry.
 		self.state: dict[str, Any] = {}
 
 
 class CommandProbe:
-	"""Base class for what is observed around each command. Override is possible"""
+	"""Base class for what is observed around each command. Subclasses override its two steps."""
 
 	name = "probe"
 
@@ -176,8 +177,9 @@ class CommandProbe:
 		"""Runs before the command starts, so pre-command state can be read."""
 
 	def after_command(self, ctx: CommandContext) -> Record | None:
-		"""Runs once the command is over. Whatever it returns lands on the
-		record's "monitors" under this probe's name."""
+		"""Runs once the command is over. What it returns goes into the record's monitors field, under
+		this probe's name.
+		"""
 		return None
 
 
@@ -189,10 +191,11 @@ def register(probe: CommandProbe) -> None:
 
 
 def note_probe_error(record: Record, name: str, phase: str, exc: BaseException) -> None:
-	"""A broken probe is recorded, never raised. The command's record is still written in full.
-	A broken probe can never cost a record.
+	"""Records a probe's error on the command's record without raising.
+
+	The command's record is still written in full.
 	"""
-	# "monitor_errors" and "monitors" are trace-format keys and keep their names.
+	# monitor_errors and monitors are trace-format keys and keep their names.
 	errors = record.setdefault("monitor_errors", [])
 	assert isinstance(errors, list)
 
@@ -226,8 +229,8 @@ def run_after_command(ctx: CommandContext) -> None:
 class CommandTiming(CommandProbe):
 	"""How long each command took from release to end, on a monotonic clock.
 
-	Registered first, so it brackets the snapshots. The broker stamps the
-	release and the end into ctx.state.
+	Registered first, so its timing spans the snapshots. The broker stamps the release and the end
+	into ctx.state.
 	"""
 
 	name = "timing"
@@ -258,7 +261,7 @@ class CommandTiming(CommandProbe):
 
 
 class FileSnapshot(CommandProbe):
-	"""Track changes made by a command to specified files or the entire workspace."""
+	"""Records what a command changes in the tracked files or the whole workspace."""
 
 	name = "file_snapshot"
 
@@ -276,7 +279,7 @@ class FileSnapshot(CommandProbe):
 		)
 
 	def _snapshot(self) -> tuple[dict[str, FileStat] | None, str | None, str | None]:
-		"""(picture, reason it is None, reason its untracked part is unknown)."""
+		"""Returns the file map, the reason it is None, and the reason its untracked part is unknown."""
 		if self.tracked is not None:
 			return self._snapshot_tracked()
 		found, reason = self._snapshot_walk()
@@ -293,17 +296,17 @@ class FileSnapshot(CommandProbe):
 				return None, f"snapshot exceeded {SNAPSHOT_BUDGET_SECONDS:g}s", None
 
 			try:
-				# Using lstat to tracked symlink is the link itself.
+				# lstat, so a tracked symlink is recorded as the link itself.
 				stat = os.lstat(self.workspace / rel)
 			except OSError:
-				# The tracked file not found, so reported as deleted.
+				# A tracked file that is missing counts as deleted.
 				continue
 
 			found[rel] = (stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
 
 		untracked, reason = self._walk_untracked(deadline)
 		if untracked is None:
-			# The tracked part stays exact; only the untracked part is unknown.
+			# The tracked part stays exact. Only the untracked part is unknown.
 			return found, None, reason
 		found.update(untracked)
 		return found, None, None
@@ -316,7 +319,7 @@ class FileSnapshot(CommandProbe):
 			for name in subdirectories:
 				if name == ".git":
 					continue
-				# A symlink to a directory is an entry, not a tree to enter.
+				# A symlink to a directory is recorded as an entry and not entered.
 				if os.path.islink(os.path.join(directory, name)):
 					filenames.append(name)
 				else:
@@ -343,7 +346,10 @@ class FileSnapshot(CommandProbe):
 		return found, None
 
 	def _hashes(self, names: list[str]) -> tuple[dict[str, str | None], dict[str, str]]:
-		"""SHA-256 of each path, a symlink by its target text; (hashes, skip reasons)."""
+		"""Hashes each path with SHA-256, a symlink by its target text.
+
+		Returns the hashes and the reasons paths were skipped.
+		"""
 		hashes: dict[str, str | None] = {}
 		skipped: dict[str, str] = {}
 		deadline = time.monotonic() + HASH_BUDGET_SECONDS
@@ -390,7 +396,7 @@ class FileSnapshot(CommandProbe):
 		return digest.hexdigest(), None
 
 	def _snapshot_walk(self) -> tuple[dict[str, FileStat] | None, str | None]:
-		"""Maps each file to its FileStat, or (None, reason) on error/exception."""
+		"""Maps each file to its FileStat, or returns None and a reason on error."""
 		found: dict[str, FileStat] = {}
 		deadline = time.monotonic() + SNAPSHOT_BUDGET_SECONDS
 
@@ -404,7 +410,7 @@ class FileSnapshot(CommandProbe):
 				try:
 					stat = os.stat(path)
 				except OSError:
-					# Deleted mid traversal, or an error raised.
+					# Deleted during the walk, or stat failed.
 					continue
 
 				found[os.path.relpath(path, self.workspace)] = (
@@ -430,7 +436,7 @@ class FileSnapshot(CommandProbe):
 		after, after_reason, after_untracked = self._snapshot()
 
 		if before is None or after is None:
-			# Explains reason for skipped
+			# Say why the snapshot was skipped.
 			return {"skipped": before_reason or after_reason}
 
 		created = sorted(set(after) - set(before))
@@ -447,8 +453,8 @@ class FileSnapshot(CommandProbe):
 				"deleted": deleted,
 			}
 		else:
-			# Untracked paths go only in the *_untracked lists, so created,
-			# modified and deleted keep listing tracked files only.
+			# Untracked paths go only in the *_untracked lists, so created, modified and deleted
+			# keep listing tracked files only.
 			result = {"scope": "tracked+untracked"}
 			lists = {}
 			changes = {"created": created, "modified": modified, "deleted": deleted}
@@ -494,9 +500,9 @@ class FileSnapshot(CommandProbe):
 		before: dict[str, FileStat],
 		after: dict[str, FileStat],
 	) -> list[Record]:
-		"""Moves changes under big untracked-only folders out of `untracked` into summaries.
+		"""Moves changes under big untracked-only folders out of untracked and into summaries.
 
-		A folder holding a tracked file is never summarised; its changes stay listed.
+		A folder holding a tracked file is never summarised, so its changes stay listed.
 		"""
 		candidates = {
 			parent
@@ -536,7 +542,7 @@ class FileSnapshot(CommandProbe):
 		]
 
 	def _dir_counts(self, picture: dict[str, FileStat], dirs: set[str]) -> dict[str, int]:
-		"""Untracked files in `picture` under each of `dirs`, recursively."""
+		"""Untracked files in picture under each of dirs, recursively."""
 		counts: dict[str, int] = {}
 		for name in picture:
 			if name in self.tracked_set:
@@ -558,8 +564,8 @@ def _parents(rel: str) -> Iterator[str]:
 class ProcessTree:
 	"""Links each command to the nearest recorded command above it.
 
-	Processes are keyed by (pid, start_ticks), so a reused pid never matches.
-	Entries outlive their connection, so a shell can link to a finished parent.
+	Processes are keyed by (pid, start_ticks), so a reused pid never matches. Entries outlive their
+	connection, so a shell can link to a finished parent.
 	"""
 
 	def __init__(self) -> None:
@@ -584,7 +590,7 @@ class ProcessTree:
 		command_id = str(record["command_id"])
 		self.open.add(command_id)
 		if not isinstance(ancestry, list):
-			# An older shim: the links are unknown, not absent.
+			# An older shim sends no ancestry, so the links are unknown.
 			record.update(
 				parent_command_id=None, root_command_id=None, depth=None, parent_link=None
 			)
@@ -620,15 +626,14 @@ PROCESS_TREE = ProcessTree()
 class WorkdirSnapshotter:
 	"""Takes btrfs snapshots of the workspace subvolume, one at a time, in request order.
 
-	A single-worker executor runs the requests in submission order, so snapshots
-	are serialized and numbered in the order they are taken, while the event loop
-	keeps serving the shim's connections. Each snapshot is appended to the index
-	before its requester is answered.
+	A single-worker executor runs the requests in the order submitted, so snapshots are numbered in
+	the order they are taken, while the event loop keeps serving the shim's connections. Each
+	snapshot is added to the index before its requester gets an answer.
 	"""
 
 	def __init__(self, subvolume: str, snapshot_dir: str, index_path: str) -> None:
-		# Imported here: only a snapshotting broker needs it, and it lives outside
-		# this script's directory (src/runtime/btrfs.py, stdlib only).
+		# Imported here because only a snapshotting broker needs it, and it lives outside this
+		# script's directory, in src/runtime/btrfs.py, which uses only the standard library.
 		sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 		from runtime import btrfs
 
@@ -689,8 +694,8 @@ async def process_snapshot_request(
 		if snapshotter is None:
 			reply: Record = {"ok": False, "error": "workdir snapshots are not enabled"}
 		else:
-			# The client decides what metadata to send (the hook sends no tool input);
-			# it is recorded as sent.
+			# The client decides what metadata to send, and it is recorded as sent. The hook sends
+			# no tool input.
 			fields = json.loads(payload)
 			if not isinstance(fields, dict):
 				raise ValueError("snapshot request must be a JSON object")
@@ -702,7 +707,7 @@ async def process_snapshot_request(
 	try:
 		await send_frame(writer, WORKDIR_SNAPSHOT_DONE, json.dumps(reply).encode("utf-8"))
 	except (ConnectionError, OSError) as exc:
-		# The requester gave up (its hook timed out); the snapshot is still in the index.
+		# The requester gave up because its hook timed out. The snapshot is still in the index.
 		print(f"could not answer snapshot {reply.get('seq')}: {exc}", flush=True)
 	finally:
 		writer.close()
@@ -725,7 +730,7 @@ async def handle_client(
 	run_id: str,
 	snapshotter: WorkdirSnapshotter | None = None,
 ) -> None:
-	"""Dispatches one connection on its first frame: a snapshot request, or a shell."""
+	"""Dispatches one connection by its first message, a snapshot request or a shell."""
 	first: Frame | None = None
 	first_error: Exception | None = None
 	try:
@@ -818,12 +823,12 @@ OPEN_COMMANDS: dict[str, OpenCommand] = {}
 async def shutdown(server: asyncio.Server) -> None:
 	"""Closes the socket and writes an end record for every open connection."""
 	server.close()
-	# Still running: written now, as the broker was stopped under them.
+	# Still running. Written now, since the broker was stopped under them.
 	for entry in list(OPEN_COMMANDS.values()):
 		if not entry.ending:
 			entry.flush()
 
-	# Already ended: given a moment to finish their after snapshot.
+	# Already ended. Given a moment to finish their after snapshot.
 	ending = [entry.task for entry in OPEN_COMMANDS.values() if entry.task is not None]
 	if ending:
 		await asyncio.wait(ending, timeout=SHUTDOWN_GRACE_SECONDS)
@@ -841,7 +846,7 @@ async def process_connection(
 	first_error: Exception | None = None,
 	first_read: bool = False,
 ) -> None:
-	"""Process and monitor the session for one shell invocation."""
+	"""Handles the connection of one shell and records its command."""
 	command_id = uuid.uuid4().hex
 
 	log_path = os.path.join(output_dir, LOG_BASENAME)
@@ -899,7 +904,7 @@ async def process_connection(
 			record[key] = command_info.get(key)
 		PROCESS_TREE.link(record, command_info.get("ancestry"))
 
-		# pre-command state record; off the loop, since probes touch no broker state
+		# Record the state before the command, off the loop, since probes touch no broker state.
 		await asyncio.to_thread(run_before_command, context)
 
 		decision = {
@@ -917,12 +922,12 @@ async def process_connection(
 			json.dumps(decision).encode("utf-8"),
 		)
 
-		# Read command output until the shell shim reports completion or disconnects
+		# Read the command's output until the shim reports the end or disconnects.
 		while True:
 			frame = await read_frame(reader)
 
 			if frame is None:
-				# Shim process disappeared before END marker
+				# The shim went away before sending END.
 				break
 
 			message_type, payload = frame
@@ -946,8 +951,7 @@ async def process_connection(
 				stderr.write(payload)
 				continue
 
-			# Record the command outcome since END marker observed
-			# and also label session complete
+			# END arrived, so record the command's outcome and mark it complete.
 			if message_type == END:
 				end = json.loads(payload)
 				context.state["ended"] = (time.monotonic(), datetime.now(timezone.utc))
@@ -960,7 +964,7 @@ async def process_connection(
 						orphan.get("pid"), orphan.get("start_ticks"), command_id, "orphan"
 					)
 					if owner is not None and owner[0] != command_id:
-						# Nested subreapers list the same process; the first keeps it.
+						# Nested shims can list the same orphan. The first one keeps it.
 						if owner[1] == "orphan":
 							orphan["inherited_from"] = owner[0]
 						else:
@@ -999,7 +1003,7 @@ async def process_connection(
 			record["stdout"] = stdout.summary(output_dir)
 			record["stderr"] = stderr.summary(output_dir)
 
-			# After commands are run; off the loop, so a slow snapshot holds no other shell
+			# Run the after-command phase off the loop, so a slow snapshot holds up no other shell.
 			await asyncio.to_thread(run_after_command, context)
 
 			entry.write(record)
@@ -1017,18 +1021,18 @@ async def serve(
 	sock: socketlib.socket | None = None,
 	snapshotter: WorkdirSnapshotter | None = None,
 ) -> int:
-	"""Serves the broker, on <sock> when an embedder already bound one.
+	"""Serves the broker, on sock when the caller already bound one.
 
-	Runs until SIGTERM. A snapshotting broker then takes the final workspace
-	snapshot, and the exit status says whether it succeeded.
+	Runs until SIGTERM. A snapshotting broker then takes the final workspace snapshot, and the exit
+	status says whether it succeeded.
 	"""
 	os.makedirs(output_dir, exist_ok=True)
 	log_path = os.path.join(output_dir, LOG_BASENAME)
 	run_id = os.path.basename(os.path.normpath(output_dir))
 
 	if sock is None:
-		# Only when this process owns the path. Unlinking a socket an embedder
-		# bound would leave its clients connecting to nothing.
+		# Only when this process owns the path. Unlinking a socket the caller bound would leave its
+		# clients connecting to nothing.
 		try:
 			os.unlink(socket_path)
 		except FileNotFoundError:
@@ -1036,7 +1040,7 @@ async def serve(
 	register(CommandTiming())
 	register(FileSnapshot(workspace_dir, os.path.join(output_dir, TRACKED_FILES_BASENAME)))
 
-	# asyncio schedules one handler task per connection
+	# asyncio runs one handler task per connection.
 	async def handle_connection(
 		reader: asyncio.StreamReader,
 		writer: asyncio.StreamWriter,
@@ -1059,7 +1063,7 @@ async def serve(
 		print(f"workdir snapshots of {snapshotter.subvolume} in {snapshotter.snapshot_dir}")
 	sys.stdout.flush()
 
-	# One broker remains available for the duration of the agent invocation.
+	# One broker serves the whole agent run, until SIGTERM.
 	try:
 		await terminate.wait()
 	finally:
@@ -1082,8 +1086,8 @@ def main(argv: list[str] | None = None) -> int:
 	parser.add_argument("output_dir")
 	parser.add_argument("workspace_dir")
 	parser.add_argument("socket_path", nargs="?", default=SOCKET_PATH)
-	# An embedder passes an already-listening descriptor, so the socket is
-	# accepting before this process starts.
+	# A caller can pass a socket that is already listening, so it accepts connections before this
+	# process starts.
 	parser.add_argument("socket_fd", nargs="?", type=int, default=None)
 	parser.add_argument(
 		"--snapshot-subvolume",

@@ -19,11 +19,11 @@ from project_config import ProjectState, load_project_config
 
 
 def prepare_workspace(task: RunConfig, input_file: Path, workspace: Path) -> Path:
-	"""Materializes the case's source into `workspace` and returns the artifact's root.
+	"""Puts the task's source into workspace and returns the artifact's root.
 
-	The artifact fills the workspace directory itself, which is kept (it may be
-	a btrfs subvolume); the root is a subdirectory only for a source's subdir or
-	an archive's single top-level directory.
+	The artifact fills the workspace directory itself, which is kept since it may be a btrfs
+	subvolume. The root is a subdirectory only for a source's subdir or an archive's single
+	top-level directory.
 	"""
 	input_dir = input_file.resolve().parent
 	project_state = load_project_config(input_dir)
@@ -85,7 +85,7 @@ def _prepare_git_source(
 
 def _clone_cached_checkout(repo_store: Path, resolved_ref: str, target_dir: Path) -> None:
 	result = subprocess.run(
-		# Into the existing, empty target directory.
+		# Clone into the existing, empty target directory.
 		["git", "clone", "--no-checkout", str(repo_store), str(target_dir)],
 		capture_output=True,
 		text=True,
@@ -111,13 +111,12 @@ def _clone_cached_checkout(repo_store: Path, resolved_ref: str, target_dir: Path
 def _hide_git_cache(checkout: Path, *, upstream_url: str) -> None:
 	"""Removes the host git cache's path from a checkout cloned from it.
 
-	The agent can read the checkout's .git, and the cache path names the benchmark.
-	The clone records it as origin's URL and in every reflog entry ("clone: from
-	<cache>"), so origin is pointed at the upstream the cache mirrors and the
-	reflogs are emptied; refs, branches and history are kept. A local clone
-	hardlinks or copies the cache's objects, but it also inherits the cache's
-	alternates file if it has one, so borrowed objects are copied in and the
-	file removed.
+	The agent can read the checkout's .git, and the cache path names the benchmark. The clone
+	records it as origin's URL and in every reflog entry as clone: from <cache>, so origin is
+	pointed at the upstream the cache mirrors and the reflogs are emptied. Refs, branches and
+	history are kept. A local clone hardlinks or copies the cache's objects, but it also inherits
+	the cache's alternates file if it has one, so the borrowed objects are copied in and the file
+	removed.
 	"""
 	try:
 		_git_in(checkout, "remote", "set-url", "origin", _without_credentials(upstream_url))
@@ -281,7 +280,7 @@ def _resolve_subdir_under(root: Path, subdir: str | None, label: str) -> Path:
 
 
 def _empty_dir(path: Path) -> None:
-	"""Leaves `path` an empty directory, keeping it if it is one (it may be a btrfs subvolume)."""
+	"""Leaves path an empty directory, keeping it if it is one, since it may be a btrfs subvolume."""
 	if path.is_symlink() or (path.exists() and not path.is_dir()):
 		path.unlink()
 	path.mkdir(parents=True, exist_ok=True)

@@ -1,8 +1,8 @@
-"""The run-level evidence as a monitor: the artifact's tracked files, the final
-workspace and the container's changed system files.
+"""The run-level evidence as a monitor.
 
-They are captured once the agent's container is stopped, before the oracle runs
-in it. A capture that fails leaves the run without that record, nothing more.
+It holds the artifact's tracked files, the final workspace and the container's changed system files.
+They are captured once the agent's container is stopped, before the oracle runs in it. A capture
+that fails leaves the run without that record, nothing more.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ _T = TypeVar("_T")
 
 
 class WorkspaceMonitor(Monitor):
-	"""Records what the run left behind into `trace_dir`."""
+	"""Records what the run left behind into trace_dir."""
 
 	name = "workspace capture"
 
@@ -45,11 +45,11 @@ class WorkspaceMonitor(Monitor):
 		self._captured = False
 
 	def prepare(self) -> AgentSetup:
-		"""Adds nothing to the agent's container: everything is captured after the agent."""
+		"""Adds nothing to the agent's container, since everything is captured after the agent."""
 		return AgentSetup()
 
 	def start(self, runtime: BenchRuntime) -> None:
-		"""Nothing to start: everything is captured after the agent."""
+		"""Nothing to start, since everything is captured after the agent."""
 
 	def verify(self, runtime: BenchRuntime) -> None:
 		"""Nothing to check before the agent runs."""
@@ -93,7 +93,7 @@ class WorkspaceMonitor(Monitor):
 
 
 def _attempt(action: str, capture: Callable[[], _T | None]) -> _T | None:
-	"""The capture's result, or None after logging why it failed."""
+	"""Returns the capture's result, or None after logging why it failed."""
 	try:
 		return capture()
 	except Exception:

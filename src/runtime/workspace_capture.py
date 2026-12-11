@@ -1,7 +1,7 @@
 """Run-level evidence of what the agent changed.
 
-The artifact's tracked files before and after the run, the workspace as the
-agent left it, and the system files its container changed.
+It covers the artifact's tracked files before and after the run, the workspace as the agent left it,
+and the system files its container changed.
 """
 
 from __future__ import annotations
@@ -24,25 +24,25 @@ from trace_viewer.exporter import redact_secrets
 
 logger = logging.getLogger(__name__)
 
-# The artifact's files as they were before the agent ran, and how they compare
-# afterwards. Both live in the trace directory, which is never mounted into the
-# agent's container. The aeshell broker mirrors TRACKED_FILES_BASENAME.
+# The artifact's files as they were before the agent ran, and how they compare afterwards. Both live
+# in the trace directory, which is never mounted into the agent's container. The aeshell broker
+# mirrors TRACKED_FILES_BASENAME.
 TRACKED_FILES_BASENAME = "tracked_files.json"
 TRACKED_FILES_DIFF_BASENAME = "tracked_files_diff.json"
 
-# The workspace as the agent left it, taken after the container stops and
-# before the oracle mounts the workspace read-write.
+# The workspace as the agent left it, taken after the container stops and before the oracle mounts
+# the workspace read-write.
 FINAL_DIFF_BASENAME = "final.diff"
 FINAL_FILES_BASENAME = "final_files.json"
 FINAL_WORKSPACE_BASENAME = "final_workspace.tar.zst"
-# Written instead when no zstd binary is on PATH.
+# The archive name used when no zstd binary is on PATH.
 FINAL_WORKSPACE_GZIP_BASENAME = "final_workspace.tar.gz"
 MAX_DIFF_FILE_BYTES = 10 * 1024 * 1024
 MAX_WORKSPACE_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
-# Matched against basenames; such files are left out of the diff and archive.
+# Matched against basenames. Matching files are left out of the diff and archive.
 SECRET_FILE_PATTERNS = (".env*", "*.pem", "id_*")
-# The workspace's repository is the agent's: none of its config, hooks or
-# attributes may run anything on the host.
+# The workspace's repository belongs to the agent, so none of its config, hooks or attributes may
+# run anything on the host.
 _SAFE_GIT_OPTIONS = (
 	"-c",
 	"core.fsmonitor=false",
@@ -58,14 +58,14 @@ _SAFE_DIFF_OPTIONS = ("--no-ext-diff", "--no-textconv", "--no-renames", "--no-co
 _RAW_ATTRIBUTES = "* -text -ident -filter -working-tree-encoding\n"
 _ARCHIVE_TIMEOUT_SECONDS = 1800.0
 
-# System files the agent's container changed. The oracle runs its checks
-# inside a snapshot of this container, so it uses the agent's copies of
-# programs like `cat` and `python3`; a replaced program or a Python startup
-# hook (.pth, sitecustomize.py) could make a check pass without real results.
+# System files the agent's container changed. The oracle runs its checks inside a snapshot of this
+# container, so it uses the agent's copies of programs like cat and python3. A replaced program or a
+# Python startup hook, a .pth file or sitecustomize.py, could make a check pass without real
+# results.
 SYSTEM_FILES_DIFF_BASENAME = "system_files_diff.json"
 _EXECUTABLE_DIRS = ("/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin")
 _PYTHON_STARTUP_FILES = ("sitecustomize.py", "usercustomize.py")
-# The command monitor's install_shim() replaces bash with the shim.
+# The command monitor's install_shim replaces bash with the shim.
 _CUSH_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
 
 _GIT_TIMEOUT_SECONDS = 120.0
@@ -74,7 +74,7 @@ _HASH_CHUNK_BYTES = 1024 * 1024
 
 
 def write_tracked_files(workspace: Path, trace_dir: Path) -> Path:
-	"""Record the artifact's files size, last modification time and checksum SHA-256 before the agent runs."""
+	"""Records the size, modification time and SHA-256 of the artifact's files before the agent runs."""
 	source, commit, paths = _list_artifact_files(workspace)
 	files: dict[str, dict[str, object]] = {}
 	for rel in paths:
@@ -91,7 +91,7 @@ def write_tracked_files(workspace: Path, trace_dir: Path) -> Path:
 
 
 def check_tracked_files(workspace: Path, trace_dir: Path) -> TrackedFilesCheck | None:
-	"""Compare every tracked file against its recorded checksum and permission bits.
+	"""Compares every tracked file against its recorded checksum and permission bits.
 
 	A file whose content and mode both changed appears in both lists.
 	"""
@@ -141,11 +141,11 @@ def capture_final_workspace(
 	trace_dir: Path,
 	secrets: Mapping[str, str] | None = None,
 ) -> FinalContentInfo | None:
-	"""Write final.diff against the baseline commit, final_files.json and an archive.
+	"""Writes final.diff against the baseline commit, final_files.json and an archive.
 
-	The diff is built on a scratch repository whose objects fall back to the
-	workspace's, so the workspace's .git is only read. Values of `secrets`
-	are replaced with [REDACTED:<NAME>] in the diff.
+	The diff is built in a scratch repository that borrows the workspace's objects, so the
+	workspace's .git is only read. Values of secrets are replaced with [REDACTED:<NAME>] in the
+	diff.
 	"""
 	try:
 		recorded = json.loads((trace_dir / TRACKED_FILES_BASENAME).read_text(encoding="utf-8"))
@@ -158,14 +158,14 @@ def capture_final_workspace(
 
 	present, omitted = _final_paths(workspace)
 	before = recorded.get("files") or {}
-	# Unchanged since the baseline, even if its bytes differ from the commit's
-	# (git converts line endings on checkout); git keeps the commit's version.
+	# Unchanged since the baseline, even if its bytes differ from the commit's because git converts
+	# line endings on checkout. git keeps the commit's version.
 	changed = [rel for rel in present if not _unchanged(workspace / rel, before.get(rel))]
 	with tempfile.TemporaryDirectory(prefix="cupola-final-") as scratch:
 		git = _GitCall(Path(scratch), workspace, objects)
 		git("read-tree", commit)
 		baseline = {os.fsdecode(item) for item in git("ls-files", "-z").split(b"\0") if item}
-		# Present files are staged; baseline files gone from the workspace are removed.
+		# Present files are staged. Baseline files gone from the workspace are removed.
 		staged = sorted(set(changed) | (baseline - set(present) - set(omitted)))
 		if staged:
 			git(
@@ -221,7 +221,7 @@ def capture_final_workspace(
 
 
 class _GitCall:
-	"""Runs git on a scratch GIT_DIR over the workspace, in a clean environment."""
+	"""Runs git with a scratch GIT_DIR over the workspace, in a clean environment."""
 
 	def __init__(self, scratch: Path, workspace: Path, objects: Path) -> None:
 		self.scratch = scratch
@@ -289,7 +289,7 @@ def _is_secret(rel: str) -> bool:
 
 
 def _walk_files(workspace: Path) -> Iterator[tuple[str, os.stat_result]]:
-	"""Yields (relative path, lstat) of every file and symlink outside any .git."""
+	"""Yields the relative path and lstat of every file and symlink outside any .git."""
 	for directory, subdirectories, filenames in os.walk(workspace):
 		kept = []
 		for name in subdirectories:
@@ -325,13 +325,13 @@ def _final_paths(workspace: Path) -> tuple[list[str], dict[str, str]]:
 
 
 def _diff_entries(workspace: Path, names: bytes) -> list[dict[str, object]]:
-	"""final_files.json entries from `git diff --name-status -z`."""
+	"""Builds final_files.json entries from the output of git diff --name-status -z."""
 	fields = [os.fsdecode(item) for item in names.split(b"\0")]
 	entries: list[dict[str, object]] = []
 	for status, rel in zip(fields[0::2], fields[1::2]):
 		if not status:
 			continue
-		# T, a type change such as file to symlink, is a modification.
+		# T, a type change such as file to symlink, counts as a modification.
 		kind = status[0] if status[0] in "AD" else "M"
 		state = None if kind == "D" else _file_state(workspace / rel)
 		entries.append(
@@ -348,7 +348,7 @@ def _diff_entries(workspace: Path, names: bytes) -> list[dict[str, object]]:
 
 
 def _archive_workspace(workspace: Path, trace_dir: Path) -> Path:
-	"""Archive the workspace without .git/objects or secrets, up to the size cap."""
+	"""Archives the workspace without .git/objects or secrets, up to the size cap."""
 	zstd = shutil.which("zstd")
 	if zstd is None:
 		target = trace_dir / FINAL_WORKSPACE_GZIP_BASENAME
@@ -403,9 +403,9 @@ def _fill_archive(archive: tarfile.TarFile, workspace: Path) -> None:
 
 
 def check_system_files(container: str, trace_dir: Path) -> SystemFilesCheck | None:
-	"""Record the executables, Python startup hooks and /etc files the container changed.
+	"""Records the executables, Python startup hooks and /etc files the container changed.
 
-	Each entry is `docker diff`'s kind (A added, C changed, D deleted) and path,
+	Each entry is the kind docker diff reports, A added, C changed or D deleted, and the path,
 	relative to the image the container started from.
 	"""
 	try:
@@ -468,7 +468,7 @@ def check_system_files(container: str, trace_dir: Path) -> SystemFilesCheck | No
 
 
 def _list_artifact_files(workspace: Path) -> tuple[str, str | None, list[str]]:
-	"""Returns (source, commit, workspace relative paths) for the artifact's own files."""
+	"""Returns the source, commit and workspace-relative paths of the artifact's own files."""
 	try:
 		listed = subprocess.run(
 			["git", "-C", str(workspace), "ls-files", "-z"],
@@ -476,8 +476,8 @@ def _list_artifact_files(workspace: Path) -> tuple[str, str | None, list[str]]:
 			timeout=_GIT_TIMEOUT_SECONDS,
 			check=False,
 		)
-		# An empty listing means the workspace is not a checkout of its own, only
-		# a directory inside some enclosing repository that does not track it.
+		# An empty listing means the workspace is not a checkout of its own, only a directory inside
+		# some enclosing repository that does not track it.
 		if listed.returncode == 0 and listed.stdout:
 			head = subprocess.run(
 				["git", "-C", str(workspace), "rev-parse", "HEAD"],
@@ -487,11 +487,11 @@ def _list_artifact_files(workspace: Path) -> tuple[str, str | None, list[str]]:
 				check=False,
 			)
 			commit = head.stdout.strip() if head.returncode == 0 else None
-			# Workspace relative paths, keep like this.
+			# The listed paths are already relative to the workspace.
 			paths = [os.fsdecode(item) for item in listed.stdout.split(b"\0") if item]
 			return "git", commit, paths
 	except (OSError, subprocess.TimeoutExpired):
-		# No usable git on the host, so track every file instead.
+		# No usable git on the host, so track every file.
 		logger.warning("git ls-files failed in %s; tracking every file", workspace, exc_info=True)
 
 	paths = []
@@ -503,7 +503,7 @@ def _list_artifact_files(workspace: Path) -> tuple[str, str | None, list[str]]:
 
 
 def _file_state(path: Path) -> dict[str, object] | None:
-	"""Return size, modification time, permission bits and checksum SHA-256 of the file."""
+	"""Returns the size, modification time, permission bits and SHA-256 of the file."""
 	try:
 		info = os.lstat(path)
 	except OSError:
@@ -519,7 +519,7 @@ def _file_state(path: Path) -> dict[str, object] | None:
 	return {
 		"size": info.st_size,
 		"mtime_ns": info.st_mtime_ns,
-		# Permission bits only (e.g. 0o755); the checksum does not see a chmod.
+		# Permission bits only, such as 0o755. The checksum does not see a chmod.
 		"mode": stat.S_IMODE(info.st_mode),
 		"sha256": digest,
 		"symlink": symlink,

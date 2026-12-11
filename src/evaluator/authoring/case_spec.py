@@ -1,4 +1,4 @@
-"""Write the small case.toml used by `cupola case init`."""
+"""Writes the small case.toml used by cupola task init."""
 
 from __future__ import annotations
 

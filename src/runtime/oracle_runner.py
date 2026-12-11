@@ -1,4 +1,4 @@
-"""Thin bridge between runtime and evaluator oracle execution."""
+"""A thin bridge between the runtime and oracle execution in the evaluator."""
 
 from __future__ import annotations
 
@@ -54,10 +54,10 @@ class DirectOracleRunner:
 
 
 class SubprocessOracleRunner:
-	"""Run oracles in a subprocess.
+	"""Runs oracles in a subprocess.
 
-	This runner cannot pass live runtime/session objects. Use DirectOracleRunner
-	for container-aware checks that need the running runtime backend.
+	This runner cannot pass live runtime or session objects. Use DirectOracleRunner for checks that
+	need the running runtime backend, such as checks inside the container.
 	"""
 
 	def execute(

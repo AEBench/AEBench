@@ -1,4 +1,4 @@
-"""Load and validate project, workspace, and user configuration."""
+"""Loads and validates project, workspace, and user configuration."""
 
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ class WorkspaceConfig(_Model):
 	@model_validator(mode="before")
 	@classmethod
 	def _drop_artifact_mode(cls, values: object) -> object:
-		# Older `cupola init` wrote artifact_mode; each case.toml now owns it.
+		# Older cupola init wrote artifact_mode. Each case.toml now owns it.
 		if isinstance(values, dict) and "artifact_mode" in values:
 			values = {key: value for key, value in values.items() if key != "artifact_mode"}
 		return values
