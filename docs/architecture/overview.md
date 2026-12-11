@@ -12,10 +12,8 @@ cases/eurosys25_egwalker/
 ├── refs/              # reference data (checksums, expected results, etc.)
 │   ├── datasets.ref.json
 │   └── timings.ref.json
-├── artifact/          # optional local copy of the artifact
-│   └── README.md
 └── oracles/           # evaluation logic, one file per phase
-    ├── common.py      # shared helpers for this task
+    ├── __init__.py    # makes oracles/ a Python package
     ├── env_setup.py
     ├── artifact_build.py
     ├── benchmark_prep.py
@@ -60,47 +58,52 @@ The agent reads the file selected by `run.instructions.path`. It installs depend
 
 ```plaintext
 src/
-├── cli.py                  # CLI entry point (the cupola command)
-├── models.py               # all shared Pydantic models
-├── config.py               # resolved runtime settings
-├── project_config.py       # project/workspace/user config loading from TOML
-├── constants.py            # file-name templates, defaults
-├── settings.py             # logging enum definitions
-├── prompting.py            # Jinja2 prompt template rendering
-├── sources.py              # workspace setup (git clone, copy, archive extract)
-├── task_loader.py          # instruction text loading + goal injection
-├── utils.py                # safe_name, Tee, send_event
-├── run_control.py          # interrupt / stop flag
-├── log.py                  # logging config
-├── git.py                  # git bundle / checkout / cache helpers
+├── cli.py                    # CLI entry point (the cupola command)
+├── models.py                 # all shared Pydantic models
+├── config.py                 # resolved runtime settings
+├── project_config.py         # project/workspace/user config loading from TOML
+├── constants.py              # file-name templates, defaults
+├── settings.py               # logging enum definitions
+├── prompting.py              # Jinja2 prompt template rendering
+├── sources.py                # workspace setup (git clone, copy, archive extract)
+├── task_loader.py            # instruction text loading + goal injection
+├── utils.py                  # safe_name
+├── log.py                    # logging config
+├── log_view.py               # prints a log file, and the lines added to it later
+├── console.py                # full screen command line above a timeline of the newest run
+├── git.py                    # git bundle / checkout / cache helpers
 │
-├── runtime/                # task execution layer
-│   ├── case_runner.py      # prepares and runs one task, then starts the oracle
-│   ├── agent_runner.py     # prepares credentials and runs a shell harness
-│   ├── agents.py           # agent discovery and agent.toml validation
-│   ├── agent_support/      # entry script and output timestamper shared by all agents
-│   ├── oracle_runner.py    # in-process and subprocess oracle runners
-│   ├── backend.py          # Docker and local runtime backends
-│   ├── session.py          # RunSession: shared state for one task run
-│   ├── workspace.py        # temp workspace creation and cleanup
-│   ├── tasks.py            # task resolution, spec loading, task creation
-│   └── reporting.py        # output paths, report writing
+├── runtime/                  # task execution layer
+│   ├── case_runner.py        # prepares and runs one task, then starts the oracle
+│   ├── agent_runner.py       # prepares credentials and runs a shell harness
+│   ├── agents.py             # agent discovery and agent.toml validation
+│   ├── agent_support/        # entry script and output timestamper shared by all agents
+│   ├── monitors/             # monitors that record what the agent does during a run
+│   ├── oracle_runner.py      # in-process and subprocess oracle runners
+│   ├── backend.py            # Docker and local runtime backends
+│   ├── btrfs.py              # btrfs subvolumes and read-only snapshots
+│   ├── session.py            # RunSession: shared state for one task run
+│   ├── workspace.py          # temp workspace creation and cleanup
+│   ├── workspace_capture.py  # what the agent changed in the workspace and container
+│   ├── cases.py              # builds a task's run config from its case.toml
+│   └── reporting.py          # output paths, report writing
 │
-├── evaluator/              # oracle layer
-│   ├── loader.py           # load and validate case.toml → TaskManifest
+├── evaluator/                # oracle layer
+│   ├── loader.py             # load and validate case.toml → TaskManifest
+│   ├── registry.py           # workspace setup and the task registry
+│   ├── authoring/            # helpers that create and validate task bundles
 │   └── oracles/
-│       ├── discovery.py    # discovers concrete oracle classes in a task
-│       ├── execution.py    # instantiates + runs phases, produces OracleResult
-│       ├── case_base.py    # CaseOracleXxxBase classes with path helpers
-│       ├── env_setup_checks.py        # check classes for env setup
-│       ├── artifact_build_checks.py   # check classes for build
-│       ├── benchmark_prep_checks.py   # check classes for bench prep
-│       ├── experiment_runs_checks.py  # check classes for experiment runs
-│       ├── requirements_common.py     # shared check types
-│       └── utils.py                   # BaseCheck, CheckResult, OracleReport
+│       ├── discovery.py      # discovers concrete oracle classes in a task
+│       ├── execution.py      # instantiates + runs phases, produces OracleResult
+│       ├── bases.py          # CaseOracleXxxBase classes with path helpers
+│       ├── checks.py                  # check classes that task oracles use
+│       ├── oracle_checks_runtime.py   # local, active session, and Docker modes for checks
+│       ├── process.py                 # runs check commands and captures their output
+│       └── reporting.py               # BaseCheck, CheckResult, OracleReport, report logging
 │
-└── console/
-    └── dashboard.py        # Rich live display for benchmark runs
+├── trace_viewer/             # cupola trace export, follow, and serve
+│
+└── trajectory_audit/         # cupola audit-trace
 ```
 
 ## 5. Configuration
