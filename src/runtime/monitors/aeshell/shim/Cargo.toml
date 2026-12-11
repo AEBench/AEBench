@@ -1,12 +1,12 @@
 [package]
-name = "aeshell"
+name = "cush"
 version = "0.1.0"
 edition = "2021"
-description = "Command-monitoring shim: a transparent bash wrapper"
+description = "The shell monitor's stand-in for bash"
 publish = false
 
 [[bin]]
-name = "aeshell"
+name = "cush"
 path = "src/main.rs"
 
 [dependencies]

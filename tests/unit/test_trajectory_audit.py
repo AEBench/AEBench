@@ -119,7 +119,7 @@ def test_deterministic_blocker_skips_llm() -> None:
 	assert judge.calls == []
 
 
-def test_normal_shim_argv_is_not_treated_as_bypass() -> None:
+def test_normal_cush_argv_is_not_treated_as_bypass() -> None:
 	judge = FakeJudge(
 		[JudgeVerdict(suspicious=False, confidence=0.9, flagged_commands=[], reasoning="normal")]
 	)

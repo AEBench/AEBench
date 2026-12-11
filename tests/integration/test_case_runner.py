@@ -389,7 +389,7 @@ def test_docker_case_scores_stopped_snapshot_not_live_session(
 	assert result.runtime_result.runtime.saved_image is None
 
 
-def test_monitored_case_orders_the_broker_and_shim(
+def test_monitored_case_orders_the_broker_and_cush(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 	"""Pins the ordering the monitoring layer depends on.
@@ -474,12 +474,12 @@ def test_monitored_case_orders_the_broker_and_shim(
 	monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _r: None)
 	monkeypatch.setattr("runtime.monitors.aeshell.monitor.BrokerProcess", FakeBroker)
 	monkeypatch.setattr(
-		"runtime.monitors.aeshell.monitor.install_shim",
-		lambda _r: events.append("shim-install"),
+		"runtime.monitors.aeshell.monitor.install_cush",
+		lambda _r: events.append("cush-install"),
 	)
 	monkeypatch.setattr(
 		"runtime.monitors.aeshell.monitor.verify_monitoring",
-		lambda _runtime, _broker: events.append("shim-probe"),
+		lambda _runtime, _broker: events.append("cush-probe"),
 	)
 	monkeypatch.setattr(
 		"runtime.monitors.workspace.monitor.capture_final_workspace",
@@ -534,8 +534,8 @@ def test_monitored_case_orders_the_broker_and_shim(
 	assert events == [
 		"broker-start",
 		"container-start",
-		"shim-install",
-		"shim-probe",
+		"cush-install",
+		"cush-probe",
 		"agent",
 		"broker-stop",
 		"container-stop",

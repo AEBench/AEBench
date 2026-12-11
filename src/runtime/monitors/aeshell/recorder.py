@@ -43,7 +43,7 @@ TRACE_META_BASENAME = "trace_meta.json"
 # the real shell has to appear in the agent's environment: the agent sees the
 # same environment as an unmonitored run, and `env -i bash` is still monitored.
 RUNTIME_SOCKET_DIR = "/run/cmd"
-SHIM_IMAGE_PATH = "/usr/lib/shell-wrapper/shell"
+CUSH_PATH = "/usr/lib/shell-wrapper/shell"
 REAL_SHELL_PATH = "/usr/lib/shell-wrapper/bash.real"
 
 # sun_path is 108 bytes including the terminator, and a longer path is
@@ -66,34 +66,34 @@ _SOCKET_BACKLOG = 128
 # The broker takes the final workdir snapshot after SIGTERM; a snapshot under
 # heavy writes can take a while, and one that never finishes ends in SIGKILL.
 _BROKER_STOP_TIMEOUT_SECONDS = 330.0
-_SHIM_INSTALL_TIMEOUT_SECONDS = 60.0
+_CUSH_INSTALL_TIMEOUT_SECONDS = 60.0
 _PROBE_TIMEOUT_SECONDS = 30.0
 _PROBE_RECORD_TIMEOUT_SECONDS = 10.0
 
 # install shim onto /bin/bash
-_INSTALL_SHIM = (
-	f'shim="{SHIM_IMAGE_PATH}"; real="{REAL_SHELL_PATH}"; '
-	'if [ ! -x "$shim" ]; then '
-	'echo "aeshell is missing from the image; rebuild the agent image" >&2; exit 2; fi; '
+_INSTALL_CUSH = (
+	f'cush="{CUSH_PATH}"; real="{REAL_SHELL_PATH}"; '
+	'if [ ! -x "$cush" ]; then '
+	'echo "cush is missing from the image; rebuild the agent image" >&2; exit 2; fi; '
 	"target=$(readlink -f /bin/bash); "
 	'if [ -z "$target" ]; then echo "cannot resolve /bin/bash" >&2; exit 3; fi; '
 	'mkdir -p "$(dirname "$real")"; '
 	'if [ ! -e "$real" ]; then cp -p "$target" "$real"; fi; '
-	'cp -p "$shim" "$target.new"; '
+	'cp -p "$cush" "$target.new"; '
 	'chmod 0755 "$target.new"; '
 	'mv -f "$target.new" "$target"'
 )
 
 
-def install_shim(runtime: BenchRuntime) -> None:
+def install_cush(runtime: BenchRuntime) -> None:
 	"""Put the shim in place of /bin/bash, preserving the real shell beside it."""
 	result = runtime.run_process(
-		["sh", "-e", "-c", _INSTALL_SHIM],
-		timeout=_SHIM_INSTALL_TIMEOUT_SECONDS,
+		["sh", "-e", "-c", _INSTALL_CUSH],
+		timeout=_CUSH_INSTALL_TIMEOUT_SECONDS,
 	)
 	if result.returncode != 0:
 		detail = (result.stderr or result.stdout).strip()
-		raise RuntimeError(f"failed to install the command shim: {detail or result.returncode}")
+		raise RuntimeError(f"failed to install cush: {detail or result.returncode}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,7 +324,7 @@ def verify_monitoring(runtime: BenchRuntime, broker: BrokerProcess) -> None:
 			return
 		time.sleep(0.05)
 	raise RuntimeError(
-		"the shim ran but never reached the command broker; the socket mount or its "
+		"cush ran but never reached the command broker; the socket mount or its "
 		f"permissions are wrong: {_broker_log_tail(broker.trace_dir)}"
 	)
 

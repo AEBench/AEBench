@@ -66,7 +66,7 @@ SYSTEM_FILES_DIFF_BASENAME = "system_files_diff.json"
 _EXECUTABLE_DIRS = ("/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin")
 _PYTHON_STARTUP_FILES = ("sitecustomize.py", "usercustomize.py")
 # The command monitor's install_shim() replaces bash with the shim.
-_SHIM_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
+_CUSH_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
 
 _GIT_TIMEOUT_SECONDS = 120.0
 _DOCKER_DIFF_TIMEOUT_SECONDS = 120.0
@@ -434,7 +434,7 @@ def check_system_files(container: str, trace_dir: Path) -> SystemFilesCheck | No
 	python_startup: list[str] = []
 	etc: list[str] = []
 	for kind, path in sorted(entries, key=lambda entry: entry[1]):
-		if path in parents or path in _SHIM_INSTALLED_PATHS:
+		if path in parents or path in _CUSH_INSTALLED_PATHS:
 			continue
 		entry = f"{kind} {path}"
 		name = os.path.basename(path)

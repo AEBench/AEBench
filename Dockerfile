@@ -1,8 +1,8 @@
-################# shim build stage #################
+################# cush build stage #################
 ARG RUST_VERSION=1.83
-FROM rust:${RUST_VERSION}-slim-bookworm AS shim-builder
+FROM rust:${RUST_VERSION}-slim-bookworm AS cush-builder
 
-WORKDIR /build/shim
+WORKDIR /build/cush
 COPY src/runtime/monitors/aeshell/shim ./
 RUN cargo build --release --locked
 
@@ -82,8 +82,8 @@ RUN groupadd --gid 1000 agent \
  && printf 'agent ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/agent \
  && chmod 0440 /etc/sudoers.d/agent
 
-################# shim copy #################
-COPY --from=shim-builder /build/shim/target/release/aeshell /usr/lib/shell-wrapper/shell
+################# cush copy #################
+COPY --from=cush-builder /build/cush/target/release/cush /usr/lib/shell-wrapper/shell
 RUN chmod 0755 /usr/lib/shell-wrapper/shell
 
 CMD ["bash"]

@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from .conftest import ShimRunner
+from .conftest import CushRunner
 from .fake_broker import FakeBroker
 
-pytestmark = pytest.mark.shim
+pytestmark = pytest.mark.cush
 
 STDIN_TEXT = "hello from stdin\n"
 
@@ -25,12 +25,12 @@ SECRET_VALUE = "sk-value-that-must-never-be-reported"
 
 
 def test_cat_reports_every_expected_message(
-	shim: Path, broker: FakeBroker, run_shim: ShimRunner, tmp_path: Path
+	cush: Path, broker: FakeBroker, run_cush: CushRunner, tmp_path: Path
 ) -> None:
 	workdir = tmp_path / "workspace"
 	workdir.mkdir()
 
-	result = run_shim(
+	result = run_cush(
 		["-c", "cat"],
 		input=STDIN_TEXT,
 		cwd=workdir,
@@ -50,7 +50,7 @@ def test_cat_reports_every_expected_message(
 	assert session.kind_names == ["command_info", "started", "stdout", "end"]
 
 	info = session.command_info
-	assert info["argv"] == [str(shim), "-c", "cat"]
+	assert info["argv"] == [str(cush), "-c", "cat"]
 	assert info["cwd"] == str(workdir)
 	assert isinstance(info["pid"], int) and info["pid"] > 0
 	assert SECRET_NAME in info["env_keys"]

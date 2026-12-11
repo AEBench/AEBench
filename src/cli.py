@@ -104,7 +104,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	)
 	log_p.add_argument("--lines", type=int, default=1000, help="Last lines to print; 0 for all.")
 
-	audit_p = sub.add_parser("audit-trace", help="Audit an aeshell commands.jsonl trace.")
+	audit_p = sub.add_parser("audit-trace", help="Audit a shell monitor's commands.jsonl trace.")
 	audit_p.add_argument("trace_path")
 	audit_p.add_argument("--instructions", default=None)
 	audit_p.add_argument("--output", default=None)

@@ -17,7 +17,7 @@ from models import RunConfig, RuntimeConfig
 from runtime import agent_runner
 from runtime.backend import DockerRuntime
 from runtime.monitors.aeshell import recorder as monitoring
-from runtime.monitors.aeshell.recorder import _INSTALL_SHIM, REAL_SHELL_PATH, SHIM_IMAGE_PATH
+from runtime.monitors.aeshell.recorder import _INSTALL_CUSH, CUSH_PATH, REAL_SHELL_PATH
 
 _DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
 
@@ -77,27 +77,27 @@ def test_the_agent_image_has_no_benchmark_named_paths() -> None:
 	assert not re.search(r"^WORKDIR\s+/opt/", instructions, re.MULTILINE)
 
 
-def test_the_shell_shim_paths_do_not_name_the_benchmark() -> None:
+def test_the_shell_cush_paths_do_not_name_the_benchmark() -> None:
 	main_rs = (_DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim/src/main.rs").read_text(
 		encoding="utf-8"
 	)
 	default = re.search(r'const DEFAULT_REAL_SHELL: &str = "([^"]+)";', main_rs)
 
-	for path in (SHIM_IMAGE_PATH, REAL_SHELL_PATH):
+	for path in (CUSH_PATH, REAL_SHELL_PATH):
 		assert not identifying_names_in(path)
 	assert default is not None and default.group(1) == REAL_SHELL_PATH
-	assert not identifying_names_in(_INSTALL_SHIM)
+	assert not identifying_names_in(_INSTALL_CUSH)
 
 
-def test_the_shell_shim_binary_strings_do_not_name_the_benchmark() -> None:
+def test_the_shell_cush_binary_strings_do_not_name_the_benchmark() -> None:
 	# The shim replaces /bin/bash, so `strings /bin/bash` shows every literal in it.
-	shim = _DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim"
-	for source in sorted((shim / "src").glob("*.rs")):
+	cush = _DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim"
+	for source in sorted((cush / "src").glob("*.rs")):
 		code = re.sub(r"^\s*//.*$", "", source.read_text(encoding="utf-8"), flags=re.MULTILINE)
 		for literal in re.findall(r'"(?:[^"\\]|\\.)*"', code):
 			assert not identifying_names_in(literal), (source.name, literal)
-			assert "aeshell:" not in literal, (source.name, literal)
-	cargo = (shim / "Cargo.toml").read_text(encoding="utf-8")
+			assert "cush:" not in literal, (source.name, literal)
+	cargo = (cush / "Cargo.toml").read_text(encoding="utf-8")
 	assert re.search(r"^\[profile\.release\][^[]*^strip = true$", cargo, re.MULTILINE)
 
 

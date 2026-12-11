@@ -16,17 +16,17 @@ from models import WorkdirSnapshotsInfo
 from runtime.agent_runner import TOOL_HOOK_SETTINGS
 from runtime.agents import AgentConfig, AgentDefinition, ToolHookFormat
 from runtime.monitors.aeshell import broker as broker_script
-from runtime.monitors.aeshell import monitor as aeshell_monitor
+from runtime.monitors.aeshell import monitor as shell_monitor
 from runtime.monitors.aeshell import recorder
 from runtime.monitors.aeshell.recorder import (
 	BROKER_SCRIPT,
+	CUSH_PATH,
 	MAX_SOCKET_PATH_BYTES,
 	PROBE_SENTINEL,
 	REAL_SHELL_PATH,
-	SHIM_IMAGE_PATH,
 	BrokerProcess,
 	WorkdirSnapshotTarget,
-	install_shim,
+	install_cush,
 	verify_monitoring,
 )
 
@@ -64,33 +64,33 @@ class FakeRuntime:
 		return subprocess.CompletedProcess(cmd, self.returncode, self.stdout, self.stderr)
 
 
-def test_install_shim_preserves_the_real_shell_and_renames_into_place() -> None:
+def test_install_cush_preserves_the_real_shell_and_renames_into_place() -> None:
 	runtime = FakeRuntime()
-	install_shim(runtime)  # type: ignore[arg-type]
+	install_cush(runtime)  # type: ignore[arg-type]
 
 	(command,) = runtime.commands
 	assert command[:3] == ["sh", "-e", "-c"]
 	script = command[3]
-	assert SHIM_IMAGE_PATH in script
+	assert CUSH_PATH in script
 	assert REAL_SHELL_PATH in script
 	# rename(2) rather than writing onto the live binary, which fails ETXTBSY.
 	assert 'mv -f "$target.new" "$target"' in script
-	assert 'cp -p "$shim" "$target"' not in script
+	assert 'cp -p "$cush" "$target"' not in script
 	# The real shell is captured once, so a re-install cannot overwrite it with
 	# the shim and leave nothing to fall back to.
 	assert 'if [ ! -e "$real" ]; then cp -p "$target" "$real"; fi' in script
 
 
-def test_install_shim_reports_a_missing_shim_rather_than_continuing() -> None:
-	runtime = FakeRuntime(returncode=2, stderr="aeshell is missing from the image")
+def test_install_cush_reports_a_missing_cush_rather_than_continuing() -> None:
+	runtime = FakeRuntime(returncode=2, stderr="cush is missing from the image")
 
 	with pytest.raises(RuntimeError) as excinfo:
-		install_shim(runtime)  # type: ignore[arg-type]
+		install_cush(runtime)  # type: ignore[arg-type]
 
-	assert "install the command shim" in str(excinfo.value)
+	assert "install cush" in str(excinfo.value)
 	# The script's own message reaches the caller, which is what makes the
 	# failure diagnosable without a dedicated exception type.
-	assert "aeshell is missing from the image" in str(excinfo.value)
+	assert "cush is missing from the image" in str(excinfo.value)
 
 
 def test_socket_path_beyond_sun_path_is_rejected_before_binding(tmp_path: Path) -> None:
@@ -207,7 +207,7 @@ def test_verify_probes_as_the_agent_user(tmp_path: Path) -> None:
 	]
 
 
-def test_verify_fails_when_the_shim_never_reaches_the_broker(
+def test_verify_fails_when_the_cush_never_reaches_the_broker(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 	monkeypatch.setattr(recorder, "_PROBE_RECORD_TIMEOUT_SECONDS", 0.2)
@@ -236,7 +236,7 @@ def test_command_count_is_zero_before_the_broker_writes_anything(tmp_path: Path)
 	assert broker.command_count() == 0
 
 
-def test_the_aeshell_monitor_ships_from_the_monitors_package() -> None:
+def test_the_shell_monitor_ships_from_the_monitors_package() -> None:
 	# The runner starts the broker from the installed package, and the agent
 	# image builds the shim from the crate beside it.
 	root = Path(__file__).resolve().parents[2]
@@ -249,7 +249,7 @@ def test_the_aeshell_monitor_ships_from_the_monitors_package() -> None:
 	assert (aeshell / "shim" / "Cargo.toml").is_file()
 	assert (aeshell / "shim" / "src" / "main.rs").is_file()
 	dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
-	builder = dockerfile.split(" AS shim-builder", 1)[1].split("\nFROM ", 1)[0]
+	builder = dockerfile.split(" AS cush-builder", 1)[1].split("\nFROM ", 1)[0]
 	assert "COPY src/runtime/monitors/aeshell/shim ./" in builder
 	assert not (root / "src" / "runtime" / "monitoring.py").exists()
 
@@ -321,18 +321,16 @@ class _FakeBroker:
 		)
 
 
-def _aeshell(
+def _shell_monitor(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, snapshots: bool = False
-) -> tuple[aeshell_monitor.AeshellMonitor, FakeRuntime]:
+) -> tuple[shell_monitor.ShellMonitor, FakeRuntime]:
 	runtime = FakeRuntime()
-	monkeypatch.setattr(aeshell_monitor, "BrokerProcess", _FakeBroker)
+	monkeypatch.setattr(shell_monitor, "BrokerProcess", _FakeBroker)
+	monkeypatch.setattr(shell_monitor, "install_cush", lambda _r: runtime.commands.append(["cush"]))
 	monkeypatch.setattr(
-		aeshell_monitor, "install_shim", lambda _r: runtime.commands.append(["shim"])
+		shell_monitor, "verify_monitoring", lambda _r, _b: runtime.commands.append(["probe"])
 	)
-	monkeypatch.setattr(
-		aeshell_monitor, "verify_monitoring", lambda _r, _b: runtime.commands.append(["probe"])
-	)
-	monitor = aeshell_monitor.AeshellMonitor(
+	monitor = shell_monitor.ShellMonitor(
 		trace_dir=tmp_path / "trace" / "t0ken",
 		workspace=tmp_path / "workspace",
 		socket_root=tmp_path / "sockets",
@@ -351,10 +349,10 @@ def _aeshell(
 	return monitor, runtime
 
 
-def test_the_aeshell_monitor_binds_the_broker_then_swaps_and_probes_the_shell(
+def test_the_shell_monitor_binds_the_broker_then_swaps_and_probes_the_shell(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monitor, runtime = _aeshell(tmp_path, monkeypatch)
+	monitor, runtime = _shell_monitor(tmp_path, monkeypatch)
 	broker = monitor.broker
 
 	setup = monitor.prepare()
@@ -365,7 +363,7 @@ def test_the_aeshell_monitor_binds_the_broker_then_swaps_and_probes_the_shell(
 	assert setup.tool_hooks_mount is None and setup.tool_hook_settings is None
 	monitor.start(runtime)
 	monitor.verify(runtime)
-	assert runtime.commands == [["shim"], ["probe"]]
+	assert runtime.commands == [["cush"], ["probe"]]
 
 	assert monitor.stop() == []
 	monitor.abort()
@@ -377,10 +375,10 @@ def test_the_aeshell_monitor_binds_the_broker_then_swaps_and_probes_the_shell(
 	assert monitor.trace_path == broker.trace_path
 
 
-def test_the_aeshell_monitor_installs_the_snapshot_hook_and_takes_snapshot_zero(
+def test_the_shell_monitor_installs_the_snapshot_hook_and_takes_snapshot_zero(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monitor, runtime = _aeshell(tmp_path, monkeypatch, snapshots=True)
+	monitor, runtime = _shell_monitor(tmp_path, monkeypatch, snapshots=True)
 
 	setup = monitor.prepare()
 	assert setup.tool_hooks_mount == (tmp_path / "tool-hooks", "/run/agent-hooks")
@@ -389,7 +387,7 @@ def test_the_aeshell_monitor_installs_the_snapshot_hook_and_takes_snapshot_zero(
 	monitor.start(runtime)
 	monitor.verify(runtime)
 	# Snapshot 0, after the probe proved the broker reachable.
-	assert runtime.commands == [["shim"], ["probe"]]
+	assert runtime.commands == [["cush"], ["probe"]]
 	assert monitor.broker.calls == ["start", "snapshot:initial"]
 
 	# Snapshots fail closed, so a failed one is the run's error.
@@ -402,10 +400,10 @@ def test_the_aeshell_monitor_installs_the_snapshot_hook_and_takes_snapshot_zero(
 	assert info is not None and info.workdir_snapshots is not None
 
 
-def test_the_aeshell_monitor_warns_when_the_broker_fails_to_stop_after_the_agent(
+def test_the_shell_monitor_warns_when_the_broker_fails_to_stop_after_the_agent(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monitor, _runtime = _aeshell(tmp_path, monkeypatch)
+	monitor, _runtime = _shell_monitor(tmp_path, monkeypatch)
 	monitor.prepare()
 	monitor.broker.stop_raises = True
 
@@ -416,7 +414,7 @@ def test_the_aeshell_monitor_warns_when_the_broker_fails_to_stop_after_the_agent
 def test_an_aborted_run_stops_the_broker_once_and_raises_its_failure(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monitor, _runtime = _aeshell(tmp_path, monkeypatch)
+	monitor, _runtime = _shell_monitor(tmp_path, monkeypatch)
 	monitor.prepare()
 	monitor.broker.stop_raises = True
 

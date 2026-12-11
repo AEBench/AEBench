@@ -18,8 +18,8 @@ import pytest
 from .fake_broker import FakeBroker
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SHIM_DIR = _REPO_ROOT / "src" / "runtime" / "monitors" / "aeshell" / "shim"
-_BINARY = _SHIM_DIR / "target" / "release" / "aeshell"
+_CUSH_DIR = _REPO_ROOT / "src" / "runtime" / "monitors" / "aeshell" / "shim"
+_BINARY = _CUSH_DIR / "target" / "release" / "cush"
 
 #: The shell the shim execs. Recorded so a test can tell it apart from argv[0].
 REAL_SHELL = "/bin/bash"
@@ -42,7 +42,7 @@ def _clean_path() -> str:
 	return os.pathsep.join(entries)
 
 
-class ShimRunner(Protocol):
+class CushRunner(Protocol):
 	"""Runs the shim once and returns the completed process."""
 
 	def __call__(
@@ -59,8 +59,8 @@ class ShimRunner(Protocol):
 		...
 
 
-@pytest.fixture(scope="session", name="shim")
-def _shim() -> Path:
+@pytest.fixture(scope="session", name="cush")
+def _cush() -> Path:
 	"""Builds the shim once per session and returns the binary."""
 	path = _clean_path()
 	cargo = shutil.which("cargo", path=path)
@@ -71,7 +71,7 @@ def _shim() -> Path:
 
 	build = subprocess.run(
 		[cargo, "build", "--release"],
-		cwd=_SHIM_DIR,
+		cwd=_CUSH_DIR,
 		capture_output=True,
 		text=True,
 		env={**os.environ, "PATH": path},
@@ -90,8 +90,8 @@ def _broker(tmp_path: Path) -> Iterator[FakeBroker]:
 		yield broker
 
 
-@pytest.fixture(name="run_shim")
-def _run_shim(shim: Path, broker: FakeBroker) -> ShimRunner:
+@pytest.fixture(name="run_cush")
+def _run_cush(cush: Path, broker: FakeBroker) -> CushRunner:
 	"""Returns a helper that runs the shim against the test's broker.
 
 	The environment is built from scratch rather than inherited, so a test only
@@ -121,7 +121,7 @@ def _run_shim(shim: Path, broker: FakeBroker) -> ShimRunner:
 			child_env["SHELL_WRAPPER_SOCKET"] = str(socket_path)
 
 		return subprocess.run(
-			[str(shim), *args],
+			[str(cush), *args],
 			input=input,
 			capture_output=True,
 			text=True,

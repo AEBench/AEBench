@@ -19,7 +19,7 @@ import pytest
 
 from models import RunConfig, RuntimeConfig, RuntimeMode
 from runtime.backend import DockerRuntime
-from runtime.monitors.aeshell.recorder import BrokerProcess, install_shim, verify_monitoring
+from runtime.monitors.aeshell.recorder import BrokerProcess, install_cush, verify_monitoring
 
 _IMAGE = "agent-env:latest"
 
@@ -101,7 +101,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 		assert before.returncode == 0 and before.stdout.strip()
 		assert broker.command_count() == 0
 
-		install_shim(runtime)  # type: ignore[arg-type]
+		install_cush(runtime)  # type: ignore[arg-type]
 		verify_monitoring(runtime, broker)  # type: ignore[arg-type]
 
 		probe = _records(broker)
@@ -148,7 +148,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 		broker.stop()
 
 
-def test_the_shim_runs_unmonitored_with_no_socket_at_all(tmp_path: Path) -> None:
+def test_the_cush_runs_unmonitored_with_no_socket_at_all(tmp_path: Path) -> None:
 	"""Fail-open is the shim's core promise, and it is why the shell is never restored.
 
 	The container started from the committed snapshot -- the one the oracle
@@ -187,7 +187,7 @@ def test_the_shim_runs_unmonitored_with_no_socket_at_all(tmp_path: Path) -> None
 
 	try:
 		runtime.prepare(session)  # type: ignore[arg-type]
-		install_shim(runtime)  # type: ignore[arg-type]
+		install_cush(runtime)  # type: ignore[arg-type]
 
 		assert runtime.run_process(["sh", "-c", "! test -e /run/cmd"]).returncode == 0
 

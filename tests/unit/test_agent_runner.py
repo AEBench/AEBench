@@ -610,7 +610,7 @@ def test_docker_run_mounts_the_tool_hooks_read_only(tmp_path: Path) -> None:
 	assert f"{support_dir}:/run/agent" in command
 
 
-def test_agent_shell_command_can_bypass_the_shim() -> None:
+def test_agent_shell_command_can_bypass_the_cush() -> None:
 	"""Under monitoring the harness runs on the preserved real bash.
 
 	Its outer shell carries the agent's whole transcript through a pipe, and the

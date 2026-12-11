@@ -221,7 +221,7 @@ class FakeBroker:
 			while len(self._sessions) <= index:
 				if not self._condition.wait(timeout=deadline):
 					raise AssertionError(
-						f"the shim opened {len(self._sessions)} connection(s); "
+						f"cush opened {len(self._sessions)} connection(s); "
 						f"expected at least {index + 1}"
 					)
 			session = self._sessions[index]

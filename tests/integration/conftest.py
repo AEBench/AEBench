@@ -12,13 +12,13 @@ _SRC_STR = str(_SRC)
 
 _FAKEBIN = Path(__file__).resolve().parent / ".fakebin"
 _FAKEBIN.mkdir(exist_ok=True)
-_SHIMS = {
+_FAKE_TOOLS = {
 	"rustc": "rustc 1.83.0\n",
 	"cargo": "cargo 1.83.0\n",
 	"node": "v20.0.0\n",
 	"make": "GNU Make 4.4\n",
 }
-for name, output in _SHIMS.items():
+for name, output in _FAKE_TOOLS.items():
 	path = _FAKEBIN / name
 	if not path.exists():
 		path.write_text(

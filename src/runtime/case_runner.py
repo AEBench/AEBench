@@ -55,7 +55,7 @@ from .agent_runner import (
 from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secrets
 from .backend import BenchRuntime, get_runtime
 from .cases import task_from_case
-from .monitors.aeshell.monitor import AeshellMonitor
+from .monitors.aeshell.monitor import ShellMonitor
 from .monitors.aeshell.recorder import WorkdirSnapshotTarget
 from .monitors.base import AgentSetup, Monitor
 from .monitors.ebpf.monitor import FileEventsMonitor
@@ -594,7 +594,7 @@ class _CaseRunner:
 			self.case.id, root=self.case_runs_root, run_token=secrets.token_hex(4)
 		)
 		self.monitor_dir = trace_dir
-		commands = AeshellMonitor(
+		commands = ShellMonitor(
 			trace_dir=trace_dir,
 			workspace=cast(Path, self.workspace),
 			socket_root=self._monitor_socket_root(),

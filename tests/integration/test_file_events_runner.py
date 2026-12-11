@@ -139,13 +139,13 @@ class _Fakes:
 		monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _r: None)
 		monkeypatch.setattr("runtime.monitors.aeshell.monitor.BrokerProcess", FakeBroker)
 		monkeypatch.setattr("runtime.monitors.ebpf.monitor.FileEventsRecorder", FakeRecorder)
-		monkeypatch.setattr("runtime.monitors.aeshell.monitor.install_shim", lambda _r: None)
+		monkeypatch.setattr("runtime.monitors.aeshell.monitor.install_cush", lambda _r: None)
 		monkeypatch.setattr(
 			"runtime.monitors.workspace.monitor.check_system_files", lambda *_a: None
 		)
 		monkeypatch.setattr(
 			"runtime.monitors.aeshell.monitor.verify_monitoring",
-			lambda _runtime, _broker: events.append("shim-probe"),
+			lambda _runtime, _broker: events.append("cush-probe"),
 		)
 		monkeypatch.setattr("runtime.case_runner.DirectOracleRunner", StubOracleRunner)
 		self.agent(monkeypatch)
@@ -187,7 +187,7 @@ def test_a_monitored_run_records_file_events_by_default(
 	assert result.status == CaseStatus.SUCCESS
 	# Started on the agent's container once it exists, before the probe shell runs.
 	assert fakes.before("container-start", "recorder-start:c0ffee")
-	assert fakes.before("recorder-start:c0ffee", "shim-probe")
+	assert fakes.before("recorder-start:c0ffee", "cush-probe")
 	# Stopped, then summarized from its own raw file; never linked to commands.jsonl.
 	assert fakes.before("recorder-stop", "recorder-summary")
 	assert fakes.before("recorder-summary", "container-stop")
@@ -231,7 +231,7 @@ def test_the_recorder_is_stopped_when_setup_fails(
 	fakes = _Fakes(monkeypatch)
 
 	def broken_probe(_runtime: Any, _broker: Any) -> None:
-		raise RuntimeError("the shim never reached the broker")
+		raise RuntimeError("cush never reached the broker")
 
 	monkeypatch.setattr("runtime.monitors.aeshell.monitor.verify_monitoring", broken_probe)
 
