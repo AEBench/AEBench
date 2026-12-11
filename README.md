@@ -1,7 +1,7 @@
 # Cupola
 
 <p align="center">
-<a href="#1-overview">Overview</a> | <a href="#2-requirements">Requirements</a> | <a href="#3-getting-started">Getting started</a> | <a href="#4-running-example-reproducing-gaia">Running example</a> | <a href="#5-choosing-and-running-other-cases">Other tasks</a> | <a href="#6-adding-a-new-case">Adding a task</a> | <a href="#7-development">Development</a> | <a href="#8-known-issues">Known issues</a>
+<a href="#1-overview">Overview</a> | <a href="#2-requirements">Requirements</a> | <a href="#3-getting-started">Getting started</a> | <a href="#4-running-example-reproducing-gaia">Running example</a> | <a href="#5-choosing-and-running-other-tasks">Other tasks</a> | <a href="#6-adding-a-new-task">Adding a task</a> | <a href="#7-development">Development</a> | <a href="#8-known-issues">Known issues</a>
 </p>
 
 ## 1. Overview
@@ -23,7 +23,7 @@ Each benchmark task is a *task*. A task represents a paper's artifact at a parti
 
 A score of 4/4 indicates all derived checks passed successfully and results are likely reproduced, while 0/4 means that no phase passed.
 
-Users who want to run a task should start with "[Requirements](README.md#2-requirements)" and "[Getting Started](README.md#3-getting-started)", then follow the "[Running example](README.md#4-running-example-reproducing-gaia)". Users who want to add a task or an agent should see "[Adding a new task](README.md#6-adding-a-new-case)" and "[Agents](README.md#24-agents)". Users who want to change Cupola itself should see "[Development](README.md#7-development)".
+Users who want to run a task should start with "[Requirements](README.md#2-requirements)" and "[Getting Started](README.md#3-getting-started)", then follow the "[Running example](README.md#4-running-example-reproducing-gaia)". Users who want to add a task or an agent should see "[Adding a new task](README.md#6-adding-a-new-task)" and "[Agents](README.md#24-agents)". Users who want to change Cupola itself should see "[Development](README.md#7-development)".
 
 ## 2. Requirements
 
@@ -50,7 +50,7 @@ The Docker image also builds for arm64, but we have not tested Cupola on arm64 m
 Cupola itself is lightweight, but many artifacts need hours of CPU time, a lot of memory, and tens of GB of disk space. The Docker image that agents run in is about 9 GB on its own, and every run leaves files behind (see "[Disk usage](README.md#82-disk-usage)"). Individual tasks may need more; users should check the artifact's own instructions before running a task.
 
 > [!NOTE]
-> Agents run with broad permissions inside their container, and some tasks give them control of the host (see "[Choosing and running other tasks](README.md#5-choosing-and-running-other-cases)"). We recommend running Cupola on a disposable machine, such as a cloud instance, rather than on a personal workstation.
+> Agents run with broad permissions inside their container, and some tasks give them control of the host (see "[Choosing and running other tasks](README.md#5-choosing-and-running-other-tasks)"). We recommend running Cupola on a disposable machine, such as a cloud instance, rather than on a personal workstation.
 
 ### 2.4 Agents
 
@@ -211,7 +211,7 @@ The generated files are templates. Users then need to fill in the upstream metad
 
 ## 7. Development
 
-This section is for users who want to change Cupola itself, for example to fix a bug in the runtime, support a new kind of oracle check, or change how runs are recorded. Adding a task or an agent does not require changing Cupola's code (see "[Adding a new task](README.md#6-adding-a-new-case)" and "[Agents](README.md#24-agents)").
+This section is for users who want to change Cupola itself, for example to fix a bug in the runtime, support a new kind of oracle check, or change how runs are recorded. Adding a task or an agent does not require changing Cupola's code (see "[Adding a new task](README.md#6-adding-a-new-task)" and "[Agents](README.md#24-agents)").
 
 ### 7.1 Code layout
 
