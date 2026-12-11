@@ -95,7 +95,7 @@ AEBench/
   ├── src/              # the Cupola command-line tool and runtime
   └── tests/
 ```
-The `tasks` directory contains the benchmark itself, while the `agents` directory holds the scripts that start each supported agent.
+The `cases` directory contains the benchmark itself, while the `agents` directory holds the scripts that start each supported agent.
 
 2. Install the Python dependencies with [`uv`](https://docs.astral.sh/uv/):
 ```bash

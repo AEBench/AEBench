@@ -70,7 +70,7 @@ PYTHONPATH=src uv run python -m pytest tests/unit/
 
 | File | What it covers |
 |---|---|
-| `test_discovery.py` | finding oracle classes by inheritance, priority ordering, error tasks |
+| `test_discovery.py` | finding oracle classes by inheritance, priority ordering, error cases |
 | `test_requirements.py` | `CheckResult` factory methods; `PathCheck` and `VersionCheck` pass/fail |
 | `test_scoring.py` | `run_phases` score accumulation, FAIL_FAST vs CONTINUE, exception capture |
 | `test_loader.py` | `load_case_spec`: valid bundle loading, field parsing, missing-file errors |
