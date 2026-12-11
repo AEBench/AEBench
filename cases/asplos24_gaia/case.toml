@@ -29,9 +29,9 @@ profile = "artifact-eval-v1"
 expected_score = 4
 placeholder = false
 
-# GAIA is pure Python with no compiled artifact and no custom image. All four
-# phases run in the default `task` target (the committed agent container), where
-# both the pip-installed deps and the produced results/ live.
+# GAIA is pure Python, with no compiled artifact and no custom image. All four phases run in the
+# default task target, the committed agent container, which holds the dependencies installed with
+# pip and the results/ folder.
 [oracle.phase_targets]
 env_setup = "task"
 artifact_build = "task"

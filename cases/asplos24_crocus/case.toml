@@ -36,15 +36,15 @@ profile = "artifact-eval-v1"
 expected_score = 4
 placeholder = false
 
-# The agent-built image; benchmark_prep/artifact_build checks run inside it, with
-# runtime paths resolved against the veri_engine working dir.
+# The image the agent built. The benchmark_prep and artifact_build checks run inside it, with
+# runtime paths resolved against the veri_engine working directory.
 [oracle.targets.crocus]
 type = "docker_image"
 image = "crocus"
 working_dir = "/root/wasmtime/cranelift/isle/veri/veri_engine"
 
-# env_setup inspects the host and workspace; experiment_runs reads the
-# agent-saved outputs from the workspace. Both use the built-in "local" target.
+# env_setup inspects the host and the workspace, and experiment_runs reads the outputs the agent
+# saved in the workspace. Both use the built-in local target.
 [oracle.phase_targets]
 env_setup = "local"
 artifact_build = "crocus"

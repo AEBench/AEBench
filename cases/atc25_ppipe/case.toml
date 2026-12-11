@@ -33,8 +33,8 @@ phases = ["env_setup", "artifact_build", "benchmark_prep", "experiment_runs"]
 score_mode = "phase_count"
 placeholder = false
 
-# All phases run in the default `task` target (the committed agent container),
-# where the agent installed the environment and produced the results.
+# All phases run in the default task target, the committed agent container, where the agent
+# installed the environment and produced the results.
 [oracle.phase_targets]
 env_setup = "task"
 artifact_build = "task"
