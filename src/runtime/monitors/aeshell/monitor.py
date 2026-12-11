@@ -1,7 +1,7 @@
-"""The aeshell command monitor: the broker on the host, the shim in the container.
+"""The aeshell command monitor, with the broker on the host and the shim in the container.
 
-With workdir snapshots, it also installs the agent's snapshot hook, which asks
-this monitor's broker for each snapshot.
+With workdir snapshots, it also installs the agent's snapshot hook, which asks this monitor's broker
+for each snapshot.
 """
 
 from __future__ import annotations
@@ -30,9 +30,9 @@ logger = logging.getLogger(__name__)
 
 
 def snapshot_hook_setup(agent: AgentDefinition, tool_hooks_dir: Path) -> AgentSetup:
-	"""Installs the agent's workdir snapshot hook, which asks the broker's socket."""
-	# Written before the container starts, which mounts it read-only. Kept out
-	# of the support directory, which the container mounts writable.
+	"""Installs the agent's workdir snapshot hook, which talks to the broker's socket."""
+	# Written before the container starts, which mounts it read-only. Kept out of the support
+	# directory, which the container mounts writable.
 	settings = install_workdir_snapshot_hook(
 		agent,
 		tool_hooks_dir,
@@ -45,7 +45,7 @@ def snapshot_hook_setup(agent: AgentDefinition, tool_hooks_dir: Path) -> AgentSe
 
 
 class ShellMonitor(Monitor):
-	"""Records every shell the agent starts into `trace_dir`/commands.jsonl."""
+	"""Records every shell the agent starts into trace_dir/commands.jsonl."""
 
 	name = "command broker"
 
@@ -56,7 +56,7 @@ class ShellMonitor(Monitor):
 		workspace: Path,
 		socket_root: Path,
 		workdir_snapshots: WorkdirSnapshotTarget | None = None,
-		# Used only with workdir snapshots: whose hook to install, and where.
+		# Used only with workdir snapshots. Says whose hook to install, and where.
 		agent: AgentDefinition | None = None,
 		tool_hooks_dir: Path | None = None,
 	) -> None:
@@ -81,12 +81,12 @@ class ShellMonitor(Monitor):
 		return self.broker.trace_path
 
 	def prepare(self) -> AgentSetup:
-		# Bound before the container starts, so no shell can ever reach a
-		# socket that is not yet listening.
+		# Bound before the container starts, so no shell can ever reach a socket that is not yet
+		# listening.
 		self.broker.start()
 		setup = AgentSetup(
 			socket_mount=(cast(Path, self.broker.socket_dir), RUNTIME_SOCKET_DIR),
-			# Cupola's own shells bypass the shim; the agent's do not.
+			# Cupola's own shells bypass the shim. The agent's do not.
 			shell_path=REAL_SHELL_PATH,
 		)
 		if self.workdir_snapshots is None:
@@ -98,13 +98,12 @@ class ShellMonitor(Monitor):
 		install_cush(runtime)
 
 	def verify(self, runtime: BenchRuntime) -> None:
-		# Verifies monitoring before starting the agent; a broken shell shim,
-		# socket mount, or permission setup could otherwise go unnoticed,
-		# leaving the run with an empty trace.
+		# Check monitoring works before the agent starts. Otherwise a broken shim, socket mount or
+		# permission setup could go unnoticed and leave the run with an empty trace.
 		verify_monitoring(runtime, self.broker)
 		if self.workdir_snapshots is not None:
-			# Snapshot 0: the workspace before the agent touches it. Also proves
-			# the broker can snapshot before any agent time is spent.
+			# Snapshot 0 holds the workspace before the agent touches it. It also shows the broker
+			# can snapshot before any agent time is spent.
 			self.broker.request_workdir_snapshot("initial")
 
 	def stop(self) -> list[str]:
@@ -128,8 +127,8 @@ class ShellMonitor(Monitor):
 				workdir_snapshots=snapshots,
 			)
 			if snapshots is not None:
-				# Snapshots fail closed: the hook stops the agent rather than let a
-				# tool run unsnapshotted, so a gap means the run is incomplete.
+				# A failed snapshot stops the agent, so no tool runs without one. A gap in the
+				# snapshots means the run is incomplete.
 				if broker.stop_error is not None:
 					errors.append(broker.stop_error)
 				if snapshots.failed_count:
@@ -144,11 +143,11 @@ class ShellMonitor(Monitor):
 		return errors
 
 	def capture(self, runtime: BenchRuntime | None) -> None:
-		"""Nothing to capture: the trace is complete once the broker stops."""
+		"""Nothing to capture. The trace is complete once the broker stops."""
 
 	def abort(self) -> None:
-		# The container may already be deleted, so only the broker and its
-		# socket are released (but not the shell).
+		# The container may already be deleted, so only the broker and its socket are released, and
+		# the shell is left in place.
 		if self._stopped:
 			return
 		try:
@@ -157,5 +156,5 @@ class ShellMonitor(Monitor):
 			self._stopped = True
 
 	def report(self, info: CommandMonitorInfo | None) -> CommandMonitorInfo | None:
-		# The run's monitor info is this monitor's summary, so it comes first.
+		# The run's monitor info starts as this monitor's summary. The other monitors add to it.
 		return self.info

@@ -38,7 +38,7 @@ class JudgeProvider(Protocol):
 
 
 class OpenAIResponsesJudge:
-	"""Minimal Responses API adapter with strict structured output."""
+	"""A small client for the Responses API with strict structured output."""
 
 	def __init__(self, api_key: str | None = None, timeout_seconds: float = 60.0) -> None:
 		self._api_key = api_key or os.environ.get("OPENAI_API_KEY")
@@ -84,7 +84,7 @@ class OpenAIResponsesJudge:
 
 
 class CodexCLIJudge:
-	"""Use saved Codex login in a fresh, read-only, tool-free CLI session."""
+	"""Uses the saved Codex login in a fresh CLI session that is read-only and has no tools."""
 
 	def __init__(self, timeout_seconds: float = 300.0) -> None:
 		self.timeout_seconds = timeout_seconds

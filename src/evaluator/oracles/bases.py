@@ -53,10 +53,10 @@ from .reporting import (
 
 
 class _OraclePhaseBase(abc.ABC):
-	"""Defines the common lifecycle for an oracle phase.
+	"""Defines the common lifecycle of an oracle phase.
 
-	Subclasses provide checks through ``requirements()``. The base class
-	evaluates those checks and generates an evaluation report.
+	Subclasses provide checks through requirements. The base class evaluates those checks and builds
+	an evaluation report.
 	"""
 
 	phase_label: OraclePhaseName
@@ -70,8 +70,8 @@ class _OraclePhaseBase(abc.ABC):
 		"""Initializes an oracle phase.
 
 		Args:
-			context: Paths and runtime state for the oracle invocation.
-			logger: Logger used for check results and diagnostics.
+			context: Paths and runtime state for the oracle run.
+			logger: Receives check results and diagnostics.
 		"""
 		self._context = context
 		self._logger = logger
@@ -117,7 +117,7 @@ class _OraclePhaseBase(abc.ABC):
 		"""Evaluates and logs this phase.
 
 		Args:
-			verbose: Whether to include successful checks in the log.
+			verbose: Also log the checks that pass.
 
 		Returns:
 			True when all required checks pass.
@@ -132,7 +132,7 @@ class _OraclePhaseBase(abc.ABC):
 
 
 class _CaseOracleBase(_OraclePhaseBase):
-	"""Provides normalized case paths and target-aware check helpers."""
+	"""Provides normalized task paths and target-aware check helpers."""
 
 	def __init__(
 		self,
@@ -140,23 +140,23 @@ class _CaseOracleBase(_OraclePhaseBase):
 		context: OracleInput,
 		logger: logging.Logger,
 	) -> None:
-		"""Initializes shared state for a case oracle phase.
+		"""Initializes shared state for a task's oracle phase.
 
 		Args:
-			context: Paths and runtime state for the oracle invocation.
-			logger: Logger used for check results and diagnostics.
+			context: Paths and runtime state for the oracle run.
+			logger: Receives check results and diagnostics.
 
 		Raises:
-			RuntimeError: If the runtime registry has not been initialized.
-			TypeError: If the phase class does not use ``OraclePhaseName``.
+			RuntimeError: If the runtime registry is not initialized.
+			TypeError: If the phase class does not use OraclePhaseName.
 		"""
 		super().__init__(
 			context=context,
 			logger=logger,
 		)
 
-		# Normalize host paths once. strict=False permits paths for outputs
-		# and build products that do not exist yet
+		# Normalize host paths once. strict=False allows paths for outputs and build products that
+		# do not exist yet.
 		self._case_dir = Path(context.case_dir).expanduser().resolve(strict=False)
 		self._artifact_dir = Path(context.artifact_dir).expanduser().resolve(strict=False)
 		self._workspace_dir = Path(context.workspace_dir).expanduser().resolve(strict=False)
@@ -184,10 +184,10 @@ class _CaseOracleBase(_OraclePhaseBase):
 		self,
 		target: str | None = None,
 	) -> RuntimeCheckExecutor:
-		"""Return the phase-default executor, or the named target executor.
+		"""Returns the phase's default executor, or the named target's executor.
 
-		``None`` selects the target configured for this phase. An unknown named
-		target raises ``KeyError`` through the runtime registry.
+		None selects the target configured for this phase. An unknown target name raises KeyError
+		from the runtime registry.
 		"""
 
 		registry = self._runtime_registry
@@ -199,11 +199,11 @@ class _CaseOracleBase(_OraclePhaseBase):
 
 	@property
 	def executor(self) -> RuntimeCheckExecutor:
-		"""Returns the phase-default runtime executor."""
+		"""Returns the phase's default runtime executor."""
 		return self.executor_for()
 
 	def _check_for_target(self, check: BaseCheck, target: str | None) -> BaseCheck:
-		"""Uses the phase executor unless a check explicitly names a target."""
+		"""Uses the phase executor unless a check names a target."""
 		if target is None:
 			return check
 		return Check(
@@ -213,7 +213,7 @@ class _CaseOracleBase(_OraclePhaseBase):
 		)
 
 	def case_path(self, *parts: str | Path) -> Path:
-		"""Returns a host path relative to the case directory."""
+		"""Returns a host path relative to the task directory."""
 		return self._case_dir.joinpath(*parts) if parts else self._case_dir
 
 	def artifact_path(self, *parts: str | Path) -> Path:
@@ -238,8 +238,8 @@ class _CaseOracleBase(_OraclePhaseBase):
 	) -> RuntimePath:
 		"""Returns a path native to the target executing an operation.
 
-		Relative paths are resolved against the selected target's runtime
-		working directory. Absolute paths remain absolute in that target.
+		Relative paths are resolved against the selected target's runtime working directory.
+		Absolute paths remain absolute in that target.
 		"""
 		return RuntimePath.from_parts(*parts)
 
@@ -462,7 +462,7 @@ class CaseOracleExperimentRunsBase(_CaseOracleBase):
 
 	phase_label = OraclePhaseName.EXPERIMENT_RUNS
 
-	# Expose common similarity comparison helpers for raw data series
+	# Common similarity helpers for raw data series.
 	similarity = staticmethod(compute_similarity)
 	elementwise_equal = staticmethod(elementwise_equal)
 	elementwise_similarity_scores = staticmethod(elementwise_similarity_scores)

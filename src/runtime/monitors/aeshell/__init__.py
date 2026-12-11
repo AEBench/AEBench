@@ -1,1 +1,1 @@
-"""The aeshell monitor: a bash stand-in that reports every shell to a host-side broker."""
+"""The aeshell monitor, a bash stand-in that reports every shell to a broker on the host."""

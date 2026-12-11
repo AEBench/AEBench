@@ -1,4 +1,4 @@
-"""Validate the structure of a Cupola case bundle."""
+"""Validates the structure of a Cupola task bundle."""
 
 from __future__ import annotations
 

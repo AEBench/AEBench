@@ -1,8 +1,7 @@
-"""Host side of command monitoring: install the shim, run the broker.
+"""Host side of command monitoring, which installs the shim and runs the broker.
 
-Two things are done here:
-1. `aeshell` stands in for /bin/bash inside the agent container
-2. The broker in `broker.py` run here as a child process on a per-run socket.
+aeshell stands in for /bin/bash inside the agent container. The broker in broker.py runs here as a
+child process on a per-run socket.
 """
 
 from __future__ import annotations
@@ -31,30 +30,30 @@ logger = logging.getLogger(__name__)
 
 BROKER_SCRIPT = Path(__file__).with_name("broker.py")
 
-# broker.py owns a trace's on-disk layout; these mirror its LOG_BASENAME,
-# STREAMS_DIRNAME and the basename of its default socket.
+# broker.py owns a trace's layout on disk. These mirror its LOG_BASENAME, STREAMS_DIRNAME and the
+# basename of its default socket.
 COMMAND_TRACE_BASENAME = "commands.jsonl"
 COMMAND_SOCKET_BASENAME = "command.sock"
 BROKER_LOG_BASENAME = "broker.log"
-# Describes the command trace; written here when the broker starts.
+# Describes the command trace. Written here when the broker starts.
 TRACE_META_BASENAME = "trace_meta.json"
 
-# Compiled into the shim (see shim/src/main.rs), so neither the socket path nor
-# the real shell has to appear in the agent's environment: the agent sees the
-# same environment as an unmonitored run, and `env -i bash` is still monitored.
+# Compiled into the shim in shim/src/main.rs, so neither the socket path nor the real shell appears
+# in the agent's environment. The agent sees the same environment as an unmonitored run, and env -i
+# bash is still monitored.
 RUNTIME_SOCKET_DIR = "/run/cmd"
 CUSH_PATH = "/usr/lib/shell-wrapper/shell"
 REAL_SHELL_PATH = "/usr/lib/shell-wrapper/bash.real"
 
-# sun_path is 108 bytes including the terminator, and a longer path is
-# truncated rather than rejected, so it is checked before binding.
+# sun_path is 108 bytes including the terminator, and a longer path is silently truncated, so the
+# length is checked before binding.
 MAX_SOCKET_PATH_BYTES = 107
 
 PROBE_SENTINEL = "SHELL_CHECK_OK"
 
-# Workdir snapshots (`case monitor --workdir-snapshots`). The frame types and the
-# index basename mirror broker.py's WORKDIR_SNAPSHOT, WORKDIR_SNAPSHOT_DONE and
-# WORKDIR_SNAPSHOTS_BASENAME; EXIT_FINAL_SNAPSHOT_FAILED mirrors its exit status.
+# Workdir snapshots, from task monitor --workdir-snapshots. The message types and the index basename
+# mirror WORKDIR_SNAPSHOT, WORKDIR_SNAPSHOT_DONE and WORKDIR_SNAPSHOTS_BASENAME in broker.py.
+# EXIT_FINAL_SNAPSHOT_FAILED mirrors its exit status.
 WORKDIR_SNAPSHOT_FRAME = 6
 WORKDIR_SNAPSHOT_DONE_FRAME = 7
 WORKDIR_SNAPSHOTS_BASENAME = "workdir_snapshots.jsonl"
@@ -63,14 +62,14 @@ _FRAME_HEADER = struct.Struct(">IB")
 _SNAPSHOT_REQUEST_TIMEOUT_SECONDS = 300.0
 
 _SOCKET_BACKLOG = 128
-# The broker takes the final workdir snapshot after SIGTERM; a snapshot under
-# heavy writes can take a while, and one that never finishes ends in SIGKILL.
+# The broker takes the final workdir snapshot after SIGTERM. A snapshot under heavy writes can take
+# a while, and one that never finishes ends in SIGKILL.
 _BROKER_STOP_TIMEOUT_SECONDS = 330.0
 _CUSH_INSTALL_TIMEOUT_SECONDS = 60.0
 _PROBE_TIMEOUT_SECONDS = 30.0
 _PROBE_RECORD_TIMEOUT_SECONDS = 10.0
 
-# install shim onto /bin/bash
+# Install the shim over /bin/bash.
 _INSTALL_CUSH = (
 	f'cush="{CUSH_PATH}"; real="{REAL_SHELL_PATH}"; '
 	'if [ ! -x "$cush" ]; then '
@@ -86,7 +85,7 @@ _INSTALL_CUSH = (
 
 
 def install_cush(runtime: BenchRuntime) -> None:
-	"""Put the shim in place of /bin/bash, preserving the real shell beside it."""
+	"""Puts the shim in place of /bin/bash and keeps the real shell beside it."""
 	result = runtime.run_process(
 		["sh", "-e", "-c", _INSTALL_CUSH],
 		timeout=_CUSH_INSTALL_TIMEOUT_SECONDS,
@@ -98,9 +97,9 @@ def install_cush(runtime: BenchRuntime) -> None:
 
 @dataclass(frozen=True, slots=True)
 class WorkdirSnapshotTarget:
-	"""What the broker snapshots, and where to: both on the same btrfs filesystem."""
+	"""What the broker snapshots, and where to. Both are on the same btrfs filesystem."""
 
-	# The subvolume holding the workspace (the workspace may be a directory inside it).
+	# The subvolume holding the workspace. The workspace may be a directory inside it.
 	subvolume: Path
 	snapshot_dir: Path
 
@@ -122,7 +121,7 @@ class BrokerProcess:
 		self.socket_dir: Path | None = None
 		self._socket_root = socket_root
 		self._process: subprocess.Popen[bytes] | None = None
-		# Why the last stop() did not end cleanly (e.g. the final snapshot failed).
+		# Why the last stop did not end cleanly, such as a failed final snapshot.
 		self.stop_error: str | None = None
 
 	@property
@@ -142,12 +141,12 @@ class BrokerProcess:
 			raise RuntimeError("the command broker is already running")
 
 		self.trace_dir.mkdir(parents=True, exist_ok=True)
-		# Save a list of tracked files before actually starting the container.
+		# Save the list of tracked files before the container starts.
 		write_tracked_files(self.workspace_dir, self.trace_dir)
 		write_trace_meta(self.trace_dir)
 		self._socket_root.mkdir(parents=True, exist_ok=True)
-		# Traversable so the container's agent can reach the socket, but not
-		# listable, and the generated name is unguessable.
+		# Traversable so the agent in the container can reach the socket, but not listable, and the
+		# generated name cannot be guessed.
 		self.socket_dir = Path(tempfile.mkdtemp(prefix="mon-", dir=str(self._socket_root)))
 		try:
 			self.socket_dir.chmod(0o711)
@@ -163,12 +162,11 @@ class BrokerProcess:
 			with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
 				listener.bind(str(socket_path))
 				listener.listen(_SOCKET_BACKLOG)
-				# bind() applies the umask, so the socket lands at 0755 and connect(2)
-				# needs write permission. The container's agent is uid 1000 and the
-				# host invoker generally is not.
+				# bind applies the umask, so the socket lands at 0755, and connect needs write
+				# permission. The container's agent is uid 1000 and the host user generally is not.
 				os.chmod(socket_path, 0o666)
 
-				# The child keeps its own dup of the log, so the parent's copy closes
+				# The child keeps its own copy of the log descriptor, so the parent's copy closes
 				# with the block.
 				command = [
 					sys.executable,
@@ -201,7 +199,7 @@ class BrokerProcess:
 		logger.info("command broker listening on %s", socket_path)
 
 	def _end_records(self) -> Iterator[dict[str, object]]:
-		"""Each command's end record; start records and unreadable lines are skipped."""
+		"""Each command's end record. Start records and unreadable lines are skipped."""
 		try:
 			with self.trace_path.open("r", encoding="utf-8") as handle:
 				for line in handle:
@@ -242,10 +240,10 @@ class BrokerProcess:
 		return reply
 
 	def stop(self) -> None:
-		"""Stop the broker and remove its socket directory. Idempotent.
+		"""Stops the broker and removes its socket directory. Safe to call more than once.
 
-		SIGTERM first: a snapshotting broker takes its final snapshot before it
-		exits. One that does not exit in time is killed, and stop_error says so.
+		It sends SIGTERM first, so a snapshotting broker takes its final snapshot before it exits.
+		One that does not exit in time is killed, and stop_error says so.
 		"""
 		process, self._process = self._process, None
 		if process is not None:
@@ -273,7 +271,7 @@ class BrokerProcess:
 			shutil.rmtree(socket_dir, ignore_errors=True)
 
 	def workdir_snapshots_info(self) -> WorkdirSnapshotsInfo | None:
-		"""Summarizes the snapshot index; None unless this broker took snapshots."""
+		"""Summarizes the snapshot index. Returns None unless this broker took snapshots."""
 		target = self.workdir_snapshots
 		if target is None:
 			return None
@@ -305,11 +303,10 @@ def _recv_exactly(client: socket.socket, size: int) -> bytes:
 
 
 def verify_monitoring(runtime: BenchRuntime, broker: BrokerProcess) -> None:
-	"""Run one shell in the container and check it reached the broker."""
+	"""Runs one shell in the container and checks it reached the broker."""
 	before = broker.command_count()
-	# Deliberately the unprivileged agent, not root: root satisfies any
-	# permission bits, so a root probe would pass against a socket the agent
-	# cannot open and the run would go unmonitored.
+	# Runs as the unprivileged agent on purpose. Root passes any permission check, so a root probe
+	# would pass against a socket the agent cannot open, and the run would go unmonitored.
 	result = runtime.run_process(
 		["runuser", "--user", "agent", "--", "/bin/bash", "-c", f"echo {PROBE_SENTINEL}"],
 		timeout=_PROBE_TIMEOUT_SECONDS,
@@ -338,7 +335,7 @@ def _broker_log_tail(trace_dir: Path) -> str:
 
 
 def write_trace_meta(trace_dir: Path) -> Path:
-	"""Record the run token the trace is keyed by, and that it holds start records."""
+	"""Records the run token the trace is keyed by, and that the trace holds start records."""
 	target = trace_dir / TRACE_META_BASENAME
 	target.write_text(
 		json.dumps(

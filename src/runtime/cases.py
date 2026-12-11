@@ -1,4 +1,4 @@
-"""Translate a Cupola case into a runtime task."""
+"""Turn a task's manifest into the RunConfig that runs it."""
 
 from __future__ import annotations
 

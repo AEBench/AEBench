@@ -143,8 +143,8 @@ class DockerRuntime:
 			session.host_command_socket_dir is not None
 			and session.runtime_command_socket_dir is not None
 		):
-			# Read-only: connect(2) is unaffected by a read-only bind, but unlinking
-			# the socket is, and the agent runs with sudo.
+			# Mounted read-only because the agent runs with sudo. A read-only bind still lets it
+			# connect to the socket but not unlink it.
 			cmd.extend(
 				[
 					"-v",
@@ -152,8 +152,8 @@ class DockerRuntime:
 				]
 			)
 		if session.host_tool_hooks_dir is not None and session.runtime_tool_hooks_dir is not None:
-			# Read-only, so the agent cannot edit or remove its own tool hook, even with
-			# sudo: the container lacks CAP_SYS_ADMIN, so it cannot remount it.
+			# Read-only, so the agent cannot edit or remove its own tool hook, even with sudo. The
+			# container lacks CAP_SYS_ADMIN, so it cannot remount it.
 			cmd.extend(["-v", f"{session.host_tool_hooks_dir}:{session.runtime_tool_hooks_dir}:ro"])
 		if session.run_spec.artifact_requirements.docker:
 			cmd.extend(["-v", "/var/run/docker.sock:/var/run/docker.sock"])
@@ -176,8 +176,8 @@ class DockerRuntime:
 		self.container_removed = False
 		self.container_stopped = False
 		self.saved_image = None
-		# An agent with the host Docker socket sees this name, so it names neither the
-		# benchmark nor the case.
+		# An agent with the host Docker socket sees this name, so it names neither the benchmark nor
+		# the task.
 		self.container_name = f"run-{uuid.uuid4().hex[:12]}"
 
 		cmd = self._docker_run_command(session)
@@ -300,7 +300,7 @@ class DockerRuntime:
 
 		# Visible to agents with the host Docker socket, like the container name.
 		tag = f"run-snapshots:{uuid.uuid4().hex[:12]}"
-		# Cleared only on success: a timeout raises out of subprocess.run below.
+		# Cleared only on success, since a timeout raises out of subprocess.run below.
 		self.snapshot_failed = True
 		result = subprocess.run(
 			["docker", "commit", self.container_id, tag],
@@ -326,9 +326,9 @@ class DockerRuntime:
 		return tag
 
 	def _copy_workspace_into(self, tag: str, session: RunSession) -> None:
-		# docker commit leaves out bind mounts, so copy the workspace into a container
-		# created without one and commit it over the same tag. The oracle mounts the host
-		# workspace over this copy, so what it sees is unchanged.
+		# docker commit leaves out bind mounts, so copy the workspace into a container created
+		# without one and commit it over the same tag. The oracle mounts the host workspace over
+		# this copy, so what it sees is unchanged.
 		timeout = session.run_spec.runtime.snapshot_timeout_seconds
 
 		def docker(*args: str) -> str:
@@ -386,8 +386,8 @@ class DockerRuntime:
 	def cleanup(self, session: RunSession) -> None:
 		target = self.container_id or self.container_name
 		if self.snapshot_failed and self.container_id is not None:
-			# Nothing else holds the environment the agent built, so keep the container
-			# for the commit to be retried.
+			# Nothing else holds the environment the agent built, so keep the container for the
+			# commit to be retried.
 			logger.warning("keeping container %s after the failed snapshot", self.container_id)
 		elif target:
 			if self.container_id is not None:

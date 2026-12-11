@@ -1,4 +1,4 @@
-"""Case bundle loading and validation."""
+"""Loads and validates task bundles."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ class CaseBundleError(ValueError):
 
 
 def load_case_spec(case_dir: Path) -> TaskManifest:
-	"""Load and validate a case bundle."""
+	"""Loads and validates a task bundle."""
 	case_root = case_dir.expanduser().resolve()
 	manifest_path = case_root / CASE_MANIFEST_FILENAME
 	artifact_root = case_root / ARTIFACT_DIRNAME

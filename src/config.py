@@ -28,7 +28,7 @@ class Config:
 	preserve_failed_workspace: bool
 	log_level: LogLevel
 	log_renderer: LogRenderer
-	# Where `case monitor --workdir-snapshots` creates workspace subvolumes; must be on btrfs.
+	# Where task monitor --workdir-snapshots creates workspace subvolumes. Must be on btrfs.
 	btrfs_workspace_root: Path | None = None
 
 
@@ -38,12 +38,12 @@ class AppState:
 	settings: Config
 
 
-# Variables named for the framework before its rename to Cupola; they are never read.
+# Variables named for the framework before its rename to Cupola. They are never read.
 _OLD_PREFIX, _PREFIX = "AEBENCH_", "CUPOLA_"
 
 
 def old_variable_warnings(environ: Mapping[str, str]) -> list[str]:
-	"""One warning per old variable that is set, naming the variable to set instead."""
+	"""One warning per old variable that is set, naming the new variable to set."""
 	return [
 		f"{name} is ignored since the rename to Cupola;"
 		f" set {_PREFIX}{name.removeprefix(_OLD_PREFIX)} instead."

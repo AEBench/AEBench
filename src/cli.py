@@ -118,7 +118,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def _add_unavailable(
 	sub: argparse._SubParsersAction[argparse.ArgumentParser], name: str, help: str, label: str
 ) -> None:
-	# declares no args; cli_main lets any extras through to the message
+	# Declares no arguments. cli_main lets any extra arguments through to the message.
 	parser = sub.add_parser(name, help=f"{help} (unavailable)")
 	parser.set_defaults(unavailable=f"{label} is unavailable in this checkout")
 
@@ -168,8 +168,8 @@ def _add_oracle_options(parser: argparse.ArgumentParser) -> None:
 def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 	"""Adds flags that only apply to a monitored run.
 
-	Kept out of _add_run_options, which is shared with the subcommands that do
-	not support monitoring.
+	Kept out of _add_run_options, which is shared with the subcommands that do not support
+	monitoring.
 	"""
 	parser.add_argument(
 		"--socket-dir",
@@ -203,7 +203,7 @@ def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 
 def cli_main(argv: list[str] | None = None) -> int:
 	parser = _build_parser()
-	# parse_known_args: unavailable commands take any args, the rest stay strict
+	# parse_known_args lets unavailable commands take any arguments. The other commands stay strict.
 	args, extras = parser.parse_known_args(argv)
 	for warning in old_variable_warnings(os.environ):
 		print(f"warning: {warning}", file=sys.stderr)
@@ -550,8 +550,8 @@ def _audit_trace(args: argparse.Namespace) -> int:
 		print(f"Audit report: {output_path}")
 	else:
 		print(serialized)
-	# Review and blocked are triage states, not command failures. Automation can
-	# inspect the rigid JSON status without conflating it with benchmark scoring.
+	# Review and blocked are triage states, so the command still returns 0. Scripts read the status
+	# from the JSON.
 	return 0
 
 

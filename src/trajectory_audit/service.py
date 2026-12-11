@@ -21,7 +21,7 @@ ESCALATE_MIN_CONFIDENCE = 0.80
 
 
 class AuditService:
-	"""Post-run audit pipeline; never changes deterministic benchmark scoring."""
+	"""Runs the audit after the run, and never changes the deterministic benchmark score."""
 
 	def __init__(
 		self,
