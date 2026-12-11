@@ -7,6 +7,9 @@
     "bundles_subdir": "cases"
   },
   "cases": {
+    "asplos25_chassis": {
+      "path": "cases/asplos25_chassis"
+    },
     "asplos24_crocus": {
       "path": "cases/asplos24_crocus"
     },
