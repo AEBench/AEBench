@@ -1,6 +1,6 @@
-"""Host side of command monitoring, which installs the shim and runs the broker.
+"""Host side of command monitoring, which installs the shell monitor and runs the broker.
 
-aeshell stands in for /bin/bash inside the agent container. The broker in broker.py runs here as a
+cush stands in for /bin/bash inside the agent container. The broker in broker.py runs here as a
 child process on a per-run socket.
 """
 
@@ -38,7 +38,8 @@ BROKER_LOG_BASENAME = "broker.log"
 # Describes the command trace. Written here when the broker starts.
 TRACE_META_BASENAME = "trace_meta.json"
 
-# Compiled into the shim in shim/src/main.rs, so neither the socket path nor the real shell appears
+# Compiled into the shell monitor in shell monitor/src/main.rs, so neither the socket path nor the
+# real shell appears
 # in the agent's environment. The agent sees the same environment as an unmonitored run, and env -i
 # bash is still monitored.
 RUNTIME_SOCKET_DIR = "/run/cmd"
@@ -69,7 +70,7 @@ _CUSH_INSTALL_TIMEOUT_SECONDS = 60.0
 _PROBE_TIMEOUT_SECONDS = 30.0
 _PROBE_RECORD_TIMEOUT_SECONDS = 10.0
 
-# Install the shim over /bin/bash.
+# Install the shell monitor over /bin/bash.
 _INSTALL_CUSH = (
 	f'cush="{CUSH_PATH}"; real="{REAL_SHELL_PATH}"; '
 	'if [ ! -x "$cush" ]; then '
@@ -85,7 +86,7 @@ _INSTALL_CUSH = (
 
 
 def install_cush(runtime: BenchRuntime) -> None:
-	"""Puts the shim in place of /bin/bash and keeps the real shell beside it."""
+	"""Puts the shell monitor in place of /bin/bash and keeps the real shell beside it."""
 	result = runtime.run_process(
 		["sh", "-e", "-c", _INSTALL_CUSH],
 		timeout=_CUSH_INSTALL_TIMEOUT_SECONDS,

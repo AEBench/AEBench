@@ -28,7 +28,7 @@ class FileEffects(BaseModel):
 
 
 class TraceCommand(BaseModel):
-	"""Normalized metadata for one aeshell command.
+	"""Normalized metadata for one command the shell monitor recorded.
 
 	This model leaves out raw stdout and stderr on purpose.
 	"""

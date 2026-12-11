@@ -25,7 +25,7 @@ from trace_viewer.exporter import redact_secrets
 logger = logging.getLogger(__name__)
 
 # The artifact's files as they were before the agent ran, and how they compare afterwards. Both live
-# in the trace directory, which is never mounted into the agent's container. The aeshell broker
+# in the trace directory, which is never mounted into the agent's container. The command broker
 # mirrors TRACKED_FILES_BASENAME.
 TRACKED_FILES_BASENAME = "tracked_files.json"
 TRACKED_FILES_DIFF_BASENAME = "tracked_files_diff.json"
@@ -65,7 +65,7 @@ _ARCHIVE_TIMEOUT_SECONDS = 1800.0
 SYSTEM_FILES_DIFF_BASENAME = "system_files_diff.json"
 _EXECUTABLE_DIRS = ("/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin")
 _PYTHON_STARTUP_FILES = ("sitecustomize.py", "usercustomize.py")
-# The command monitor's install_shim replaces bash with the shim.
+# The command monitor's install_cush replaces bash with the shell monitor.
 _CUSH_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
 
 _GIT_TIMEOUT_SECONDS = 120.0

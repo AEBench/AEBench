@@ -1,4 +1,4 @@
-"""The aeshell command monitor, with the broker on the host and the shim in the container.
+"""The shell monitor, with the broker on the host and the shell monitor in the container.
 
 With workdir snapshots, it also installs the agent's snapshot hook, which asks this monitor's broker
 for each snapshot.
@@ -86,7 +86,7 @@ class ShellMonitor(Monitor):
 		self.broker.start()
 		setup = AgentSetup(
 			socket_mount=(cast(Path, self.broker.socket_dir), RUNTIME_SOCKET_DIR),
-			# Cupola's own shells bypass the shim. The agent's do not.
+			# Cupola's own shells bypass the shell monitor. The agent's do not.
 			shell_path=REAL_SHELL_PATH,
 		)
 		if self.workdir_snapshots is None:
@@ -98,7 +98,8 @@ class ShellMonitor(Monitor):
 		install_cush(runtime)
 
 	def verify(self, runtime: BenchRuntime) -> None:
-		# Check monitoring works before the agent starts. Otherwise a broken shim, socket mount or
+		# Check monitoring works before the agent starts. Otherwise a broken shell monitor, socket
+		# mount or
 		# permission setup could go unnoticed and leave the run with an empty trace.
 		verify_monitoring(runtime, self.broker)
 		if self.workdir_snapshots is not None:

@@ -90,7 +90,7 @@ def test_the_shell_cush_paths_do_not_name_the_benchmark() -> None:
 
 
 def test_the_shell_cush_binary_strings_do_not_name_the_benchmark() -> None:
-	# The shim replaces /bin/bash, so strings /bin/bash shows every literal in it.
+	# The shell monitor replaces /bin/bash, so strings /bin/bash shows every literal in it.
 	cush = _DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim"
 	for source in sorted((cush / "src").glob("*.rs")):
 		code = re.sub(r"^\s*//.*$", "", source.read_text(encoding="utf-8"), flags=re.MULTILINE)

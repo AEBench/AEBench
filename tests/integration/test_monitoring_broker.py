@@ -1,6 +1,7 @@
 """The broker supervisor driving the real broker.py over a unix socket.
 
-No Docker and no Rust binary. A Python client speaks the shim's wire protocol, so this tests the
+No Docker and no Rust binary. A Python client speaks the shell monitor's wire protocol, so this
+tests the
 supervisor and the broker exactly as a run would.
 """
 
@@ -54,7 +55,7 @@ def _run_one_command(
 	stdout: bytes = b"hello\n",
 	end: dict[str, object] | None = None,
 ) -> dict[str, object]:
-	"""Plays one command through the protocol the way the shim does.
+	"""Plays one command through the protocol the way the shell monitor does.
 
 	Returns:
 		The decision the broker sent.
@@ -120,7 +121,8 @@ def test_the_socket_is_reachable_by_a_different_user(broker: BrokerProcess) -> N
 	generally is not.
 
 	asyncio binds under the umask, so without an explicit chmod the socket lands at 0755 and every
-	connect(2) fails with EACCES. The shim then fails open and the run finishes with an empty trace
+	connect(2) fails with EACCES. The shell monitor then fails open and the run finishes with an
+	empty trace
 	and no error anywhere, so the test checks this mode directly.
 	"""
 	socket_path = broker.socket_path
@@ -142,7 +144,8 @@ def test_a_dead_broker_refuses_connections_instead_of_hanging(
 	"""A dead broker refuses connections and does not stall.
 
 	While any live process holds the listening socket, a broker that has died still accepts into the
-	backlog. connect(2) succeeds and the shim then waits forever for a decision that never comes,
+	backlog. connect(2) succeeds and the shell monitor then waits forever for a decision that never
+	comes,
 	because it sets no receive timeout. A hung agent is worse than a lost trace.
 
 	This catches the supervisor keeping the listener on the instance. It does not catch dropping the
@@ -502,7 +505,7 @@ def test_an_orphaned_cush_keeps_its_own_command(broker: BrokerProcess) -> None:
 	detached = _record_for(broker, detached_argv)
 	assert inner["parent_command_id"] == detached["command_id"]
 	assert inner["depth"] == 2
-	# The detached shim stays the launch's own orphan, linked to its command.
+	# The detached shell monitor stays the launch's own orphan, linked to its command.
 	(orphan,) = _record_for(broker, launch_argv)["orphans"]
 	assert orphan == {**orphans[0], "command_id": detached["command_id"]}
 
@@ -817,7 +820,7 @@ def test_trace_meta_is_written_at_start(broker: BrokerProcess) -> None:
 
 
 def _start_command(socket_path: Path, argv: list[str]) -> socket.socket:
-	"""Opens a command and sends its started message, as the shim does after the spawn."""
+	"""Opens a command and sends its started message, as the shell monitor does after the spawn."""
 	client = _open_command(
 		socket_path,
 		{

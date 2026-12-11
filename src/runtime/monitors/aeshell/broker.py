@@ -37,7 +37,7 @@ SNAPSHOT_BUDGET_SECONDS = 2.0  # Snapshot time limit, never fails the command
 MAX_HASH_BYTES = 64 * 1024 * 1024  # Larger changed files get a null hash
 HASH_BUDGET_SECONDS = 2.0
 _HASH_CHUNK_BYTES = 1024 * 1024
-SUBREAPER = True  # Shims adopt and report leftover processes
+SUBREAPER = True  # Shell monitors adopt and report leftover processes
 SHUTDOWN_GRACE_SECONDS = 5.0  # On SIGTERM, time an ended command gets to snapshot
 
 COMMAND_INFO = 0
@@ -56,7 +56,7 @@ EXIT_FINAL_SNAPSHOT_FAILED = 3
 
 
 async def read_buffer(reader: asyncio.StreamReader, size: int) -> bytes | None:
-	"""Reads exactly size bytes from a shim's stream socket."""
+	"""Reads exactly size bytes from a shell monitor's stream socket."""
 	try:
 		return await reader.readexactly(size)
 	except asyncio.IncompleteReadError as exc:
@@ -67,7 +67,7 @@ async def read_buffer(reader: asyncio.StreamReader, size: int) -> bytes | None:
 
 
 async def read_frame(reader: asyncio.StreamReader) -> Frame | None:
-	"""Reads one complete message from a shim's socket."""
+	"""Reads one complete message from a shell monitor's socket."""
 	header = await read_buffer(reader, 5)
 
 	if header is None:
@@ -588,7 +588,7 @@ class ProcessTree:
 		"""Records that a process belongs to a command and returns its owner."""
 		if pid is None or start_ticks is None:
 			return None
-		# An orphan that is itself a shim keeps its own command.
+		# An orphan that is itself a shell monitor keeps its own command.
 		if kind == "orphan":
 			return self.owners.setdefault((pid, start_ticks), (command_id, kind))
 		self.owners[(pid, start_ticks)] = (command_id, kind)
@@ -599,7 +599,7 @@ class ProcessTree:
 		command_id = str(record["command_id"])
 		self.open.add(command_id)
 		if not isinstance(ancestry, list):
-			# An older shim sends no ancestry, so the links are unknown.
+			# An older shell monitor sends no ancestry, so the links are unknown.
 			record.update(
 				parent_command_id=None, root_command_id=None, depth=None, parent_link=None
 			)
@@ -636,7 +636,8 @@ class WorkdirSnapshotter:
 	"""Takes btrfs snapshots of the workspace subvolume, one at a time, in request order.
 
 	A single-worker executor runs the requests in the order submitted, so snapshots are numbered in
-	the order they are taken, while the event loop keeps serving the shim's connections. Each
+	the order they are taken, while the event loop keeps serving the shell monitor's connections.
+	Each
 	snapshot is added to the index before its requester gets an answer.
 	"""
 
@@ -931,12 +932,12 @@ async def process_connection(
 			json.dumps(decision).encode("utf-8"),
 		)
 
-		# Read the command's output until the shim reports the end or disconnects.
+		# Read the command's output until the shell monitor reports the end or disconnects.
 		while True:
 			frame = await read_frame(reader)
 
 			if frame is None:
-				# The shim went away before sending END.
+				# The shell monitor went away before sending END.
 				break
 
 			message_type, payload = frame
@@ -973,7 +974,7 @@ async def process_connection(
 						orphan.get("pid"), orphan.get("start_ticks"), command_id, "orphan"
 					)
 					if owner is not None and owner[0] != command_id:
-						# Nested shims can list the same orphan. The first one keeps it.
+						# Nested shell monitors can list the same orphan. The first one keeps it.
 						if owner[1] == "orphan":
 							orphan["inherited_from"] = owner[0]
 						else:
@@ -1003,7 +1004,7 @@ async def process_connection(
 		if not entry.written:
 			entry.ending = True
 			if "ended" not in context.state:
-				# Timed to the disconnect, so a killed shim still has a duration.
+				# Timed to the disconnect, so a killed shell monitor still has a duration.
 				context.state["ended"] = (time.monotonic(), datetime.now(timezone.utc))
 				record["end_reason"] = "disconnect"
 			stdout.close()

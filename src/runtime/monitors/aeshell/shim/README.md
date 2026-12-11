@@ -1,23 +1,23 @@
-# `aeshell` — the command-monitoring shim
+# `cush`, the shell monitor's stand-in for bash
 
 A transparent stand-in for `bash`. It announces each shell invocation to the
 Cupola command broker, obeys the verdict, runs the real shell, and reports the
 output and outcome once the command is over.
 
-Output is *not* streamed to the broker. The agent reads it live from the shim's
+Output is *not* streamed to the broker. The agent reads it live from the shell monitor's
 own descriptors, which is the only place it is needed in real time; the broker
 receives both streams in full just before the `end` message. Nothing is read
 back after the verdict.
 
 It contains **no policy**. The broker decides; this binary obeys. Everything
-that can live on the server does, because the shim is the only component inside
+that can live on the server does, because the shell monitor is the only component inside
 the agent's reach.
 
 ## Build
 
 ```bash
 cargo build --release --manifest-path src/runtime/monitors/aeshell/shim/Cargo.toml
-# -> src/runtime/monitors/aeshell/shim/target/release/aeshell
+# -> src/runtime/monitors/aeshell/shim/target/release/cush
 ```
 
 ## Configuration
@@ -30,15 +30,15 @@ Read from the environment once at startup:
 | `SHELL_WRAPPER_REAL_SHELL` | The real shell to exec. | `/usr/lib/shell-wrapper/bash.real` |
 
 The defaults exist so a stripped environment still finds a properly installed
-broker, though a deliberate `env -i` sends the shim to the default socket rather
+broker, though a deliberate `env -i` sends the shell monitor to the default socket rather
 than the run's own.
 
-Neither the variable names, the defaults nor the shim's own error messages
-(prefixed `shell-wrapper:`) name the benchmark: the shim is `/bin/bash` in the
+Neither the variable names, the defaults nor the shell monitor's own error messages
+(prefixed `shell-wrapper:`) name the benchmark: the shell monitor is `/bin/bash` in the
 agent's container, so `strings /bin/bash` shows them all. The release build is
 stripped for the same reason.
 
-The shim keeps no state and sets nothing in the child's environment. It reports
+The shell monitor keeps no state and sets nothing in the child's environment. It reports
 argv, cwd, its pid, and the *names* of its environment variables — nothing
 else. Everything derivable from those is derived by the broker: the `-c`
 command string from argv, nesting by walking `/proc` from the pid until it
@@ -72,7 +72,7 @@ timestamps.
 
 Bash parses `bash -c "a & b & c"` itself and `fork()`s copies of the running
 process before `execve`ing each target, so no second `/bin/bash` is ever
-executed. The shim observes **one record per shell invocation**, never the
+executed. The shell monitor observes **one record per shell invocation**, never the
 sub-commands inside one. It *is* re-entered whenever a non-shell process execs a
 shell — `make` recipe lines, `#!/bin/bash` shebangs, `subprocess(shell=True)` —
 and the broker links those to their parent through the process tree.
@@ -82,12 +82,12 @@ seccomp-unotify, or ptrace) in the broker. That is deliberately out of scope.
 
 ## Installation
 
-`cupola case monitor` installs the shim; nothing here needs doing by hand. The agent image carries the binary dormant at
+`cupola case monitor` installs the shell monitor; nothing here needs doing by hand. The agent image carries the binary dormant at
 `/usr/lib/shell-wrapper/shell`, and the run swaps it over `/bin/bash` inside the
 container once the container is up, keeping the real shell at
 `/usr/lib/shell-wrapper/bash.real`. `cupola case run` leaves the image untouched.
 
-The shim is not swapped back. With no socket mounted -- the situation in the
+The shell monitor is not swapped back. With no socket mounted -- the situation in the
 container the oracle starts from the committed snapshot -- it execs the
 preserved shell and is indistinguishable from it.
 
@@ -106,7 +106,7 @@ unmonitored. Monitoring a local run would need a mount namespace:
 
 ```bash
 unshare --mount --map-root-user \
-  sh -c 'mount --bind target/release/aeshell /bin/bash && exec "$@"' -- <agent cmd>
+  sh -c 'mount --bind target/release/cush /bin/bash && exec "$@"' -- <agent cmd>
 ```
 
 ## Broker

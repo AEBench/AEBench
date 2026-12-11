@@ -51,7 +51,7 @@ def _docker_context(tmp_path: Path) -> tuple[AppState, Path]:
 
 
 class _Fakes:
-	"""Patches the container, broker, shim and recorder, logging the order of calls."""
+	"""Patches the container, broker, shell monitor and recorder, logging the order of calls."""
 
 	def __init__(self, monkeypatch: pytest.MonkeyPatch, *, start_error: Exception | None = None):
 		self.events: list[str] = []

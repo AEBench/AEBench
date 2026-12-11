@@ -64,7 +64,7 @@ A monitor records what the agent does during a run into the run's monitor
 directory, and never reads another monitor's files. Each one subclasses
 `Monitor` (`src/runtime/monitors/base.py`). The task runner chooses the active
 monitors from the run's options (`_select_monitors`): command monitoring turns
-on the aeshell monitor (`monitors/aeshell/monitor.py`, with workdir
+on the shell monitor (`monitors/aeshell/monitor.py`, with workdir
 snapshots if asked for), then the eBPF file-events monitor
 (`monitors/ebpf/monitor.py`, its mode set by `--file-events`), then the
 workspace monitor (`monitors/workspace/monitor.py`), which records what the run
@@ -98,34 +98,34 @@ shell the agent starts. It adds these steps:
 ```text
 start the broker on a per-run unix socket   (before the container exists)
   -> mount the socket directory read-only at /run/cmd
-  -> swap aeshell over /bin/bash, real bash kept at /usr/lib/shell-wrapper/bash.real
+  -> swap cush over /bin/bash, real bash kept at /usr/lib/shell-wrapper/bash.real
   -> probe the swapped shell as the agent user
   -> ... agent runs ...
   -> stop the broker   (before the container stops)
 ```
 
-This is the aeshell monitor, in `src/runtime/monitors/aeshell/`: `recorder.py`
-runs on the host and starts the broker (`broker.py`), and `shim/` is the
-`aeshell` crate that the agent image builds.
+This is the shell monitor, in `src/runtime/monitors/aeshell/`: `recorder.py`
+runs on the host and starts the broker (`broker.py`), and `shell monitor/` is the
+`cush` crate that the agent image builds.
 
-The shim ships in the image but dormant, so `cupola task run` is unaffected
+The shell monitor ships in the image but dormant, so `cupola task run` is unaffected
 and both commands use the same image. The broker runs on the host: only the
 socket directory is exposed to the container, and the trace is never mounted.
 
 Ordering is deliberate. The broker binds before the container starts, so no
 shell can reach a socket that is not yet listening. The probe runs as the
-unprivileged `agent` user before the agent does, because the shim fails open by
+unprivileged `agent` user before the agent does, because the shell monitor fails open by
 design: without it, a wrong socket mode or a missing mount produces a run that
 looks completely normal with an empty trace. The broker is stopped before the
 container is, so no command is left in flight against a socket that is going
 away.
 
-The shim is not removed before the snapshot is committed. It does not need to
+The shell monitor is not removed before the snapshot is committed. It does not need to
 be: with no socket mounted -- which is the situation in the container the
-oracle starts from that snapshot -- the shim execs the preserved real shell
+oracle starts from that snapshot -- the shell monitor execs the preserved real shell
 and passes output and exit status through untouched.
 
-Monitoring requires `runtime.mode = "docker"`. If the shim cannot be installed
+Monitoring requires `runtime.mode = "docker"`. If the shell monitor cannot be installed
 or the probe fails, the run errors out rather than continuing unmonitored.
 
 ### What the trace contains
@@ -161,13 +161,13 @@ workspace = btrfs subvolume <btrfs root>/<rand>/<repository>
      (kind "final"), then exits (status 3 if it failed; SIGKILL after 330s)
 ```
 
-Workdir snapshots are a feature of the aeshell monitor: Claude Code's
-PreToolUse hook asks the aeshell broker for each snapshot over the command
+Workdir snapshots are a feature of the shell monitor: Claude Code's
+PreToolUse hook asks the command broker for each snapshot over the command
 socket. Each snapshot is therefore tied to the tool call that follows it, and
 comparing it with the next one shows that call's side effects, including those
 of the commands it ran.
 
-- The snapshot request shares the shim's socket; the broker dispatches each
+- The snapshot request shares the shell monitor's socket; the broker dispatches each
   connection on its first frame. The hook sends the tool call's metadata only,
   never its input; the broker records the request as it arrives.
 - One worker thread takes the snapshots from a queue, so they are serialized
@@ -201,7 +201,7 @@ Read the trace as a record of shell invocations, not of every command:
   lines are invisible.
 - **Nested containers are invisible.** A task with
   `artifact_requirements.docker = true` can start its own containers, which
-  have neither the shim nor the socket.
+  have neither the shell monitor nor the socket.
 - **The agent can defeat it.** It runs with passwordless sudo and could put
   the original bash back itself, or delete the preserved copy -- which would
   leave the snapshot without a working shell. Nothing currently checks for

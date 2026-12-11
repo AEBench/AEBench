@@ -1,4 +1,4 @@
-"""What the shim must report to the broker for one ordinary command.
+"""What the shell monitor must report to the broker for one ordinary command.
 
 The command is cat. It shows that stdin reaches the child, that the child's output comes back to the
 agent unchanged, and that the broker is told about all of it.

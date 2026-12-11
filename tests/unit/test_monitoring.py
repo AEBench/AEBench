@@ -1,4 +1,4 @@
-"""Shim installation and broker supervision, without Docker or the Rust binary."""
+"""Shell monitor installation and broker supervision, without Docker or the Rust binary."""
 
 from __future__ import annotations
 
@@ -76,7 +76,8 @@ def test_install_cush_preserves_the_real_shell_and_renames_into_place() -> None:
 	# Uses rename(2) so it never writes onto the live binary, which fails with ETXTBSY.
 	assert 'mv -f "$target.new" "$target"' in script
 	assert 'cp -p "$cush" "$target"' not in script
-	# The real shell is captured once, so a reinstall cannot overwrite it with the shim and leave no
+	# The real shell is captured once, so a reinstall cannot overwrite it with the shell monitor
+	# and leave no
 	# real shell to go back to.
 	assert 'if [ ! -e "$real" ]; then cp -p "$target" "$real"; fi' in script
 
@@ -237,7 +238,8 @@ def test_command_count_is_zero_before_the_broker_writes_anything(tmp_path: Path)
 
 
 def test_the_shell_monitor_ships_from_the_monitors_package() -> None:
-	# The runner starts the broker from the installed package, and the agent image builds the shim
+	# The runner starts the broker from the installed package, and the agent image builds the shell
+	# monitor
 	# from the crate beside it.
 	root = Path(__file__).resolve().parents[2]
 	monitor_dir = root / "src" / "runtime" / "monitors" / "aeshell"
@@ -280,7 +282,7 @@ def test_every_command_trace_field_is_documented() -> None:
 
 
 class _FakeBroker:
-	"""Stands in for BrokerProcess, logging what the aeshell monitor asks of it."""
+	"""Stands in for BrokerProcess, logging what the shell monitor asks of it."""
 
 	def __init__(self, *, trace_dir: Path, socket_root: Path, **kwargs: object) -> None:
 		self.trace_dir = trace_dir
@@ -356,7 +358,7 @@ def test_the_shell_monitor_binds_the_broker_then_swaps_and_probes_the_shell(
 	broker = monitor.broker
 
 	setup = monitor.prepare()
-	# Bound before the container exists. Cupola's own shells bypass the shim.
+	# Bound before the container exists. Cupola's own shells bypass the shell monitor.
 	assert broker.calls == ["start"]
 	assert setup.socket_mount == (tmp_path / "sockets" / "mon-x", "/run/cmd")
 	assert setup.shell_path == REAL_SHELL_PATH

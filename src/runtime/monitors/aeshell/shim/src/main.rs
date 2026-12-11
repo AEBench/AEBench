@@ -1,4 +1,4 @@
-//! Command-monitoring shim.
+//! The shell monitor.
 //!
 //! Installed in place of `bash`. It must be indistinguishable from the real
 //! shell to everything above and below it: argv, stdin, the controlling
@@ -23,24 +23,24 @@
 //!
 //! | kind | message        | direction       | payload            |
 //! |------|----------------|-----------------|--------------------|
-//! | 0    | `command_info` | shim -> server  | JSON               |
-//! | 4    | `decision`     | shim <- server  | JSON               |
-//! | 1    | `stdout`       | shim -> server  | raw bytes          |
-//! | 2    | `stderr`       | shim -> server  | raw bytes          |
-//! | 3    | `end`          | shim -> server  | JSON               |
-//! | 5    | `started`      | shim -> server  | JSON               |
+//! | 0    | `command_info` | cush -> server  | JSON               |
+//! | 4    | `decision`     | cush <- server  | JSON               |
+//! | 1    | `stdout`       | cush -> server  | raw bytes          |
+//! | 2    | `stderr`       | cush -> server  | raw bytes          |
+//! | 3    | `end`          | cush -> server  | JSON               |
+//! | 5    | `started`      | cush -> server  | JSON               |
 //!
 //! Communication:
 //! ```text
-//! shim -> command_info   what is about to run
+//! cush -> command_info   what is about to run
 //!      <- decision       the command's id, and whether it may run
-//! shim -> started        the child's pid, once it is running
-//! shim -> stdout         the child's stdout, after it has exited
-//! shim -> stderr         the child's stderr, after it has exited
-//! shim -> end            how the child finished
+//! cush -> started        the child's pid, once it is running
+//! cush -> stdout         the child's stdout, after it has exited
+//! cush -> stderr         the child's stderr, after it has exited
+//! cush -> end            how the child finished
 //! ```
 //!
-//! ## `command_info` — shim to server
+//! ## `command_info`, cush to server
 //!
 //! | field      | type       | meaning                                            |
 //! |------------|------------|----------------------------------------------------|
@@ -56,7 +56,7 @@
 //! | `start_ticks` | `int` | start time in clock ticks, so a reused pid differs; absent likewise |
 //! | `ancestry` | `[object]` | `{pid, start_ticks, pname}` up to pid 1, nearest first |
 //!
-//! ## `decision` — server to shim
+//! ## `decision`, server to cush
 //!
 //! | field        | type          | meaning                                       |
 //! |--------------|---------------|-----------------------------------------------|
@@ -66,9 +66,9 @@
 //! | `exit_code`  | `int`         | what to exit with when denied, normally 126   |
 //! | `subreaper`  | `bool`        | adopt the child's orphans and report them     |
 //!
-//! `command_id` is for the server's own records; the shim does not use it.
+//! `command_id` is for the server's own records; the shell monitor does not use it.
 //!
-//! ## `started` — shim to server
+//! ## `started`, cush to server
 //!
 //! | field               | type       | meaning                                 |
 //! |---------------------|------------|-----------------------------------------|
@@ -76,7 +76,7 @@
 //! | `child_start_ticks` | `int|null` | its start time in clock ticks           |
 //! | `t_spawn`           | `float`    | wall clock right after the spawn        |
 //!
-//! ## `end` — shim to server
+//! ## `end`, cush to server
 //!
 //! | field       | type         | meaning                                        |
 //! |-------------|--------------|------------------------------------------------|
@@ -268,7 +268,7 @@ fn ancestry(mut pid: i64) -> Vec<Process> {
     chain
 }
 
-/// Lists the live processes this shim adopted as a subreaper.
+/// Lists the live processes this shell monitor adopted as a subreaper.
 fn adopted() -> Vec<Process> {
     let Ok(tasks) = std::fs::read_dir("/proc/self/task") else {
         return Vec::new();
@@ -347,7 +347,7 @@ struct End {
     orphans: Option<Vec<Orphan>>,
 }
 
-/// The body of the `decision` message, reduced to what the shim acts on.
+/// The body of the `decision` message, reduced to what the shell monitor acts on.
 ///
 /// `command_id` is deliberately absent: it exists for the server's records, and
 /// serde ignores fields the struct does not name.

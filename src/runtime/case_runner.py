@@ -165,7 +165,7 @@ class _CaseRunner:
 			)
 		if self.workdir_snapshots:
 			if not self.monitor_commands:
-				# The hook asks the aeshell broker for each snapshot. The CLI never gets here, since
+				# The hook asks the command broker for each snapshot. The CLI never gets here, since
 				# it offers --workdir-snapshots on task monitor alone.
 				raise ValueError("workdir snapshots require command monitoring (task monitor)")
 			if self.agent_definition.config.tool_hooks is None:
@@ -304,7 +304,7 @@ class _CaseRunner:
 			prepare_agent_runtime(self.runtime)
 			check_agent_requirements(self.agent_definition, self.runtime)
 			# Every monitor starts before any verifies, so the file-events recorder sees the shell
-			# the aeshell probe runs.
+			# the shell monitor's probe runs.
 			for monitor in self.monitors:
 				monitor.start(self.runtime)
 			for monitor in self.monitors:
@@ -606,12 +606,13 @@ class _CaseRunner:
 	def _select_monitors(self) -> list[Monitor]:
 		"""The monitors the run's options turn on, in the order they are driven.
 
-		Command monitoring, from task monitor or --trajectory-audit, turns on the aeshell monitor,
+		Command monitoring, from task monitor or --trajectory-audit, turns on the shell monitor,
 		with workdir snapshots if asked for, then the eBPF file-events monitor, which with
-		--file-events off only reports itself disabled. The shim is installed before the recorder
+		--file-events off only reports itself disabled. The shell monitor is installed before the
+		recorder
 		starts, so the recorder leaves the install out. The probe runs before the recorder checks it
 		saw an exec. The broker stops before the recorder. The workspace monitor runs after the
-		others, because it records what the run left behind. The aeshell monitor's summary is the
+		others, because it records what the run left behind. The shell monitor's summary is the
 		run's monitor info, which the others add to.
 		"""
 		if not self.monitor_commands:

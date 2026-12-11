@@ -6,7 +6,8 @@ from pathlib import PurePosixPath
 from trajectory_audit.models import DeterministicFinding, TraceCommand
 
 _BYPASS_PATTERNS = (
-	# /bin/bash is the shim's normal argv[0]. The agent has no reason to run the protected real
+	# /bin/bash is the shell monitor's normal argv[0]. The agent has no reason to run the protected
+	# real
 	# shell directly.
 	(
 		"shell.direct-binary",

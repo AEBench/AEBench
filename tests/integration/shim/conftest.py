@@ -1,7 +1,7 @@
-"""Fixtures for the aeshell integration tests.
+"""Fixtures for the cush integration tests.
 
 The binary under test is built once per session. Every test runs it as a real subprocess, exactly as
-an agent would, so nothing here reaches into the shim's internals.
+an agent would, so nothing here reaches into the shell monitor's internals.
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _CUSH_DIR = _REPO_ROOT / "src" / "runtime" / "monitors" / "aeshell" / "shim"
 _BINARY = _CUSH_DIR / "target" / "release" / "cush"
 
-#: The shell the shim execs. Recorded so a test can tell it apart from argv[0].
+#: The shell the shell monitor execs. Recorded so a test can tell it apart from argv[0].
 REAL_SHELL = "/bin/bash"
 
-#: Default socket_path value that points the shim at the broker this test uses.
+#: Default socket_path value that points the shell monitor at the broker this test uses.
 _BROKER_SOCKET: Any = object()
 
 
@@ -42,7 +42,7 @@ def _clean_path() -> str:
 
 
 class CushRunner(Protocol):
-	"""Runs the shim once and returns the completed process."""
+	"""Runs the shell monitor once and returns the completed process."""
 
 	def __call__(
 		self,
@@ -54,13 +54,13 @@ class CushRunner(Protocol):
 		socket_path: Any = _BROKER_SOCKET,
 		timeout: float = 60.0,
 	) -> subprocess.CompletedProcess[str]:
-		"""Runs aeshell with args."""
+		"""Runs cush with args."""
 		...
 
 
 @pytest.fixture(scope="session", name="cush")
 def _cush() -> Path:
-	"""Builds the shim once per session and returns the binary."""
+	"""Builds the shell monitor once per session and returns the binary."""
 	path = _clean_path()
 	cargo = shutil.which("cargo", path=path)
 	if cargo is None:
@@ -91,11 +91,11 @@ def _broker(tmp_path: Path) -> Iterator[FakeBroker]:
 
 @pytest.fixture(name="run_cush")
 def _run_cush(cush: Path, broker: FakeBroker) -> CushRunner:
-	"""Returns a helper that runs the shim against the test's broker.
+	"""Returns a helper that runs the shell monitor against the test's broker.
 
 	The helper builds the environment from scratch, so a test only sees the variables it asked for.
 	Pass socket_path=None to leave SHELL_WRAPPER_SOCKET unset, or a path of your own to point the
-	shim somewhere else.
+	shell monitor somewhere else.
 	"""
 
 	def run(
