@@ -15,12 +15,12 @@ from .consts import (
 
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
-	"""Verify the agent-built `koala` image contains the suite's toolchain."""
+	"""Verify that the koala image the agent built has the suite's toolchain."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		checks: list[BaseCheck] = []
 
-		# Tools with a clean --version: enforce a minimum.
+		# Tools with a clean --version output must meet a minimum version.
 		for binary, version in REQUIRED_BINARIES.items():
 			checks.append(
 				self.version_check(
@@ -30,7 +30,7 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 				)
 			)
 
-		# Presence-only tools: `command -v` succeeds iff on PATH.
+		# Tools checked for presence only. command -v succeeds only if the tool is on PATH.
 		for binary in PRESENCE_BINARIES:
 			checks.append(
 				self.command_check(
@@ -41,7 +41,7 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 				)
 			)
 
-		# Tools with alternative executable names: pass if ANY resolves.
+		# Tools with alternative executable names pass if any name resolves.
 		for label, names in PRESENCE_ALTERNATIVES.items():
 			alt = " || ".join(f"command -v {name}" for name in names)
 			checks.append(
@@ -53,8 +53,8 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 				)
 			)
 
-		# GNU time (noisy/non-zero --version on some builds) -> path check.
-		# runtime_path so it resolves inside the koala image, not on the host.
+		# GNU time gives noisy or nonzero --version output on some builds, so it gets a path check.
+		# runtime_path makes it resolve inside the koala image.
 		checks.append(
 			self.path_check(
 				name="gnu_time_present",
@@ -63,7 +63,7 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 			)
 		)
 
-		# Python analysis / ml / weather dependencies import cleanly.
+		# Python analysis, ml, and weather dependencies import cleanly.
 		modules = ", ".join(REQUIRED_PY_MODULES)
 		checks.append(
 			self.command_check(

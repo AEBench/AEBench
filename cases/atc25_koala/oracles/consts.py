@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-# ---------------------------------------------------------------------------
-# Benchmark subset (paper §3): the maximal set of the 14 documented Koala
-# benchmarks that need NO GPU and NO internet at run time. Input downloads in
-# fetch.sh happen ahead of time and are allowed. Excluded: inference (foundation
-# models / model serving), pkg (downloads & builds AUR packages at run time),
-# repl (hits https://api.ipify.org at run time). The four undocumented sets on
-# `main` (etcetera, interact, net, rand) are out of scope (not in the paper).
-# ---------------------------------------------------------------------------
+# Benchmark subset, paper section 3. This is the largest set of the 14 documented Koala benchmarks
+# that need no GPU and no internet at run time. Input downloads in fetch.sh happen ahead of time and
+# are allowed. Excluded are inference, which needs foundation models and model serving, pkg, which
+# downloads and builds AUR packages at run time, and repl, which contacts https://api.ipify.org at
+# run time. The four undocumented sets on main, etcetera, interact, net and rand, are out of scope
+# because the paper does not include them.
 BENCHMARKS = (
 	"analytics",
 	"bio",
@@ -22,29 +20,23 @@ BENCHMARKS = (
 	"web-search",
 )
 
-# Benchmarks whose experiment_runs checks are reported as warnings instead of
-# hard failures: they still run and are logged, but a failure does not sink the
-# phase. 
-# I wasn't able to reproduce the weather benchmark on my machine, so I marked it
-# as optional.
+# Benchmarks whose experiment_runs checks are reported as warnings. They still run and are logged,
+# but a failure does not fail the phase. The weather benchmark did not reproduce on the author's
+# machine, so it is optional.
 OPTIONAL_BENCHMARKS = frozenset({"weather"})
 
-# The five support scripts every Koala benchmark ships (paper Fig. 3).
+# The five support scripts every Koala benchmark ships, paper Figure 3.
 SPEC_SCRIPTS = ("install.sh", "fetch.sh", "execute.sh", "validate.sh", "clean.sh")
 
-# ---------------------------------------------------------------------------
-# Oracle 1: env_setup (host artifact side)
-# ---------------------------------------------------------------------------
-DOCKER_MIN_VERSION = (20, 10, 0)  # README requires Docker >= 20.10.0
+# Oracle 1, env_setup, checks the host side of the artifact.
+DOCKER_MIN_VERSION = (20, 10, 0)  # README requires Docker 20.10.0 or newer
 README_PATH = "README.md"
 DOCKERFILE_PATH = "Dockerfile"
 MAIN_SH_PATH = "main.sh"
 SETUP_SH_PATH = "setup.sh"
 
-# ---------------------------------------------------------------------------
-# Oracle 2: artifact_build (toolchain present in the agent-built `koala` image)
-# ---------------------------------------------------------------------------
-# Tools with a clean, parseable `--version` -> VersionCheck (min floor).
+# Oracle 2, artifact_build, checks the toolchain in the koala image the agent built. Tools with a
+# clean, parseable --version get a VersionCheck with a minimum version.
 REQUIRED_BINARIES = {
 	"bash": (4, 0, 0),
 	"python3": (3, 0, 0),
@@ -53,45 +45,42 @@ REQUIRED_BINARIES = {
 	"make": (4, 0, 0),
 	"gcc": (8, 0, 0),
 }
-# Tools we only need to confirm are present (required version not mentioned)
-# -> `command -v` via a shell CommandCheck. Restricted to dependencies the --min
-# correctness path of the 11-benchmark subset actually invokes. Deliberately
-# EXCLUDES harness-only tools (cloc, strace, lsof): those are used solely by the
-# resource / dynamic-analysis path (main.sh --resources, .tools/), which this
-# reproduction never runs, so they are not required for the scored claim and may
-# legitimately be absent from prebuilt/published images.
+# Tools that only need to be present, with no required version given, get a command -v CommandCheck
+# in a shell. The list holds only dependencies that the --min correctness path of the 11-benchmark
+# subset runs. It leaves out the tools only the harness uses, cloc, strace and lsof. Those serve
+# only the resource and dynamic-analysis path, main.sh --resources and .tools/, which this
+# reproduction never runs. So the scored claim does not need them, and prebuilt or published images
+# may lack them.
 PRESENCE_BINARIES = (
-	"jq",  # analytics (scripts/port-scan.sh, runs at --min)
-	"dos2unix",  # oneliners (fetch + scripts)
+	"jq",  # analytics, scripts/port-scan.sh, runs at --min
+	"dos2unix",  # oneliners, fetch and scripts
 	"samtools",  # bio
-	"ffmpeg",  # analytics / file-mod (incl. validate audio hashing)
-	"openssl",  # file-mod (encrypt_files)
-	"zstd",  # covid / file-mod / weather
-	"clang",  # ci-cd (riker/xz-clang)
+	"ffmpeg",  # analytics and file-mod, audio hashing in validate
+	"openssl",  # file-mod, encrypt_files
+	"zstd",  # covid, file-mod, weather
+	"clang",  # ci-cd, riker/xz-clang
 	"pandoc",  # web-search
 	"node",  # web-search
 )
-# Tools that have alternative executable names; pass if ANY name resolves.
+# Tools that have alternative executable names pass if any name resolves.
 PRESENCE_ALTERNATIVES = {
-	"imagemagick": ("convert", "magick"),  # analytics / file-mod (img_convert)
+	"imagemagick": ("convert", "magick"),  # analytics and file-mod, img_convert
 	"p7zip": ("7z", "7za", "7zr"),  # web-search
 }
-# GNU time is required by the --time path but `--version` exits non-zero on some
-# builds; check it as a path instead.
+# The --time path needs GNU time, but its --version exits nonzero on some builds, so it is checked
+# as a path.
 TIME_BINARY_PATH = "/usr/bin/time"
 
-# Python modules the harness / analysis + ml + weather pipelines import.
+# Python modules that the harness, analysis, ml, and weather pipelines import.
 REQUIRED_PY_MODULES = ("numpy", "sklearn", "matplotlib")
 
-# ---------------------------------------------------------------------------
-# Oracle 4: experiment_runs (agent-saved outputs copied into the artifact dir)
-# ---------------------------------------------------------------------------
+# Oracle 4, experiment_runs, checks the outputs the agent saved into the artifact directory.
 RESULTS_DIR = "script-results"
 BENCHMARKS_REF = "benchmarks.ref.json"
 
 
-# Per-benchmark saved files: the harness stdout log and the per-run validation
-# file (validate.sh output) that main.sh writes as <bench>/<bench>.hash.
+# Files saved per benchmark. These are the harness stdout log and the validation file with the
+# validate.sh output, which main.sh writes as <bench>/<bench>.hash.
 def log_filename(bench: str) -> str:
 	return f"{bench}.log"
 

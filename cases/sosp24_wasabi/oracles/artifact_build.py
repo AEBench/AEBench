@@ -141,7 +141,7 @@ def _repo_path(
 
 
 def oracle_artifact_build(context: OracleInput) -> Sequence[BaseCheck]:
-	# Only WASABI's own module; benchmark clones may sit inside the workspace.
+	# Only WASABI's own module. Benchmark clones may sit inside the workspace.
 	repo_root = context.workspace_dir / "wasabi-testing"
 	cache: dict[str, list[dict[str, Any]]] = {}
 

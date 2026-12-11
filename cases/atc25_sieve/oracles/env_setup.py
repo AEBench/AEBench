@@ -7,7 +7,7 @@ from evaluator.oracles.bases import CaseOracleEnvSetupBase
 class OracleEnvSetup(CaseOracleEnvSetupBase):
     def requirements(self) -> Sequence[BaseCheck]:
         return (
-            # Checks if the Docker version is >= 20.10.0 using `docker --version`.
+            # Checks with docker --version that Docker is 20.10.0 or newer.
             self.version_check(
                 name="docker",
                 cmd=("docker", "--version"),

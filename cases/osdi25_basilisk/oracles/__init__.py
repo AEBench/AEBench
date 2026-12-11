@@ -1,1 +1,1 @@
-"""Case-local oracle package for osdi25_basilisk."""
+"""Oracle package for the osdi25_basilisk task."""

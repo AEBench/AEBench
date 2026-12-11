@@ -9,7 +9,7 @@ from .consts import CASE_STUDY_ISLE_FILES, EXPERIMENT_SCRIPTS
 
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
-	"""Verify the experiment inputs (case-study ISLE files and scripts) are present."""
+	"""Verify that the experiment inputs, the case-study ISLE files and the scripts, are present."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		checks: list[BaseCheck] = []

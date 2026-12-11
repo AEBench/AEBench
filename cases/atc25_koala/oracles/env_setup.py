@@ -20,7 +20,7 @@ from .consts import (
 
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
-	"""Host side: Docker is new enough and the agent cloned a runnable Koala repo."""
+	"""Check that Docker on the host is new enough and the agent cloned a runnable Koala repo."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		return (

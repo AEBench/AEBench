@@ -18,8 +18,8 @@ from evaluator.oracles.reporting import BaseCheck, CheckResult
 
 _NAME_SAFE_TRANSLATION = str.maketrans({"/": "_", ".": "_", "-": "_", "(": "", ")": ""})
 
-# Minimum Pearson correlation for the sampled quantities. Repeat trials of the
-# same configuration differ so they are compared by trend rather than by value.
+# Minimum Pearson correlation for the sampled quantities. Repeat trials of the same configuration
+# differ, so they are compared by their trend.
 _SAMPLED_CORRELATION = 0.70
 
 
@@ -33,10 +33,13 @@ def _extract_column(
     identity_columns: tuple[str, ...],
     target_column: str,
 ) -> dict[tuple[str, ...], float]:
-    """Parse one numeric column from a CSV, keyed by the identity of its row. Raise if the file cannot be read or a row is truncated. """
+    """Parse one numeric column from a CSV, keyed by the identity of its row.
+
+    Raises an error if the file cannot be read or a row is truncated.
+    """
     try:
-        # strict: undecodable bytes mean the file is damaged, not that a value
-        # is odd, so fail rather than substituting replacement characters
+        # With errors=strict, undecodable bytes fail the read. They mean the file is damaged, and
+        # replacement characters would hide that.
         text = path.read_text(encoding="utf-8", errors="strict")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"{path.name}: cannot read: {exc}") from exc
@@ -77,7 +80,10 @@ def _load_pair(
     identity_columns: tuple[str, ...],
     target_column: str,
 ) -> tuple[list[float], list[float]]:
-    """Load one column from both files and align it on the rows they share. Raises if either file cannot be parsed."""
+    """Load one column from both files and align it on the rows they share.
+
+    Raises an error if either file cannot be parsed.
+    """
     observed = _extract_column(generated_path, identity_columns, target_column)
     reference = _extract_column(reference_path, identity_columns, target_column)
 
@@ -87,7 +93,7 @@ def _load_pair(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NonEmptyFileCheck(BaseCheck):
-    """Passes only if the file exists and has a size > 0 bytes."""
+    """Pass only if the file exists and is not empty."""
 
     path: Path
 
@@ -108,7 +114,8 @@ class NonEmptyFileCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ToleranceCheck(BaseCheck):
-    """Require a column within a relative band, for determined values."""
+    """Require a column to stay within a relative band of the reference, for deterministic values.
+    """
 
     generated_path: Path
     reference_path: Path
@@ -196,7 +203,7 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
                 )
             )
 
-        # Columns that identify a row in each result file
+        # Columns that identify a row in each result file.
         identity_columns = {
             "table4-compare/overhead.csv": ("name", "n_qubits"),
             "fig7-quantumlock/quantumlock.csv": ("n_qubits",),
@@ -205,7 +212,7 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
         }
 
         for csv_rel_path in identity_columns:
-            # Check file is not empty
+            # Check that the file is not empty.
             reqs.append(
                 NonEmptyFileCheck(
                     name=f"not_empty_{_safe_name(csv_rel_path)}",
@@ -218,9 +225,11 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
         ablation = "fig15a-ablation_study/accuracy.csv"
         confidence = "fig12-confidence/distribution_samples64.csv"
 
-        # The check follows what the paper asserts about each quantity (either trend or direct comparison)
+        # Each check follows what the paper claims about the quantity, either a trend or a direct
+        # comparison.
         csv_validation_targets = [
-            # 1.0 is exact equality: the paper claims exactly 100% confidence for morph_confidence
+            # 1.0 means exact equality. The paper claims exactly 100% confidence for
+            # morph_confidence.
             (overhead, "morph_confidence", ToleranceCheck, 1.00),
             (overhead, "morph_gates_num", CorrelationCheck, _SAMPLED_CORRELATION),
             (quantumlock, "bases", ToleranceCheck, 0.95),
@@ -230,7 +239,7 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
         ]
 
         for csv_rel_path, target_col, check_cls, threshold in csv_validation_targets:
-            #  Compare with reference
+            # Compare with the reference.
             reqs.append(
                 check_cls(
                     name=f"{_safe_name(csv_rel_path)}_{target_col}",

@@ -9,11 +9,12 @@ from .consts import RUN_PY_PATH, resolve_python_shell
 
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
-	"""GAIA has no compiled artifact and no built image, so "build" means the
-	artifact's own code is in a runnable state: the entrypoint loads its full
-	sibling-module import graph (carbon, task, scheduling, cluster) and its CLI
-	builds. `python3 src/run.py -h` exercises exactly that. (Third-party deps are
-	an environment concern, verified in env_setup.)
+	"""Check that GAIA's own code is runnable.
+
+	GAIA has no compiled artifact and no built image. Here build means the entrypoint loads all its
+	sibling modules, carbon, task, scheduling and cluster, and its command line parser builds.
+	Running python3 src/run.py -h does exactly that. Third-party dependencies belong to the
+	environment and are checked in env_setup.
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:

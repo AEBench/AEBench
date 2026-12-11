@@ -43,7 +43,8 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
 				cmd=("g++", "--version"),
 				min_version=GPP_MIN_VERSION,
 				timeout_seconds=30.0,
-				# Apple Clang reports as g++ on macOS hosts; Ubuntu 22.04 AE env is preferred.
+				# On macOS hosts Apple Clang answers to g++. The preferred AE environment is Ubuntu
+				# 22.04.
 				optional=True,
 			),
 			self.path_check(

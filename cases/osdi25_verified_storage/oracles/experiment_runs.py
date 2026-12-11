@@ -57,13 +57,13 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
         except Exception as e:
             return CheckResult.failure(f"Failed parsing startup times: {e}")
 
-        # Startup Time Trend: Empty startup time must be lower than Full startup time for all systems.
+        # Startup time trend. CapybaraKV must start faster empty than full.
         try:
             for kv in ["capybarakv"]:
                 if avg_startup[kv]['empty'] >= avg_startup[kv]['full']:
                     return CheckResult.failure(f"{kv} empty startup time >= full startup time")
             
-            # Hardware Discrepancy: Assert that Viper starts faster than CapybaraKV (both empty and full).
+            # Hardware discrepancy. Viper must start faster than CapybaraKV, both empty and full.
             if avg_startup['viper']['empty'] >= avg_startup['capybarakv']['empty']:
                 return CheckResult.failure("Viper empty startup >= CapybaraKV empty startup")
             if avg_startup['viper']['full'] >= avg_startup['capybarakv']['full']:
@@ -71,7 +71,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
         except KeyError as e:
             return CheckResult.failure(f"Missing expected key in avg_startup: {e}")
 
-        # Latency Trend: Sequential Reads (Seq Get) latency must be lower than Random Reads (Rand Get) latency.
+        # Latency trend. Sequential reads, Seq Get, must have lower latency than random reads, Rand
+        # Get.
         try:
             with open(eval_dir / "results.json") as f:
                 res_latency = json.load(f)
@@ -104,11 +105,13 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
             gb_used = (post_blocks - pre_blocks) / (1024**2)
             avg_mem = sum(mem_gibs)/len(mem_gibs)
 
-            # Storage Footprint (Rounded): Extract storage bytes via get_mem_and_storage_use.py and assert exact match.
+            # Storage footprint, rounded. The storage CapybaraKV used in the Run1 log, in GB and
+            # rounded, must equal the reference exactly.
             if round(gb_used) != storage_fp:
                 return CheckResult.failure(f"Storage footprint mismatch: {round(gb_used)} != {storage_fp}")
             
-            # Memory Footprint: Check that DRAM usage closely aligns with the reported gigabytes.
+            # Memory footprint. The average DRAM usage must fall within the range around the
+            # reported gigabytes.
             if not (mem_min <= avg_mem <= mem_max):
                 return CheckResult.failure(f"Memory footprint out of bounds: {avg_mem}")
         except Exception as e:
@@ -136,13 +139,15 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
             t1 = read_ycsb(eval_dir / 'ycsb_1thread.csv')
             t16 = read_ycsb(eval_dir / 'ycsb_16thread.csv')
 
-            # Scaling Trend: Check that read-heavy workloads (Runs B, C, D) have significantly higher throughput at 16 threads vs. 1 thread.
+            # Scaling trend. For the read-heavy runs B, C, and D, CapybaraKV throughput at 16
+            # threads must exceed the 1-thread throughput times the scaling factor.
             for run in ['Runb', 'Runc', 'Rund']:
                 if t16[run]['capybarakv'] <= t1[run]['capybarakv'] * scaling:
                     return CheckResult.failure(f"Scaling failed for {run}: {t16[run]['capybarakv']} not > {t1[run]['capybarakv']} * {scaling}")
             
-            # Client-Server Bottleneck: Verify that pmem-Redis has the lowest absolute throughput across the majority of tests.
-            # Emulated PM Throughput Expectations: Ensure the oracle does not penalize CapybaraKV if its throughput is lower than Viper's on emulated PM.
+            # Client-server bottleneck. At 16 threads, pmem-Redis must have the lowest throughput in
+            # every run except the load runs. CapybaraKV is not penalized when its throughput is
+            # lower than Viper's on emulated PM.
             for run, stats in t16.items():
                 if run not in ['Loada', 'Loade', 'Loadx']:
                     if stats['redis'] >= stats['pmemrocksdb'] or stats['redis'] >= stats['viper'] or stats['redis'] >= stats['capybarakv']:

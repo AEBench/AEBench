@@ -11,7 +11,7 @@ _DAFNY_SMOKE_SIGNATURE = "Dafny program verifier finished with 1 verified, 0 err
 
 
 class OracleArtifactBuild(CaseOracleArtifactBuildBase):
-	"""Validate the built Dafny/Basilisk driver with a real verifier smoke test."""
+	"""Validate the built Dafny and Basilisk driver with a quick real verifier run."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		return (

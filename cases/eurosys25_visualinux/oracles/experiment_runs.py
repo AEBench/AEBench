@@ -94,12 +94,13 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
         repo_root = self.workspace_path()
         return (
-            # 1. Verify that the exported JSON plots contain all expected structs and files
+            # 1. Verify that the exported JSON plots contain all expected structs and files.
             JSONPlotAggregateStructCheck(
                 name="exported_plots_structs_exist",
                 out_dir=repo_root / "out",
             ),
-            # 2. Verify that the performance profile is statistically similar to the reference baseline (C4)
+            # 2. Verify that the performance profile is statistically similar to the reference
+            # baseline, for claim C4.
             PStatsSimilarityCheck(
                 name="perf_similarity_matches_baseline",
                 observed_perf_file=repo_root / "tmp" / "visualinux-sync.perf",

@@ -9,7 +9,7 @@ from evaluator.oracles import (
 from evaluator.oracles.reporting import BaseCheck
 
 class OracleEnvSetup(CaseOracleEnvSetupBase):
-    """Verify host environment tools (Conda) and repository root exist."""
+    """Verify that Conda is on the host and the repository root exists."""
 
     def requirements(self) -> Sequence[BaseCheck]:
         return (

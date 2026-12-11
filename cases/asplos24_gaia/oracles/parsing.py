@@ -13,10 +13,10 @@ _SUMMARY_HEADER = "carbon_cost,dollar_cost"
 
 
 def _parse_summary(text: str) -> tuple[float, float]:
-	"""Parse a GAIA summary CSV (`carbon_cost,dollar_cost` + one data row).
+	"""Parse a GAIA summary CSV with the header carbon_cost,dollar_cost and one data row.
 
 	Raises:
-		ValueError: If the header or single numeric data row is malformed.
+		ValueError: If the header or the single numeric data row is malformed.
 	"""
 	rows = [line.strip() for line in text.splitlines() if line.strip()]
 	if len(rows) < 2:
@@ -48,8 +48,10 @@ def _within_rel_tol(observed: float, expected: float, rel_tol: float) -> bool:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GaiaSummaryCheck(BaseCheck):
-	"""Validate one run's summary CSV: exists, well-formed, and numerically
-	reproduces the reference carbon_cost / dollar_cost within relative tolerance.
+	"""Validate one run's summary CSV.
+
+	It must exist, be well formed, and reproduce the reference carbon_cost and dollar_cost within
+	the relative tolerance.
 	"""
 
 	path: OraclePath
@@ -87,8 +89,10 @@ class GaiaSummaryCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CarbonReductionCheck(BaseCheck):
-	"""Paper claim (Fig 8/9): every carbon-aware policy's carbon_cost is strictly
-	below the carbon-agnostic ("No Jobs Wait") baseline.
+	"""Check that every carbon-aware policy beats the carbon-agnostic baseline, the claim of Figures 8
+	and 9.
+
+	Each carbon-aware policy's carbon_cost must be strictly below that of No Jobs Wait.
 	"""
 
 	baseline_path: OraclePath
@@ -125,14 +129,12 @@ class CarbonReductionCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ReservedCostReductionCheck(BaseCheck):
-	"""Paper claim (Fig 11): allocating reserved instances lowers total dollar
-	cost. Every reserved run (r>0) in the carbon-cost / cst_average sweep must
-	cost less than the no-reserved (r=0) run.
+	"""Checks the Figure 11 claim that reserved instances lower the total dollar cost.
 
-	Note: the cost curve is U-shaped, not monotonic -- beyond a sweet spot, idle
-	reserved capacity you still pay for pushes cost back up -- so this asserts the
-	reduction-vs-baseline takeaway rather than a monotonic decrease. The exact
-	shape of the curve is pinned separately by the per-run numeric checks.
+	Every run with reserved instances, r>0, in the carbon-cost cst_average sweep must cost less than
+	the run with none, r=0. The cost curve is U-shaped, because unused reserved capacity still costs
+	money. So this checks only the drop against the run with none. The per-run numeric checks cover
+	the shape of the curve.
 	"""
 
 	baseline_label: str

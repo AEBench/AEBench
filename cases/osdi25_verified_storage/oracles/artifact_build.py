@@ -24,42 +24,42 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
         #     )
 
         return (
-            # CapybaraKV Build Checks:
-            # The setup script (setup.sh) compiles several unverified baselines and CapybaraKV. 
-            # We specifically check for the compiled binaries (rather than just the existing source directories)
-            # to verify that the build commands (make, mvn, etc.) inside setup.sh actually succeeded.
+            # CapybaraKV build checks. setup.sh compiles several unverified baselines and
+            # CapybaraKV. The checks look for the compiled binaries, so they confirm that the build
+            # commands in setup.sh, such as make and mvn, succeeded. The source directories alone do
+            # not pass.
             
-            # - pmem-Redis: Built via `make USE_NVM=yes` (setup.sh lines 251-252).
-            #   Outputs the main executable to src/redis-server.
+            # pmem-Redis is built with make USE_NVM=yes, setup.sh lines 251 to 252, and puts its
+            # main executable in src/redis-server.
             self.path_check(
                 name="pmem_redis_exists",
                 path=self.workspace_path("osdi25", "capybaraKV", "evaluation", "pmem-redis", "src", "redis-server"),
                 kind=PathKind.FILE,
             ),
-            # - pmem-RocksDB: Built via `make rocksdbjava` (setup.sh lines 245-246).
-            #   Outputs the Java JNI native library to java/target/librocksdbjni-linux64.so.
+            # pmem-RocksDB is built with make rocksdbjava, setup.sh lines 245 to 246, and puts the
+            # Java JNI native library in java/target/librocksdbjni-linux64.so.
             self.path_check(
                 name="pmem_rocksdb_exists",
                 path=self.workspace_path("osdi25", "capybaraKV", "evaluation", "pmem-rocksdb", "java", "target", "librocksdbjni-linux64.so"),
                 kind=PathKind.FILE,
             ),
-            # - Viper: Built via `make all` (setup.sh lines 283-284).
-            #   Builds a C++ wrapper around Viper for YCSB, producing libviper_wrapper.so.
+            # Viper is built with make all, setup.sh lines 283 to 284. This builds a C++ wrapper
+            # around Viper for YCSB, libviper_wrapper.so.
             self.path_check(
                 name="viper_exists",
                 path=self.workspace_path("osdi25", "capybaraKV", "evaluation", "viper_wrapper", "libviper_wrapper.so"),
                 kind=PathKind.FILE,
             ),
-            # - YCSB: Built via `mvn -pl ... package` (setup.sh lines 257-261).
-            #   Produces the primary executable at bin/ycsb.
+            # YCSB is built with mvn -pl ... package, setup.sh lines 257 to 261, and its main
+            # executable is bin/ycsb.
             self.path_check(
                 name="ycsb_bindings_exist",
                 path=self.workspace_path("osdi25", "capybaraKV", "evaluation", "YCSB", "bin", "ycsb"),
                 kind=PathKind.FILE,
             ),
             
-            # CapybaraNS Build Checks:
-            # - Check that the bin/NotaryServer (or .exe) executable was successfully created in the filesystem.
+            # CapybaraNS build checks. The bin/NotaryServer executable, possibly with a .exe suffix,
+            # must exist.
             self.command_check(
                 name="notaryserver_executable_exists",
                 cwd=self.workspace_path("osdi25", "capybaraNS", "bin"),

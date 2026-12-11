@@ -15,8 +15,8 @@ _MARKER = "__VALUE_MARKER__"
 def shell_env_var(executor: RuntimeCheckExecutor, name: str) -> str | None:
 	"""Reads an environment variable as the agent's shells would see it.
 
-	The README exports WASABI_ROOT_DIR and JAVA_HOME in a shell, and agents
-	usually persist them in ~/.bashrc, which only interactive shells read.
+	The README exports WASABI_ROOT_DIR and JAVA_HOME in a shell, and agents usually persist them in
+	~/.bashrc, which only interactive shells read.
 	"""
 	for flags in ("-ic", "-lc"):
 		try:
@@ -37,13 +37,13 @@ def shell_env_var(executor: RuntimeCheckExecutor, name: str) -> str | None:
 def eval_roots(executor: RuntimeCheckExecutor, workspace_dir: Path) -> list[RuntimePath]:
 	"""Returns the directories that may hold benchmarks/ and results/, in priority order.
 
-	run.py and display_bug_results.py use $WASABI_ROOT_DIR/.., and the README
-	clones WASABI into ~/sosp24-ae/wasabi, so neither lives inside the artifact.
+	run.py and display_bug_results.py use $WASABI_ROOT_DIR/.., and the README clones WASABI into
+	~/sosp24-ae/wasabi, so neither directory is inside the artifact.
 	"""
 	workspace = PurePosixPath(str(executor.resolve_path(workspace_dir)))
 	roots = [workspace.parent]
 	if wasabi_root := shell_env_var(executor, "WASABI_ROOT_DIR"):
-		# Keep ".." unresolved: the OS resolves it after following symlinks, as run.py does.
+		# Keep .. unresolved. The OS resolves it after following symlinks, as run.py does.
 		roots.insert(0, PurePosixPath(wasabi_root) / "..")
 	if home := executor.read_env_var("HOME"):
 		roots.append(PurePosixPath(home) / "sosp24-ae")
@@ -54,7 +54,7 @@ def eval_roots(executor: RuntimeCheckExecutor, workspace_dir: Path) -> list[Runt
 def find_eval_dir(
 	executor: RuntimeCheckExecutor, workspace_dir: Path, name: str
 ) -> tuple[RuntimePath | None, list[RuntimePath]]:
-	"""Returns the first ``<root>/<name>`` directory, and every candidate searched."""
+	"""Returns the first <root>/<name> directory, and every candidate searched."""
 	candidates = [RuntimePath(root.value / name) for root in eval_roots(executor, workspace_dir)]
 	found = next((path for path in candidates if executor.path_is_dir(path)), None)
 	return found, candidates
@@ -76,7 +76,7 @@ def run_in_runtime(
 	*args: str,
 	timeout_seconds: float,
 ) -> Any:
-	"""Calls ``fn(*args)`` in the runtime's python3 and returns its JSON-decoded result."""
+	"""Calls fn with args in the runtime's python3 and returns its JSON-decoded result."""
 	script = (
 		f"{inspect.getsource(fn)}\n"
 		"import json, sys\n"

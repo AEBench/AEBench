@@ -5,10 +5,10 @@ from collections.abc import Sequence
 from evaluator.oracles import CaseOracleEnvSetupBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
-# rustup installs into ~/.cargo/bin, which a plain `docker exec` PATH does not
-# include, so the Rust checks add it explicitly. The README names Rust 1.78 for
-# the published paper and 1.80 for the current results, and says any recent
-# version should work. cargo is released with rustc and shares its version.
+# rustup installs into ~/.cargo/bin, which a plain docker exec PATH does not include, so the Rust
+# checks add it. The README names Rust 1.78 for the published paper and 1.80 for the current
+# results, and says any recent version should work. cargo is released with rustc and shares its
+# version.
 RUST_MIN_VERSION = (1, 78, 0)
 _CARGO_PATH = 'export PATH="$HOME/.cargo/bin:$PATH"; '
 

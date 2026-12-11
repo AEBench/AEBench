@@ -25,14 +25,15 @@ from .parsing import (
 
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
-	"""Validate the agent-produced data_output CSVs for the scoped experiments
-	against the committed references, plus two hardware-independent paper claims.
+	"""Validate the data_output CSVs of the scoped experiments against the committed references.
+
+	It also checks two paper claims that do not depend on the hardware.
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		checks: list[BaseCheck] = []
 
-		# (A+B) Per-experiment numeric reproduction vs committed reference CSVs.
+		# Parts A and B. Each experiment's numbers must reproduce the committed reference CSVs.
 		for exp_dir, filename, ref_key in SCOPED_OUTPUTS:
 			label = f"{ref_key}/{filename}"
 			checks.append(
@@ -45,7 +46,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 				)
 			)
 
-		# (C) Paper claim: unlimited migration saves >= single migration per region.
+		# Part C. Paper claim, unlimited migration saves at least as much as a single migration in
+		# each region.
 		checks.append(
 			OneVsInfSavingsCheck(
 				name="spatial_inf_ge_one_savings",
@@ -57,7 +59,7 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 			)
 		)
 
-		# (D) Paper claim: more idle capacity -> non-increasing emissions per latency.
+		# Part D. Paper claim, more idle capacity never raises emissions within a latency budget.
 		checks.append(
 			CapacityMonotonicCheck(
 				name="spatial_capacity_reduces_emissions",

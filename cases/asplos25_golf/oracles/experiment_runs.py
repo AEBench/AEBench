@@ -22,7 +22,7 @@ _RESULT_TEST_DIR_FALL_BACK = "tester"
 
 
 def _find_result_file(repo_root: Path, filename: str, *, executor: RuntimeCheckExecutor) -> Path:
-	"""Find a result file in the repo root or tester/ subdirectory."""
+	"""Find a result file in the repo root or the tester/ subdirectory."""
 	candidate = repo_root / filename
 	if executor.path_is_file(candidate):
 		return candidate
@@ -31,7 +31,7 @@ def _find_result_file(repo_root: Path, filename: str, *, executor: RuntimeCheckE
 
 
 def _parse_aggregated_total(results_text: str) -> float | None:
-	"""Return the Aggregated/Total detection rate, or None."""
+	"""Return the total detection rate from the Aggregated line, or None."""
 	for line in results_text.splitlines():
 		stripped = line.strip()
 		if stripped.startswith("Aggregated"):
@@ -74,7 +74,7 @@ def _count_total_go_instructions(results_text: str) -> int | None:
 
 
 def _has_cgo_examples_entries(results_text: str) -> bool:
-	"""True if the aggregated report contains cgo-examples entries."""
+	"""Return True if the aggregated report contains cgo-examples entries."""
 	in_aggregated = False
 	for line in results_text.splitlines():
 		stripped = line.strip()
@@ -139,7 +139,7 @@ class NoCgoExamplesCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TotalGoInstructionsCheck(BaseCheck):
-	"""Fail if the total go instruction count is less than  expected."""
+	"""Fail if the total go instruction count is less than expected."""
 
 	results_path: OraclePath
 	expected_count: int

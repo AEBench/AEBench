@@ -19,8 +19,8 @@ from .parsing import CarbonReductionCheck, GaiaSummaryCheck, ReservedCostReducti
 
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
-	"""Validate the agent-produced results/simulation/pai_1k/*.csv against the
-	committed ground truth and the paper's carbon/cost trends.
+	"""Validate the agent's results/simulation/pai_1k/*.csv against the committed ground truth and the
+	paper's carbon and cost trends.
 	"""
 
 	def _summary_path(self, filename: str):
@@ -32,7 +32,7 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 		rel_tol = float(ref.get("rel_tolerance", DEFAULT_REL_TOL))
 		checks: list[BaseCheck] = []
 
-		# the results directory exists.
+		# The results directory exists.
 		checks.append(
 			self.path_check(
 				name="results_dir_exists",
@@ -41,8 +41,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 			)
 		)
 
-		# Per-run: file present, well-formed, and numerically reproduces
-		# the reference carbon_cost / dollar_cost within relative tolerance.
+		# For each run, the file is present, well formed, and reproduces the reference carbon_cost
+		# and dollar_cost within the relative tolerance.
 		for filename in sorted(runs):
 			expected = runs[filename]
 			checks.append(
@@ -56,7 +56,7 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 				)
 			)
 
-		# Paper claim: carbon-aware shifting reduces carbon vs the agnostic baseline.
+		# Paper claim. Carbon-aware shifting emits less carbon than the carbon-agnostic baseline.
 		checks.append(
 			CarbonReductionCheck(
 				name="carbon_aware_reduces_carbon",
@@ -68,8 +68,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 			)
 		)
 
-		# Paper claim: allocating reserved instances lowers total dollar cost
-		# relative to no reserved instances.
+		# Paper claim. Reserved instances lower the total dollar cost compared with no reserved
+		# instances.
 		checks.append(
 			ReservedCostReductionCheck(
 				name="reserved_instances_reduce_cost",

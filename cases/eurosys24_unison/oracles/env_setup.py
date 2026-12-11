@@ -23,8 +23,8 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
         repo_root = find_repo_root(self.workspace_path())
 
         checks: list[BaseCheck] = [
-            # Versioned toolchain checks for every README software dependency we
-            # can probe locally (Python, g++/clang, Git, CMake, OpenMPI).
+            # Version checks for every README software dependency that can be probed locally. These
+            # are Python, g++ or clang, Git, CMake, and OpenMPI.
             self.version_check(
                 name="python3_version",
                 cmd=("python3", "--version"),
@@ -43,7 +43,8 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
                 name="gpp_version",
                 cmd=("g++", "--version"),
                 min_version=GPP_MIN_VERSION,
-                # Parses GNU g++ ("g++ (Ubuntu …) 11.4.0") and Apple Clang via g++.
+                # Parses GNU g++ output such as g++ (Ubuntu ...) 11.4.0, and Apple Clang called as
+                # g++.
                 timeout_seconds=30.0,
             ),
             self.version_check(
@@ -59,8 +60,8 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
                 min_version=MPI_MIN_VERSION,
                 version_regex=MPI_VERSION_REGEX,
                 timeout_seconds=30.0,
-                # Functional accuracy (Unison MTP vs default) does not need MPI;
-                # distributed / barrier / nullmsg experiments do.
+                # Functional accuracy, Unison MTP compared with default, does not need MPI. The
+                # distributed, barrier, and nullmsg experiments do.
                 optional=True,
             ),
             self.path_check(

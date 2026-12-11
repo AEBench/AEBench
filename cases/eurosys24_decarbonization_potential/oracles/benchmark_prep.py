@@ -13,9 +13,10 @@ from .consts import (
 
 
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
-	"""Verify the experiment inputs are staged: the committed carbon-intensity
-	trace and GCP latency matrix (in shared_data), plus each scoped experiment's
-	calculate script.
+	"""Verify that the experiment inputs are staged.
+
+	These are the committed carbon-intensity trace and the GCP latency matrix in shared_data, plus
+	each scoped experiment's calculate script.
 	"""
 
 	def requirements(self) -> Sequence[BaseCheck]:

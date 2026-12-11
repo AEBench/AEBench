@@ -14,14 +14,14 @@ from evaluator.oracles.reporting import BaseCheck, CheckResult
 
 
 def _parse_csv(text: str) -> tuple[list[str], dict[str, list[str]]]:
-	"""Parse a decarb output CSV into (header, rows-keyed-by-first-column).
+	"""Parse a decarb output CSV into the header and the rows keyed by their first column.
 
-	The first column is a row key (zone code / latency / migration label); the
-	remaining columns are numeric (possibly empty). Raises ValueError on an empty
-	table, a row whose width differs from the header, or duplicate row keys.
+	The first column is a row key, a zone code, latency, or migration label. The remaining columns
+	are numeric and may be empty. Raises ValueError on an empty table, a row whose width differs
+	from the header, or duplicate row keys.
 
-	Rectangularity is enforced here so callers can zip rows against the header
-	without a ragged row silently truncating the comparison.
+	Every row must have the header's width, so callers can zip rows against the header and a short
+	row cannot silently cut the comparison short.
 	"""
 	rows = list(csv.reader(text.splitlines()))
 	rows = [r for r in rows if r]
@@ -46,10 +46,11 @@ def _read_csv(
 
 
 def _label_mismatch(observed: Sequence[str], expected: Sequence[str]) -> str | None:
-	"""Describes how observed labels differ from expected, or None when identical.
+	"""Describe how the observed labels differ from the expected ones, or return None when they are
+	identical.
 
-	The claim checks read a table positionally, so both the label set and its order
-	have to match before a claim verified over those labels means anything.
+	The claim checks read a table by position, so both the label set and its order must match before
+	a claim checked over those labels means anything.
 	"""
 	if tuple(observed) == tuple(expected):
 		return None
@@ -61,7 +62,8 @@ def _label_mismatch(observed: Sequence[str], expected: Sequence[str]) -> str | N
 
 
 def _cells_match(observed: str, reference: str, rel_tol: float) -> bool:
-	"""Numeric cells match within relative tolerance; otherwise exact string match."""
+	"""Numeric cells match within the relative tolerance. Other cells must match exactly as strings.
+	"""
 	obs, ref = observed.strip(), reference.strip()
 	if obs == ref:
 		return True
@@ -74,8 +76,10 @@ def _cells_match(observed: str, reference: str, rel_tol: float) -> bool:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CsvNumericMatchCheck(BaseCheck):
-	"""Compare a produced CSV against a committed reference: same header, same row
-	keys, and every cell equal (numeric within relative tolerance).
+	"""Compare a produced CSV against a committed reference.
+
+	The header and row keys must be the same, and every cell must be equal, numeric cells within the
+	relative tolerance.
 	"""
 
 	label: str
@@ -109,8 +113,9 @@ class CsvNumericMatchCheck(BaseCheck):
 		errors: list[str] = []
 		for key, ref_cells in ref_rows.items():
 			obs_cells = obs_rows[key]
-			# strict=True: both tables are rectangular and their headers already
-			# matched, so a length mismatch here is an invariant violation, not data.
+			# zip uses strict=True. Both tables have rows as wide as their headers, and the headers
+			# already matched, so a length mismatch here is a bug in this code and says nothing
+			# about the data.
 			for col, o, r in zip(ref_header[1:], obs_cells, ref_cells, strict=True):
 				if not _cells_match(o, r, self.rel_tol):
 					errors.append(f"row {key!r} col {col!r}: got {o!r}, expected {r!r}")
@@ -127,11 +132,11 @@ class CsvNumericMatchCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class OneVsInfSavingsCheck(BaseCheck):
-	"""Paper claim (spatial): unlimited migration ("inf") yields at least as much
-	carbon savings as a single migration ("one") in every region.
+	"""Check the spatial claim that unlimited migration, inf, saves at least as much carbon as a single
+	migration, one, in every region.
 
-	"Every region" is part of the claim, so a table missing regions fails rather
-	than reporting the claim upheld across whichever subset it does contain.
+	Every region is part of the claim, so a table missing regions fails and the claim is never
+	reported as upheld over a subset.
 	"""
 
 	observed_path: OraclePath
@@ -173,13 +178,14 @@ class OneVsInfSavingsCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CapacityMonotonicCheck(BaseCheck):
-	"""Paper claim (spatial): within each latency budget (row), emissions are
-	non-increasing as idle capacity grows across the columns (more spare capacity
-	enables more shifting to cleaner regions). Empty cells are skipped.
+	"""Check the spatial claim that emissions do not increase as idle capacity grows, within each
+	latency budget.
 
-	The capacity columns are validated before the sweep: read left-to-right as
-	increasing capacity, a table with columns dropped or reordered would make the
-	monotonicity result meaningless rather than false.
+	Each row is a latency budget and the columns are capacities. More spare capacity allows more
+	shifting to cleaner regions. Empty cells are skipped.
+
+	The capacity columns are checked before the sweep. The check reads them left to right as
+	increasing capacity, so with columns dropped or reordered its result would mean nothing.
 	"""
 
 	observed_path: OraclePath

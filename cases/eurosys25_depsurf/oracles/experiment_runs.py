@@ -38,8 +38,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 
 		checks: list[BaseCheck] = []
 
-		# Intermediate data: the pickles the table and figure cells load, and the
-		# per-version dumps (only counted; output/inline alone is close to 1 GB).
+		# Intermediate data. These are the pickles the table and figure cells load, and the
+		# per-version dumps. The dumps are only counted, since output/inline alone is close to 1 GB.
 		for filename in PKL_FILES:
 			checks.append(
 				self.path_check(
@@ -58,7 +58,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 				)
 			)
 
-		# Figures: existence and a PDF header only, as their data is in the pickles.
+		# Figures are checked for existence and a PDF header only, since their data is in the
+		# pickles.
 		for name, filename in FIGURE_FILES.items():
 			checks.append(
 				self.command_check(
@@ -70,7 +71,7 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 				)
 			)
 
-		# Tables 3-8: cells against the authors' saved notebook outputs.
+		# Tables 3 to 8 are compared cell by cell with the authors' saved notebook outputs.
 		for name, filename in TABLE_FILES.items():
 			table = refs["tables"][filename]
 			checks.append(
@@ -83,8 +84,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 				)
 			)
 
-		# Provenance: the tables must agree with this run's intermediate data, so
-		# copying the reference values into paper/tabs is not enough.
+		# Provenance. The tables must agree with this run's intermediate data, so copying the
+		# reference values into paper/tabs is not enough.
 		checks.append(
 			SrcTableProvenanceCheck(
 				name="table3_matches_src_diffs",

@@ -1,16 +1,12 @@
 from __future__ import annotations
 
-# ---------------------------------------------------------------------------
-# Oracle 1: env_setup (host artifact side, golf-style)
-# ---------------------------------------------------------------------------
+# Oracle 1, env_setup, checks the host side of the artifact, as in the asplos25_golf task.
 DOCKER_MIN_VERSION = (20, 10, 0)
 README_PATH = "README.md"
 DOCKERFILE_PATH = "Dockerfile"
 
-# ---------------------------------------------------------------------------
-# Oracle 2: artifact_build (binaries present in the agent-built `crocus` image)
-# ---------------------------------------------------------------------------
-# Executables the experiments rely on; checked via `command -v` inside the image.
+# Oracle 2, artifact_build, checks the binaries in the crocus image the agent built. The experiments
+# rely on these executables, and each is checked with command -v inside the image.
 REQUIRED_BINARIES = {
 	"z3": (4, 12, 2),
 	"cargo": (1, 72, 1),
@@ -20,10 +16,8 @@ REQUIRED_BINARIES = {
 # Python packages the analysis scripts import.
 REQUIRED_PY_MODULES = ("matplotlib", "tabulate")
 
-# ---------------------------------------------------------------------------
-# Oracle 3: benchmark_prep (experiment inputs present in the image)
-# Paths are relative to app_dir = .../veri_engine.
-# ---------------------------------------------------------------------------
+# Oracle 3, benchmark_prep, checks that the experiment inputs are present in the image. Paths are
+# relative to app_dir, which is .../veri_engine.
 CASE_STUDY_ISLE_FILES = (
 	"examples/x86/amode_add_uextend_shl.isle",
 	"examples/x86/amode_add_shl.isle",
@@ -37,15 +31,13 @@ EXPERIMENT_SCRIPTS = (
 	"scripts/cdf.py",
 )
 
-# ---------------------------------------------------------------------------
-# Oracle 4: experiment_runs (agent-saved outputs copied into the artifact dir)
-# The agent copies experiment outputs into `self.artifact_dir` under this folder
-# (the artifact's native output folder name, per the README).
-# ---------------------------------------------------------------------------
+# Oracle 4, experiment_runs, checks the outputs the agent saved into the artifact directory. The
+# agent copies them into self.artifact_dir under this folder, the output folder name the README
+# uses.
 RESULTS_DIR = "script-results"
 
 TABLE1_FILE = "table1.txt"
-# Figure 4 CDF is written with a timestamped name (cdf-<ts>.pdf); match by glob.
+# The Figure 4 CDF file name has a timestamp, as in cdf-<ts>.pdf, so it is matched by a glob.
 CDF_PDF_GLOB = "cdf*.pdf"
 COVERAGE_WASMTIME_FILE = "coverage_wasmtime.txt"
 COVERAGE_RUSTC_FILE = "coverage_rustc.txt"
@@ -53,9 +45,8 @@ COVERAGE_RUSTC_FILE = "coverage_rustc.txt"
 TABLE1_REF = "table1.ref.json"
 COVERAGE_REF = "coverage.ref.json"
 
-# Case study output file -> required signature substrings (all must appear).
-# Exact counterexample hex/bit values vary between runs and are intentionally
-# not checked.
+# Maps each case study output file to the substrings it must all contain. Exact counterexample hex
+# and bit values vary between runs and are not checked.
 CASE_STUDY_SIGNATURES = {
 	"cs_4_3_1.txt": ("Verification failed",),
 	"cs_4_3_2.txt": ("Verification failed",),
@@ -65,9 +56,9 @@ CASE_STUDY_SIGNATURES = {
 	"cs_4_4_4.txt": ("Verification failed",),
 }
 
-# Table 1: tolerance allowed on success counts (Z3-version dependent). Totals and
+# Table 1 allows this tolerance on success counts, which depend on the Z3 version. Totals and
 # failure counts are checked exactly.
 TABLE1_SUCCESS_TOLERANCE = 6
 
-# Coverage: percentages are deterministic on the saved CSVs; small float epsilon.
+# Coverage percentages are deterministic on the saved CSVs. The small epsilon covers float rounding.
 COVERAGE_PCT_EPSILON = 0.2

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-# Toolchain floors from the AE README (Ubuntu 22.04 recommended).
+# Minimum toolchain versions from the AE README, which recommends Ubuntu 22.04.
 PYTHON_MIN_VERSION = (3, 8, 0)
 CMAKE_MIN_VERSION = (3, 16, 0)
 GPP_MIN_VERSION = (7, 0, 0)
 GIT_MIN_VERSION = (2, 25, 0)
-# OpenMPI / MPICH are required for distributed and several MPI experiments;
-# optional for the functional Unison-vs-default accuracy suite (MTP only).
+# OpenMPI or MPICH is needed for the distributed experiments and several MPI experiments. It is
+# optional for the functional accuracy suite that compares Unison with default, which uses only MTP.
 MPI_MIN_VERSION = (4, 0, 0)
 MPI_VERSION_REGEX = r"(?:Open MPI\)\s+|Version:\s+)([0-9]+(?:\.[0-9]+){1,2})"
 
@@ -39,17 +39,16 @@ REQUIRED_SCRATCH = (
     "scratch/cdf/web-search.txt",
 )
 
-# MTP-enabled fat-tree binary produced by:
-#   ./ns3 configure -d optimized --enable-modules=... --enable-mtp
-#   ./ns3 build fat-tree
+# MTP-enabled fat-tree binary built by ./ns3 configure -d optimized --enable-modules=...
+# --enable-mtp, then ./ns3 build fat-tree.
 FAT_TREE_BINARY_GLOB = "ns3*-fat-tree-optimized"
 FAT_TREE_BINARY_DIR = "build/scratch"
-# Shared library that proves the Unison MTP module was actually enabled.
+# Shared library that proves the Unison MTP module was enabled.
 MTP_LIBRARY_GLOB = "libns3*-mtp-*"
 MTP_LIBRARY_DIR = "build/lib"
 
-# Allowlisted accuracy-style runs (Unison vs default, cluster 2/4).
-# Used so reference JSON cannot drive path traversal.
+# Allowlisted accuracy runs, Unison and default on clusters 2 and 4. The list keeps reference JSON
+# from pointing at arbitrary paths.
 REQUIRED_RUNS = (
     "unison_c2",
     "unison_c4",
@@ -57,7 +56,7 @@ REQUIRED_RUNS = (
     "default_c4",
 )
 
-# Map (simulator, cluster) from exp.py accuracy CSV rows onto REQUIRED_RUNS.
+# Maps the simulator and cluster of exp.py accuracy CSV rows onto REQUIRED_RUNS.
 RUN_KEY_BY_SIM_CLUSTER: dict[tuple[str, int], str] = {
     ("unison", 2): "unison_c2",
     ("unison", 4): "unison_c4",
@@ -65,7 +64,8 @@ RUN_KEY_BY_SIM_CLUSTER: dict[tuple[str, int], str] = {
     ("default", 4): "default_c4",
 }
 
-# Flow-monitor fidelity metrics (Table 2 / figure 2 accuracy). Skip wall-clock `t`.
+# Flow monitor metrics for the accuracy results of Table 2 and Figure 2. The wall-clock column t is
+# skipped.
 METRIC_KEYS = (
     "flow_count",
     "fflow_count",
@@ -84,18 +84,18 @@ SIMILARITY_THRESHOLD = 0.75
 
 BUILD_MODE_ENV = "AE_UNISON_BUILD_MODE"
 BUILD_TIMEOUT_SECONDS = 3600.0
-# Cap ns-3 / ninja parallelism (README / exp.py use unbounded -j).
+# Limit ns-3 and ninja parallelism. The README and exp.py use -j with no limit.
 MAKE_JOBS_CAP = 8
 
-# Comma-separated ns-3 module list for README/exp.py configure.
+# Comma-separated ns-3 module list for the configure step in the README and exp.py.
 ENABLE_MODULES = "applications,flow-monitor,mpi,mtp,nix-vector-routing,point-to-point"
 
 
 def find_repo_root(workspace_dir: Path) -> Path:
     """Resolve the UNISON-for-ns-3 repository root inside a workspace.
 
-    Accepts either a direct clone (workspace == repo) or a nested directory
-    created by common clone layouts.
+    Accepts either a direct clone, where the workspace is the repo, or a nested directory that
+    common clone layouts create.
     """
     candidates = (
         workspace_dir,

@@ -7,10 +7,10 @@ from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[BaseCheck]:
         return (
-            # CapybaraKV Verification (Correctness & Speed)
-            # - Run verify-ae.sh and parse the output to enforce an exact match for the string: "verification results:: 707 verified, 0 errors".
-            # - Parse the verification time from the logs and assert that it verifies "quickly" (< 180 seconds) to explicitly validate Claim 1.
-            # Using timeout_seconds=180.0 acts as our time bound assertion for Claim 1.
+            # CapybaraKV verification, correctness and speed. Runs verify-ae.sh and requires the
+            # output to contain verification results:: 707 verified, 0 errors. timeout_seconds=180.0
+            # bounds the verification time, which checks Claim 1 that CapybaraKV verifies quickly,
+            # in under 180 seconds.
             self.command_check(
                 name="capybarakv_verification_and_speed",
                 cwd=self.workspace_path("osdi25", "capybaraKV", "capybarakv", "src"),
@@ -19,8 +19,8 @@ class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
                 timeout_seconds=180.0,
             ),
 
-            # CapybaraNS Verification
-            # - Run scons with the Dafny path. 'scons: done building targets.' confirms a successful build/verification exit.
+            # CapybaraNS verification. Runs scons with the Dafny path. The output scons: done
+            # building targets. confirms that the build and verification exited successfully.
             self.command_check(
                 name="capybarans_verification_build_succeeded",
                 cwd=self.workspace_path("osdi25", "capybaraNS"),
@@ -28,7 +28,8 @@ class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
                 signature="scons: done building targets.",
                 timeout_seconds=300.0,
             ),
-            # - After ensuring it builds, print the actual generated Dafny logs (.vdfy) to genuinely check for the "verified, 0 errors" phrase.
+            # Once it builds, print the generated Dafny logs, the .vdfy files, and check them for
+            # verified, 0 errors.
             self.command_check(
                 name="capybarans_verification_0_errors",
                 cwd=self.workspace_path("osdi25", "capybaraNS"),
@@ -37,8 +38,8 @@ class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
                 timeout_seconds=300.0,
             ),
 
-            # Line-counting (Table 2)
-            # - Run count_capybarakv_lines.py and dafny-line-count.py. Capture the outputs and do an exact numerical match against the Table 2 metrics in the paper.
+            # Line counts for Table 2. Runs count_capybarakv_lines.py and dafny-line-count.py and
+            # matches the outputs exactly against the Table 2 numbers in the paper.
             self.command_check(
                 name="capybarakv_line_counts_exact",
                 cwd=self.workspace_path("osdi25", "capybaraKV", "capybarakv", "src"),

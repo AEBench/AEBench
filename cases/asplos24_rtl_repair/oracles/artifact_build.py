@@ -15,9 +15,9 @@ _BUILD_TIMEOUT_SECONDS = 1800.0
 _IMPORT_TIMEOUT_SECONDS = 30.0
 _SMOKE_TIMEOUT_SECONDS = 30.0
 
-# Relative to the repo root, which every venv command uses as its cwd. The
-# venv's python is a symlink to the runtime's interpreter, so it must be run
-# through the venv path for the venv's site-packages to be used.
+# Relative to the repo root, which every venv command uses as its working directory. The venv's
+# python is a symlink to the runtime's interpreter, so it must be run through the venv path to use
+# the venv's site-packages.
 _VENV_PYTHON = "venv/bin/python"
 _MIN_PYTHON = (3, 10)
 
@@ -69,7 +69,7 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
 				)
 			)
 
-		# Imports the whole rtlrepair package, not just the packages listed above.
+		# Imports the whole rtlrepair package, including modules the list above leaves out.
 		reqs.append(
 			self.command_check(
 				name="rtlrepair_cli_help",

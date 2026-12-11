@@ -168,7 +168,7 @@ class NonEmptyFileCheck(BaseCheck):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SimulationMetricCorrelationCheck(BaseCheck):
-    """Compare computed simulator metrics against reference values via Pearson similarity."""
+    """Compare computed simulator metrics against reference values with Pearson similarity."""
 
     new_data_dir: Path
     reference_path: Path

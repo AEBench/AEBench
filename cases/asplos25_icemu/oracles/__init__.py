@@ -1,1 +1,1 @@
-"""Case-local oracle package."""
+"""Oracle package for the asplos25_icemu task."""

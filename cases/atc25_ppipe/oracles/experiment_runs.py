@@ -74,7 +74,7 @@ def _extract_plan_xputs(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlanThroughputCorrelationCheck(BaseCheck):
-	"""Pearson similarity of MILP plan throughputs against reference."""
+	"""Pearson similarity of MILP plan throughputs against the reference."""
 
 	output_dir: Path
 	reference_dir: Path

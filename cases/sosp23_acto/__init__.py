@@ -1,1 +1,1 @@
-"""Bundle content package for the case."""
+"""Package for the sosp23_acto task bundle."""

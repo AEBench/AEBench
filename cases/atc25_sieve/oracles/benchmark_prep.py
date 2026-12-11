@@ -7,7 +7,9 @@ from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
 class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[BaseCheck]:
         return (
-            # Uses `docker exec failslow4` to check if a specific `.jar` file exists inside the `failslow4` container, which the author comments "guarantees `reproduce_zk4_server.sh` was run successfully."
+            # Copies the failslow jar out of the failslow4 container with docker cp to check that it
+            # exists. The author notes that this jar guarantees reproduce_zk4_server.sh ran
+            # successfully.
             self.command_check(
                 name="engine_started",
                 cwd=self.workspace_path(),

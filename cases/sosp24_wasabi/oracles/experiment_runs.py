@@ -14,13 +14,14 @@ from .common import find_eval_dir, missing_dir_check, run_in_runtime
 
 _Buckets = dict[tuple[str, str], set[str]]
 
-# The min percentege of bugs we expect to reproduce
+# The minimum share of bugs that must reproduce.
 _COVERAGE_THRESHOLD = 0.75
-# Ignore benchmarks built with gradle -- they require manual intervention
+# Ignore benchmarks built with gradle, since they need manual steps.
 _UNSCORED_BENCHMARKS = frozenset({"cassandra", "elasticsearch"})
 
 
-# Search "[Injection] ... | Retry location ---<location>--- |" line in a test log.
+# Search a test log for the line [Injection] ... | Retry location ---<location>--- | and read the
+# location.
 def _find_injected_locations(results_root: str, *wanted: str) -> list[str]:
 	import pathlib
 	import re
@@ -91,7 +92,7 @@ def _load_observed(
 def _injected_locations(
 	results_root: RuntimePath, locations: set[str], *, executor: RuntimeCheckExecutor
 ) -> set[str]:
-	"""Returns the ``locations`` that a raw WASABI test log shows faults injected at."""
+	"""Returns the locations that a raw WASABI test log shows faults injected at."""
 	if not locations:
 		return set()
 	try:

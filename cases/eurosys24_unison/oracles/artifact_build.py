@@ -52,7 +52,7 @@ class GlobPresentCheck(BaseCheck):
 
 
 def _make_jobs() -> int:
-    """Bound ns-3 / ninja parallelism; exp.py uses unbounded build parallelism."""
+    """Limit ns-3 and ninja parallelism. exp.py builds with no limit on parallelism."""
     cpu_count = os.cpu_count() or 1
     return max(1, min(cpu_count, MAKE_JOBS_CAP))
 
@@ -69,9 +69,8 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):
         binary_dir = repo_root / FAT_TREE_BINARY_DIR
 
         if mode == "command":
-            # Upstream README / exp.py:
-            #   ./ns3 configure -d optimized --enable-modules=... --enable-mtp
-            #   ./ns3 build fat-tree
+            # The upstream README and exp.py run ./ns3 configure -d optimized --enable-modules=...
+            # --enable-mtp, then ./ns3 build fat-tree.
             jobs = _make_jobs()
             return (
                 self.command_check(

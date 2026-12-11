@@ -7,8 +7,8 @@ from pathlib import Path
 from evaluator.oracles import CaseOracleBenchmarkPrepBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
-# Passes when the source in the current directory is at version $1: a MySQL
-# release (from MYSQL_VERSION, as in the release tarball) or a git commit.
+# Passes when the source in the current directory is at version $1. That is either a MySQL release,
+# read from MYSQL_VERSION as in the release tarball, or a git commit.
 _SOURCE_VERSION_SCRIPT = """\
 if [ -f MYSQL_VERSION ]; then
 	. ./MYSQL_VERSION
@@ -74,8 +74,8 @@ class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
 			),
 		]
 
-		# Each database is built natively from source in <repo>/<db>_test/<source>,
-		# the directory scripts/<db>/run_test.sh downloads it to.
+		# Each database is built natively from source in <repo>/<db>_test/<source>, the directory
+		# that scripts/<db>/run_test.sh downloads it to.
 		for benchmark in benchmarks:
 			source_dir = repo_root / f"{benchmark}_test" / sources[benchmark]
 

@@ -21,7 +21,7 @@ _BUILD_MODE_ENV = "AE_HERBIE_BUILD_MODE"
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HerbieBinaryLocatedCheck(BaseCheck):
-	"""Fail if herbie binary or Racket entry point is unavailable."""
+	"""Fail if the herbie binary or the Racket entry point is unavailable."""
 
 	repo_root: OraclePath
 
@@ -34,7 +34,7 @@ class HerbieBinaryLocatedCheck(BaseCheck):
 
 		rkt_paths = (
 			Path(self.repo_root) / "src" / "herbie.rkt",
-			# arith25 tag uses src/main.rkt instead of src/herbie.rkt.
+			# At the arith25 tag the entry point is src/main.rkt, so accept it as well.
 			Path(self.repo_root) / "src" / "main.rkt",
 		)
 		if any(executor.path_is_file(rkt_path) for rkt_path in rkt_paths):

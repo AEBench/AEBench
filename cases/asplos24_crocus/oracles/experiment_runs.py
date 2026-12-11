@@ -22,7 +22,7 @@ from .parsing import CoveragePercentCheck, FileContainsCheck, Table1CountsCheck
 
 
 class OracleExperimentRuns(CaseOracleExperimentRunsBase):
-	"""Validate the agent-saved experiment outputs under crocus-results/."""
+	"""Validate the experiment outputs the agent saved under script-results/."""
 
 	def requirements(self) -> Sequence[BaseCheck]:
 		table1 = json.loads(self.read_text(self.ref_path(TABLE1_REF)))
@@ -47,7 +47,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 			)
 		)
 
-		# Six case-study reproductions (signature lines; hex/bit values ignored).
+		# Six case-study reproductions, checked by their signature lines. Hex and bit values are
+		# ignored.
 		for filename, signatures in CASE_STUDY_SIGNATURES.items():
 			checks.append(
 				FileContainsCheck(
@@ -57,8 +58,8 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 				)
 			)
 
-		# Figure 4 CDF: file-existence only (no numeric claim). The PDF name is
-		# timestamped, so match by glob.
+		# Figure 4 CDF. Only the file's existence is checked, as there is no numeric claim. The PDF
+		# name has a timestamp, so it is matched by a glob.
 		checks.append(
 			self.min_matching_entry_count_check(
 				name="cdf_pdf_exists",
@@ -68,7 +69,7 @@ class OracleExperimentRuns(CaseOracleExperimentRunsBase):
 			)
 		)
 
-		# Part 3 rule-coverage percentages (deterministic on the pre-saved CSVs).
+		# Part 3 rule-coverage percentages, deterministic on the saved CSVs.
 		checks.append(
 			CoveragePercentCheck(
 				name="coverage_wasmtime",

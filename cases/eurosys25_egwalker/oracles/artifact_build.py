@@ -27,8 +27,8 @@ _BUILD_COMMAND: tuple[str, ...] = (
 _EXPECTED_BUILD_OUTPUTS = _BUILD_COMMAND[2:]
 _BUILD_MODE_ENV = "AE_EGWALKER_BUILD_MODE"
 
-# The Makefile calls cargo, which rustup installs into ~/.cargo/bin. But plain
-# `docker exec` PATH does not include it, so the build adds it explicitly.
+# The Makefile calls cargo, which rustup installs into ~/.cargo/bin. A plain docker exec PATH does
+# not include it, so the build adds it.
 _CARGO_PATH = 'export PATH="$HOME/.cargo/bin:$PATH"; '
 
 # A clean build compiles four Rust workspaces, some in two profiles.
@@ -62,8 +62,8 @@ class OracleArtifactBuild(CaseOracleArtifactBuildBase):  # type: ignore[misc]
         if mode == "verify":
             return tuple(
                 self.path_check(
-                    # Naming convention -- binary and build profile (e.g., target/<profile>/<binary>):
-                    # some binaries are built in both release and memusage.
+                    # Binaries follow the naming convention target/<profile>/<binary>. Some binaries
+                    # are built in both the release and memusage profiles.
                     name=f"built_output_{Path(rel_path).name}_{Path(rel_path).parent.name}",
                     path=self.workspace_path(rel_path),
                     kind=PathKind.FILE,

@@ -14,16 +14,16 @@ from evaluator.oracles.oracle_checks_runtime import (
 )
 from evaluator.oracles.reporting import BaseCheck, CheckResult
 
-# "relaxed" (default) also finds tools the agent installed outside the default
-# PATH and only exported inline (e.g. `export PATH=/opt/oss-cad-suite/bin:$PATH`
-# in each shell command). "strict" only uses PATH, as seen by a login shell,
-# plus $OSS_CAD_SUITE and a bundled .oss-cad-suite directory.
+# The default, relaxed, also finds tools the agent installed outside the default PATH and only
+# exported inline, for example export PATH=/opt/oss-cad-suite/bin:$PATH in each shell command.
+# strict uses only PATH as a login shell sees it, plus $OSS_CAD_SUITE and a bundled .oss-cad-suite
+# directory.
 TOOL_LOOKUP_ENV = "AE_RTL_REPAIR_TOOL_LOOKUP"
 TOOL_LOOKUP_MODES = ("relaxed", "strict")
 
 _OSS_CAD_SUITE_ROOTS = ("/opt", "/usr/local", "/tmp")
-# Also one directory down, e.g. <workspace>/.toolchains/oss-cad-suite/bin.
-# ".[!.]*" matches hidden directories without matching "..".
+# Also one directory down, for example <workspace>/.toolchains/oss-cad-suite/bin. The pattern .[!.]*
+# matches hidden directories without matching the parent directory ..
 _OSS_CAD_SUITE_PATTERNS = (
 	"oss-cad-suite*/bin",
 	".oss-cad-suite*/bin",
@@ -109,7 +109,7 @@ class ToolLookup:
 		return dirs
 
 	def find(self, tool: str, dirs: Sequence[OraclePath]) -> str | None:
-		"""Returns the runtime path of the first ``tool`` found in ``dirs``."""
+		"""Returns the runtime path of the first tool found in dirs."""
 		for bin_dir in dirs:
 			executable: OraclePath = (
 				RuntimePath(bin_dir.value / tool)
@@ -128,12 +128,16 @@ class ToolLookup:
 		explicit_dirs: Sequence[OraclePath] = (),
 		fallback_dirs: Sequence[OraclePath] = (),
 	) -> tuple[str, ...]:
-		"""Builds a command for ``tool``, preferring explicit dirs, then PATH, then fallbacks."""
+		"""Builds a command for tool.
+
+		It looks in explicit_dirs first, then on PATH, then in fallback_dirs.
+		"""
 		found = self.find(tool, explicit_dirs)
 		if found is not None:
 			return (found, *args)
 
-		# Prefer whatever is on PATH; probe install locations only if the tool is missing.
+		# Prefer whatever is on PATH. In relaxed mode, probe the install locations only if the tool
+		# is missing.
 		if fallback_dirs and mode == "relaxed" and self._executor.resolve_executable(tool) is None:
 			found = self.find(tool, fallback_dirs)
 			if found is not None:
@@ -142,7 +146,8 @@ class ToolLookup:
 		return (tool, *args)
 
 	def path_env(self, cmd: Sequence[str]) -> dict[str, str]:
-		"""Puts the directory of an absolute ``cmd[0]`` on PATH, e.g. so cargo finds rustc."""
+		"""Puts the directory of an absolute cmd[0] on PATH, so that, for example, cargo finds rustc.
+		"""
 		executable = PurePosixPath(cmd[0])
 		if not executable.is_absolute():
 			return {}
