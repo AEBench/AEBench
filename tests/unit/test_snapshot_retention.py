@@ -9,8 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluator.loader import load_case_spec
-from models import RuntimeConfig, RuntimeInfo, RuntimeMode, TaskConfig
+from evaluator.loader import load_task_spec
+from models import RunConfig, RuntimeConfig, RuntimeInfo, RuntimeMode
 from runtime.backend import DockerRuntime
 from runtime.reporting import snapshot_status
 
@@ -18,7 +18,7 @@ from runtime.reporting import snapshot_status
 def _session(runtime: RuntimeConfig) -> SimpleNamespace:
 	return SimpleNamespace(
 		task_id="test",
-		run_spec=TaskConfig(id="test", runtime=runtime),
+		run_spec=RunConfig(id="test", runtime=runtime),
 		host_workspace=Path("/host/workspace"),
 		runtime_workspace="/repo",
 		runtime_agent_user="agent",
@@ -51,7 +51,7 @@ def _stopped_container() -> DockerRuntime:
 	return DockerRuntime(
 		container_id="container-id",
 		container_name="container-name",
-		resolved_image="aebench-agent:latest",
+		resolved_image="agent-env:latest",
 		container_stopped=True,
 	)
 
@@ -63,30 +63,30 @@ def test_docker_runtime_keeps_snapshot_and_allows_an_hour_by_default() -> None:
 	assert runtime.snapshot_timeout_seconds == 3600.0
 
 
-def test_case_toml_overrides_snapshot_settings(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_case"
-	(case_dir / "refs").mkdir(parents=True)
-	(case_dir / "artifact").mkdir()
-	(case_dir / "artifact" / "README.md").write_text("# test artifact\n", encoding="utf-8")
-	(case_dir / "oracles").mkdir()
-	(case_dir / "oracles" / "env_setup.py").write_text(
-		"from evaluator.oracles.bases import CaseOracleEnvSetupBase\n"
-		"class OracleEnvSetup(CaseOracleEnvSetupBase):\n"
+def test_task_toml_overrides_snapshot_settings(tmp_path: Path) -> None:
+	task_dir = tmp_path / "test_task"
+	(task_dir / "refs").mkdir(parents=True)
+	(task_dir / "artifact").mkdir()
+	(task_dir / "artifact" / "README.md").write_text("# test artifact\n", encoding="utf-8")
+	(task_dir / "oracles").mkdir()
+	(task_dir / "oracles" / "env_setup.py").write_text(
+		"from evaluator.oracles.bases import TaskOracleEnvSetupBase\n"
+		"class OracleEnvSetup(TaskOracleEnvSetupBase):\n"
 		"	def requirements(self): return []\n",
 		encoding="utf-8",
 	)
-	(case_dir / "case.toml").write_text(
+	(task_dir / "task.toml").write_text(
 		textwrap.dedent(
 			"""\
-			id = "test_case"
+			id = "test_task"
 
-			[case_brief]
-			core_claim = "Verify the artifact builds correctly."
-			acceptable_evidence = "The binary exists and runs."
-			allowed_tolerance = "None."
+			[goal]
+			claim = "Verify the artifact builds correctly."
+			outputs = "The binary exists and runs."
+			variation = "None."
 
 			[run]
-			id = "test_case"
+			id = "test_task"
 			[run.runtime]
 			mode = "docker"
 			keep_committed_snapshot = false
@@ -99,7 +99,7 @@ def test_case_toml_overrides_snapshot_settings(tmp_path: Path) -> None:
 		encoding="utf-8",
 	)
 
-	runtime = load_case_spec(case_dir).run.runtime
+	runtime = load_task_spec(task_dir).run.runtime
 
 	assert runtime.keep_committed_snapshot is False
 	assert runtime.snapshot_timeout_seconds == 120.0
@@ -132,7 +132,7 @@ def test_successful_snapshot_is_kept_by_default(monkeypatch: pytest.MonkeyPatch)
 	tag = runtime.snapshot(session)  # type: ignore[arg-type]
 	runtime.cleanup(session)  # type: ignore[arg-type]
 
-	# The container is still removed; the committed image is not.
+	# The container is still removed. The committed image is kept.
 	assert [cmd for cmd, _ in calls] == [
 		["docker", "commit", "container-id", tag],
 		["docker", "rm", "-f", "container-id"],
@@ -149,7 +149,7 @@ def test_deleting_the_image_removes_the_committed_snapshot(
 ) -> None:
 	calls = _fake_docker(monkeypatch)
 	runtime = _stopped_container()
-	# What --delete-image applies to the case's runtime configuration.
+	# What --delete-image applies to the task's runtime configuration.
 	session = _session(
 		RuntimeConfig(
 			mode="docker", keep_committed_snapshot=False, include_workspace_in_snapshot=False

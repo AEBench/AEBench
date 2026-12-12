@@ -140,8 +140,10 @@ def test_invalid_agent_name_is_reported(tmp_path: Path) -> None:
 	[
 		("unknown_key = 1\n", "unknown_key"),
 		('trace_format = "html"\n', "trace_format"),
-		('[[secrets]]\nname = "PATH"\n', "set by AEBench"),
-		('[[secrets]]\nname = "AEBENCH_MODEL"\n', "set by AEBench"),
+		('[[secrets]]\nname = "PATH"\n', "set by Cupola"),
+		('[[secrets]]\nname = "AEBENCH_MODEL"\n', "set by Cupola"),
+		('[[secrets]]\nname = "CUPOLA_MODEL"\n', "set by Cupola"),
+		('[[secrets]]\nname = "AGENT_MODEL"\n', "set by Cupola"),
 		('[[secrets]]\nname = "BAD-NAME"\n', "invalid environment variable"),
 		('[[files]]\ntarget = "../escape"\nsources = ["~/x"]\n', "relative path"),
 		('[[files]]\ntarget = "/abs"\nsources = ["~/x"]\n', "relative path"),
@@ -206,7 +208,7 @@ def test_file_uses_the_first_candidate_whose_variables_are_set(tmp_path: Path) -
 	assert resolve_files(agent, environ={"HOME_DIR": str(home)}) == [
 		(home / "auth.json", "cfg/auth.json")
 	]
-	# A set override is used even when it is wrong, rather than silently skipped.
+	# A set override is used even when it is wrong, and is never silently skipped.
 	with pytest.raises(AgentConfigError, match="nope.json.*log in"):
 		resolve_files(
 			agent, environ={"OVERRIDE": str(tmp_path / "nope.json"), "HOME_DIR": str(home)}

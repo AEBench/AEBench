@@ -53,9 +53,9 @@ tests/
     ├── conftest.py           # sets PYTHONPATH for subprocess oracle runner
     ├── test_oracle_executor.py # run_oracle execution behavior
     ├── test_oracle_runner.py # DirectOracleRunner and SubprocessOracleRunner
-    └── mock-case/            # oracle end-to-end fixture
-        ├── fixture/          # self-contained workspace (aebench.toml + case bundle)
-        └── test_mock_case_e2e.py  # four-phase oracle execution
+    └── mock-task/            # oracle end-to-end fixture
+        ├── fixture/          # self-contained workspace (cupola.toml + task bundle)
+        └── test_mock_task_e2e.py  # four-phase oracle execution
 ```
 
 ## 4. Running individual tiers
@@ -91,7 +91,7 @@ PYTHONPATH=src uv run python -m pytest tests/functional/
 
 ### Integration tests
 
-Multiple real components exercised together. Uses a self-contained fixture case written to a temp directory. Still no live agents or Docker.
+Multiple real components exercised together. Uses a self-contained fixture task written to a temp directory. Still no live agents or Docker.
 
 ```bash
 PYTHONPATH=src uv run python -m pytest tests/integration/
@@ -103,7 +103,7 @@ If these fail with `unsupported oracle runtime mode: None`, the failure is comin
 |---|---|
 | `test_oracle_executor.py` | `run_oracle`: phase execution, failure reporting, result output |
 | `test_oracle_runner.py` | `DirectOracleRunner` and `SubprocessOracleRunner`: pass/fail on valid/empty workspace, result written to disk |
-| `test_mock_case_e2e.py` | four-phase oracle execution and result files |
+| `test_mock_task_e2e.py` | four-phase oracle execution and result files |
 
 Integration tests are tagged `@pytest.mark.sanity`. To run only sanity tests across all tiers:
 ```bash
@@ -143,4 +143,4 @@ No `pip install -e .` is required to run tests. Use `uv sync --dev` to install t
 
 - **Unit**: add under `tests/unit/`. Use `tmp_path` for temp filesystem needs. No subprocesses
 - **Functional**: add under `tests/functional/`. Use real model objects and stub oracles. No network or Docker
-- **Integration**: add under `tests/integration/`. Tag with `@pytest.mark.sanity`. Use `tmp_path` for fixture cases. Pass a `CaseConfig` directly to oracle runners when possible to avoid depending on `load_case_spec`
+- **Integration**: add under `tests/integration/`. Tag with `@pytest.mark.sanity`. Use `tmp_path` for fixture tasks. Pass a `TaskManifest` directly to oracle runners when possible to avoid depending on `load_case_spec`

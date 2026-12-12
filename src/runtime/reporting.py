@@ -19,12 +19,12 @@ from constants import (
 	TOOL_OUTPUT_DIRNAME,
 	TRANSCRIPT_BASENAME,
 )
-from models import CaseRunResult, PromptBundle, RunResult, RuntimeInfo
+from models import FileEventsInfo, PromptBundle, RunResult, RuntimeInfo, TaskRunResult
 from utils import safe_name
 
 
 @dataclass(frozen=True, slots=True)
-class TaskPaths:
+class RunPaths:
 	log_path: Path
 	report_path: Path
 	prompt_path: Path
@@ -47,8 +47,8 @@ def snapshot_status(runtime: RuntimeInfo) -> str:
 	)
 
 
-def task_paths_for(output_dir: Path, safe_id: str) -> TaskPaths:
-	return TaskPaths(
+def run_paths_for(output_dir: Path, safe_id: str) -> RunPaths:
+	return RunPaths(
 		log_path=output_dir / LOG_BASENAME_TEMPLATE.format(safe_id=safe_id),
 		report_path=output_dir / f"{safe_id}_report.md",
 		prompt_path=output_dir / PROMPT_BASENAME_TEMPLATE.format(safe_id=safe_id),
@@ -61,18 +61,18 @@ def task_paths_for(output_dir: Path, safe_id: str) -> TaskPaths:
 	)
 
 
-def case_output_dir(case_id: str, *, root: Path, explicit: Path | None = None) -> Path:
+def task_output_dir(task_id: str, *, root: Path, explicit: Path | None = None) -> Path:
 	if explicit is not None:
 		out = explicit.expanduser().resolve()
 	else:
 		stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S_%f")
-		out = (root / safe_name(case_id) / stamp).resolve()
+		out = (root / safe_name(task_id) / stamp).resolve()
 	out.mkdir(parents=True, exist_ok=True)
 	return out
 
 
-def monitor_trace_dir(case_id: str, *, root: Path, run_token: str) -> Path:
-	return (root / safe_name(case_id) / MONITOR_DIRNAME / run_token).resolve()
+def monitor_trace_dir(task_id: str, *, root: Path, run_token: str) -> Path:
+	return (root / safe_name(task_id) / MONITOR_DIRNAME / run_token).resolve()
 
 
 def write_prompt_file(prompt_path: Path, prompt_bundle: PromptBundle) -> None:
@@ -95,8 +95,8 @@ def append_run_result(output_dir: Path, result: RunResult) -> None:
 		handle.write("\n")
 
 
-def write_case_result(output_dir: Path, result: CaseRunResult) -> Path:
-	path = output_dir / "case_result.json"
+def write_task_result(output_dir: Path, result: TaskRunResult) -> Path:
+	path = output_dir / "task_result.json"
 	path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
 	return path
 
@@ -120,7 +120,13 @@ def read_agent_summary(summary_path: Path, result: RunResult) -> str:
 	return result.agent.output[:AGENT_SUMMARY_FALLBACK_MAX] or "(No summary captured)"
 
 
-def write_task_report(report_path: Path, result: RunResult, agent_summary: str) -> None:
+def write_run_report(report_path: Path, result: RunResult, agent_summary: str) -> None:
+	"""Writes the Markdown report for one run to report_path.
+
+	It lists the run's status, timings, runtime and agent. When the command monitor recorded them,
+	it adds sections for the artifact files, the container system files, the workdir snapshots and
+	the file events. The report ends with the run's error, if there is one, and agent_summary.
+	"""
 	report_path.parent.mkdir(parents=True, exist_ok=True)
 	runtime = result.runtime
 	breakdown = (
@@ -153,6 +159,11 @@ def write_task_report(report_path: Path, result: RunResult, agent_summary: str) 
 		f"- Agent reasoning effort: `{result.agent.reasoning_effort or 'default'}`",
 		f"- Agent exit code: `{result.agent.exit_code}`",
 		f"- Agent messages: `{result.agent.message_count}`",
+		*(
+			[f"- Commands running at monitor stop: `{result.command_monitor.in_flight_at_stop}`"]
+			if result.command_monitor
+			else []
+		),
 	]
 	tracked = result.command_monitor.tracked_files if result.command_monitor else None
 	if tracked is not None:
@@ -167,6 +178,11 @@ def write_task_report(report_path: Path, result: RunResult, agent_summary: str) 
 				f"- Mode changed: `{tracked.mode_changed_count}`",
 				f"- Diff: `{tracked.diff_path}`",
 			]
+		)
+	final = result.command_monitor.final_content if result.command_monitor else None
+	if final is not None:
+		lines.append(
+			f"- Final diff: `{final.diff_path}` (`{final.files}` files, `{final.omitted}` omitted)"
 		)
 	system = result.command_monitor.system_files if result.command_monitor else None
 	if system is not None:
@@ -197,15 +213,24 @@ def write_task_report(report_path: Path, result: RunResult, agent_summary: str) 
 				f"- Index: `{snapshots.index_path}`",
 			]
 		)
+	events = result.command_monitor.file_events if result.command_monitor else None
+	if events is not None:
+		lines.extend(["", "## File Events", "", f"- {file_events_status(events)}"])
 	if result.error:
 		lines.extend(["", "## Error", "", result.error])
 	lines.extend(["", "## Agent Summary", "", agent_summary])
 	report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def file_events_status(info: FileEventsInfo) -> str:
+	if info.status == "recorded":
+		return f"recorded `{info.events}` events (`{info.lost}` lost) in `{info.raw_path}`"
+	return f"{info.status}" + (f": {info.reason}" if info.reason else "")
+
+
 def write_benchmark_outputs(
 	output_dir: Path,
-	case_results: Sequence[CaseRunResult],
+	task_results: Sequence[TaskRunResult],
 	summary: Any,
 	*,
 	expected_scores: dict[str, int | None],
@@ -216,13 +241,13 @@ def write_benchmark_outputs(
 	markdown_path = output_dir / "benchmark_summary.md"
 
 	with results_path.open("w", encoding="utf-8") as fh:
-		for result in case_results:
+		for result in task_results:
 			fh.write(result.model_dump_json())
 			fh.write("\n")
 
 	summary_path.write_text(json.dumps(summary.model_dump(mode="json"), indent=2), encoding="utf-8")
 	markdown_path.write_text(
-		render_benchmark_summary_markdown(summary, case_results, expected_scores=expected_scores),
+		render_benchmark_summary_markdown(summary, task_results, expected_scores=expected_scores),
 		encoding="utf-8",
 	)
 	return str(results_path), str(summary_path), str(markdown_path)
@@ -230,23 +255,23 @@ def write_benchmark_outputs(
 
 def render_benchmark_summary_markdown(
 	summary: Any,
-	case_results: Sequence[CaseRunResult],
+	task_results: Sequence[TaskRunResult],
 	*,
 	expected_scores: dict[str, int | None],
 ) -> str:
 	lines = [
 		"# Benchmark Summary",
 		"",
-		"## Cases",
+		"## Tasks",
 		"",
-		"| Case | Claim | Case status | Oracle | Score | Output dir |",
+		"| Task | Claim | Task status | Oracle | Score | Output dir |",
 		"| --- | --- | --- | --- | --- | --- |",
 	]
-	for result in case_results:
+	for result in task_results:
 		expected = expected_scores.get(result.id)
 		score = result.oracle_result.score
 		score_text = f"{score}/{expected}" if score is not None and expected is not None else "n/a"
-		claim = _compact_text(result.case_brief.core_claim, max_length=96).replace("|", "\\|")
+		claim = _compact_text(result.goal.claim, max_length=96).replace("|", "\\|")
 		lines.append(
 			f"| `{result.id}` | {claim} | `{result.status.value}` | `{result.oracle_result.status.value}` | `{score_text}` | `{result.output_dir or 'n/a'}` |"
 		)
