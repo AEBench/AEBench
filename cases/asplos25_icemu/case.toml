@@ -1,9 +1,9 @@
 id = "asplos25_icemu"
 
-[case_brief]
-core_claim = "Build the NACHO artifact's patched LLVM toolchain, ICEmu, and plugins, then reproduce its evaluation across all nine benchmarks: NACHO retains the paper's lower average runtime-overhead trend against Clank, PROWL, and ReplayCache while producing the reported cache, checkpoint, non-volatile-memory, optimization, and power-failure results."
-acceptable_evidence = "The 72 benchmark ELF files; the 729-run matrix with a cycle result per run; the main -Os, 512-byte two-way-cache results and the NACHO power-failure re-execution values; and the three evaluation notebooks executed with their plots and tables."
-allowed_tolerance = "The pinned emulator is deterministic."
+[goal]
+claim = "Build the NACHO artifact's patched LLVM toolchain, ICEmu, and plugins, then reproduce its evaluation across all nine benchmarks: NACHO retains the paper's lower average runtime-overhead trend against Clank, PROWL, and ReplayCache while producing the reported cache, checkpoint, non-volatile-memory, optimization, and power-failure results."
+outputs = "The 72 benchmark ELF files; the 729-run matrix with a cycle result per run; the main -Os, 512-byte two-way-cache results and the NACHO power-failure re-execution values; and the three evaluation notebooks executed with their plots and tables."
+variation = "The pinned emulator is deterministic."
 
 [paper]
 title = "Data Cache for Intermittent Computing Systems with Non-Volatile Main Memory"

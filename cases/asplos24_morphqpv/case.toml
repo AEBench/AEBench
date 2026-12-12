@@ -1,9 +1,9 @@
 id = "asplos24_morphqpv"
 
-[case_brief]
-core_claim = "Reproduce the MorphQPV paper's empirical results: Quantum Lock verification speedup (Fig 7), verification confidence with reduced synthesis overhead against baselines (Table 4), execution time reduction (Fig 11a), accuracy bounds (Fig 11b), confidence distribution bounds (Fig 15), and the Clifford vs. basis gate ablation study (Fig 15a)."
-acceptable_evidence = "CSVs and plots (PDF/SVG) for each experiment: Table 4 verification confidence per circuit, the Fig 7 Quantum Lock base counts, and the sampled quantities (gate synthesis overhead, ablation accuracy, confidence distribution)."
-allowed_tolerance = "Runtimes and randomized samples vary with hardware and seeding."
+[goal]
+claim = "Reproduce the MorphQPV paper's empirical results: Quantum Lock verification speedup (Fig 7), verification confidence with reduced synthesis overhead against baselines (Table 4), execution time reduction (Fig 11a), accuracy bounds (Fig 11b), confidence distribution bounds (Fig 15), and the Clifford vs. basis gate ablation study (Fig 15a)."
+outputs = "CSVs and plots (PDF/SVG) for each experiment: Table 4 verification confidence per circuit, the Fig 7 Quantum Lock base counts, and the sampled quantities (gate synthesis overhead, ablation accuracy, confidence distribution)."
+variation = "Runtimes and randomized samples vary with hardware and seeding."
 
 [run]
 id = "asplos24_morphqpv"

@@ -1,9 +1,9 @@
 id = "osdi24_anvil"
 
-[case_brief]
-core_claim = "Set up the Anvil artifact and its ACTO dependency, then reproduce the controller evaluation outputs summarized in the artifact's table 3 workflow."
-acceptable_evidence = "The Anvil checkout, the ACTO helper libraries at the expected revision, and results/table3.md from the artifact's Table 3 workflow."
-allowed_tolerance = "Controller timings vary with hardware."
+[goal]
+claim = "Set up the Anvil artifact and its ACTO dependency, then reproduce the controller evaluation outputs summarized in the artifact's table 3 workflow."
+outputs = "The Anvil checkout, the ACTO helper libraries at the expected revision, and results/table3.md from the artifact's Table 3 workflow."
+variation = "Controller timings vary with hardware."
 
 [paper]
 url = "https://www.usenix.org/system/files/osdi24-sun-xudong.pdf"

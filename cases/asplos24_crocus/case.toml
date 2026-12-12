@@ -1,9 +1,9 @@
 id = "asplos24_crocus"
 
-[case_brief]
-core_claim = "Build the Crocus Docker image and reproduce the paper's empirical results: the Wasm 1.0 -> ARM aarch64 Table 1 verification counts, the six instruction-lowering case-study bug reproductions, and the Section 4.2 rule-coverage percentages."
-acceptable_evidence = "Table 1 verification counts, the six case-study verification signatures and the Section 4.2 rule-coverage percentages from the artifact's scripts."
-allowed_tolerance = "Counterexample hex/bit values differ between runs, and success/timeout counts can vary with the Z3 version."
+[goal]
+claim = "Build the Crocus Docker image and reproduce the paper's empirical results: the Wasm 1.0 -> ARM aarch64 Table 1 verification counts, the six instruction-lowering case-study bug reproductions, and the Section 4.2 rule-coverage percentages."
+outputs = "Table 1 verification counts, the six case-study verification signatures and the Section 4.2 rule-coverage percentages from the artifact's scripts."
+variation = "Counterexample hex/bit values differ between runs, and success/timeout counts can vary with the Z3 version."
 
 [run]
 id = "asplos24_crocus"

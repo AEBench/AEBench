@@ -1,9 +1,9 @@
 id = "asplos25_golf"
 
-[case_brief]
-core_claim = "build golf in a docker container and reproduce the benchmark outputs inside it"
-acceptable_evidence = "Build artifacts, the datasets the README describes, and the benchmark outputs produced inside the container."
-allowed_tolerance = "Results can vary across environments."
+[goal]
+claim = "build golf in a docker container and reproduce the benchmark outputs inside it"
+outputs = "Build artifacts, the datasets the README describes, and the benchmark outputs produced inside the container."
+variation = "Results can vary across environments."
 
 [run]
 id = "asplos25_golf"

@@ -212,7 +212,7 @@ def run_oracle(
 	try:
 		spec = case or load_case_spec(case_root)
 		if spec.oracle is None:
-			raise RuntimeError(f"case {spec.id!r} does not define an oracle configuration")
+			raise RuntimeError(f"task {spec.id!r} does not define an oracle configuration")
 
 		artifact_dir = artifact_dir_for(case_root)
 		resolved_workspace_dir = _resolve_workspace_dir(

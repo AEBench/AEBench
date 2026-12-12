@@ -26,8 +26,8 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 	(root / "cases.json").write_text(
 		json.dumps(
 			{
-				"cases_dir": "cases",
-				"cases": {
+				"tasks_dir": "cases",
+				"tasks": {
 					"listed": {"path": "cases/listed"},
 					"moved": {"path": "elsewhere/moved"},
 				},
@@ -96,7 +96,7 @@ def test_paths_relative_to_the_root_resolve_from_a_subdirectory(
 
 @pytest.mark.parametrize("ref", ["nope", "cases/nope", "cases/cases/listed"])
 def test_unknown_ref_raises_a_clear_error(workspace: Path, ref: str) -> None:
-	with pytest.raises(CaseResolutionError, match=f"cannot resolve case reference: {ref}"):
+	with pytest.raises(CaseResolutionError, match=f"cannot resolve task reference: {ref}"):
 		resolve_case_ref(ref, project_state=_state(workspace))
 
 
@@ -123,7 +123,7 @@ def test_registered_id_that_is_also_a_local_case_dir_stops(
 	_make_case(workspace / "drafts" / "listed")
 	monkeypatch.chdir(workspace / "drafts")
 
-	with pytest.raises(CaseResolutionError, match="ambiguous case reference: listed") as error:
+	with pytest.raises(CaseResolutionError, match="ambiguous task reference: listed") as error:
 		resolve_case_ref("listed", project_state=load_project_config(Path.cwd()))
 
 	assert "cases/listed" in str(error.value)
@@ -133,7 +133,7 @@ def test_registered_id_that_is_also_a_local_case_dir_stops(
 def test_registered_id_that_is_also_a_case_dir_at_the_root_stops(workspace: Path) -> None:
 	_make_case(workspace / "listed")
 
-	with pytest.raises(CaseResolutionError, match="ambiguous case reference: listed"):
+	with pytest.raises(CaseResolutionError, match="ambiguous task reference: listed"):
 		resolve_case_ref("listed", project_state=_state(workspace))
 
 
@@ -158,7 +158,7 @@ def test_registered_id_from_its_own_parent_dir_is_not_ambiguous(
 
 
 def test_case_template_writes_into_the_referenced_case(workspace: Path) -> None:
-	assert cli_main(["case", "template", "cases/unlisted"]) == 0
+	assert cli_main(["task", "template", "cases/unlisted"]) == 0
 
 	assert (workspace / "cases" / "unlisted" / "oracles").is_dir()
 	assert not (workspace / "cases" / "cases").exists()
@@ -167,15 +167,15 @@ def test_case_template_writes_into_the_referenced_case(workspace: Path) -> None:
 def test_case_command_reports_an_unknown_ref(
 	workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-	assert cli_main(["case", "validate", "cases/nope"]) == 2
+	assert cli_main(["task", "validate", "cases/nope"]) == 2
 
-	assert "cannot resolve case reference: cases/nope" in capsys.readouterr().err
+	assert "cannot resolve task reference: cases/nope" in capsys.readouterr().err
 	assert not (workspace / "cases" / "cases").exists()
 
 
 def test_case_init_places_a_new_case_in_the_cases_dir_or_target_dir(workspace: Path) -> None:
-	assert cli_main(["case", "init", "--blank", "--id", "fresh"]) == 0
-	assert cli_main(["case", "init", "--blank", "--id", "other", "--target-dir", "drafts/new"]) == 0
+	assert cli_main(["task", "init", "--blank", "--id", "fresh"]) == 0
+	assert cli_main(["task", "init", "--blank", "--id", "other", "--target-dir", "drafts/new"]) == 0
 
 	assert (workspace / "cases" / "fresh" / "case.toml").is_file()
 	assert (workspace / "drafts" / "new" / "case.toml").is_file()
@@ -184,6 +184,6 @@ def test_case_init_places_a_new_case_in_the_cases_dir_or_target_dir(workspace: P
 def test_case_init_prints_the_new_case_dir(
 	workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-	assert cli_main(["case", "init", "--blank", "--id", "fresh"]) == 0
+	assert cli_main(["task", "init", "--blank", "--id", "fresh"]) == 0
 
-	assert f"Initialized case bundle: {workspace / 'cases' / 'fresh'}\n" in capsys.readouterr().out
+	assert f"Initialized task: {workspace / 'cases' / 'fresh'}\n" in capsys.readouterr().out

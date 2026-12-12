@@ -10,18 +10,18 @@ import pytest
 
 from models import (
 	AgentResult,
-	CaseConfig,
-	CasePlan,
+	Goal,
 	OracleConfig,
 	OracleFailureMode,
 	OracleStatus,
 	PaperConfig,
 	PromptProfile,
+	RunConfig,
 	RunResult,
 	RuntimeConfig,
 	RuntimeInfo,
 	RuntimeMode,
-	TaskConfig,
+	TaskManifest,
 	TaskStatus,
 )
 from runtime.oracle_runner import DirectOracleRunner, SubprocessOracleRunner
@@ -98,15 +98,15 @@ _FIXTURE_ORACLE = textwrap.dedent("""\
 """)
 
 
-def _make_case_spec(id: str = "fixture_case") -> CaseConfig:
-	return CaseConfig(
+def _make_case_spec(id: str = "fixture_case") -> TaskManifest:
+	return TaskManifest(
 		id=id,
-		case_brief=CasePlan(
-			core_claim="Integration test fixture.",
-			acceptable_evidence="built.txt exists in workspace.",
-			allowed_tolerance="None.",
+		goal=Goal(
+			claim="Integration test fixture.",
+			outputs="built.txt exists in workspace.",
+			variation="None.",
 		),
-		run=TaskConfig(id=id, runtime=RuntimeConfig(mode=RuntimeMode.LOCAL)),
+		run=RunConfig(id=id, runtime=RuntimeConfig(mode=RuntimeMode.LOCAL)),
 		paper=PaperConfig(
 			url="https://example.com/paper.pdf",
 			sha256="2717c4619708f534915e7b567feaa6a1001e1a5f782268e47e7dabdefb380de4",
@@ -243,10 +243,10 @@ def fixture_case_dir_with_toml(fixture_case_dir: Path) -> Path:
 	toml_content = textwrap.dedent("""\
 		id = "fixture_case"
 
-		[case_brief]
-		core_claim = "Integration test fixture."
-		acceptable_evidence = "built.txt exists in workspace."
-		allowed_tolerance = "None."
+		[goal]
+		claim = "Integration test fixture."
+		outputs = "built.txt exists in workspace."
+		variation = "None."
 
 		[run]
 		id = "fixture_case"

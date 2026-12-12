@@ -1,7 +1,7 @@
 # `aeshell` — the command-monitoring shim
 
 A transparent stand-in for `bash`. It announces each shell invocation to the
-AEBench command broker, obeys the verdict, runs the real shell, and reports the
+Cupola command broker, obeys the verdict, runs the real shell, and reports the
 output and outcome once the command is over.
 
 Output is *not* streamed to the broker. The agent reads it live from the shim's
@@ -82,10 +82,10 @@ seccomp-unotify, or ptrace) in the broker. That is deliberately out of scope.
 
 ## Installation
 
-`aebench case monitor` installs the shim; nothing here needs doing by hand. The agent image carries the binary dormant at
+`cupola case monitor` installs the shim; nothing here needs doing by hand. The agent image carries the binary dormant at
 `/usr/lib/shell-wrapper/shell`, and the run swaps it over `/bin/bash` inside the
 container once the container is up, keeping the real shell at
-`/usr/lib/shell-wrapper/bash.real`. `aebench case run` leaves the image untouched.
+`/usr/lib/shell-wrapper/bash.real`. `cupola case run` leaves the image untouched.
 
 The shim is not swapped back. With no socket mounted -- the situation in the
 container the oracle starts from the committed snapshot -- it execs the

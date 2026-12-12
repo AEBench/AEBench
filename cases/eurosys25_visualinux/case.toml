@@ -1,9 +1,9 @@
 id = "eurosys25_visualinux"
 
-[case_brief]
-core_claim = "Visualinux can handle various data structures and components in the Linux kernel by extracting expected kernel object graphs (C1), and it achieves this with an acceptable performance overhead (C4)."
-acceptable_evidence = "The built Linux kernel (vmlinux, bzImage), the JSON object graphs exported with vplot --export for the structures the README lists, and the visualinux-sync.perf profile."
-allowed_tolerance = "Performance overhead varies with hardware."
+[goal]
+claim = "Visualinux can handle various data structures and components in the Linux kernel by extracting expected kernel object graphs (C1), and it achieves this with an acceptable performance overhead (C4)."
+outputs = "The built Linux kernel (vmlinux, bzImage), the JSON object graphs exported with vplot --export for the structures the README lists, and the visualinux-sync.perf profile."
+variation = "Performance overhead varies with hardware."
 
 [paper]
 title = "Understanding the Linux Kernel, Visually"

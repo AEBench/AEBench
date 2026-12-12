@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 import pytest
+from identity_names import identifying_names_in
 
 from config import resolve_settings
 from models import (
@@ -19,9 +20,9 @@ from models import (
 	GitSource,
 	LocalSource,
 	OverlaySource,
+	RunConfig,
 	RuntimeConfig,
 	RuntimeMode,
-	TaskConfig,
 )
 from project_config import load_project_config
 from runtime import workspace as workspace_module
@@ -33,7 +34,7 @@ _NO_OVERRIDES = {"HOME": "/nonexistent"}
 
 def _names_the_benchmark(text: str) -> bool:
 	lowered = text.lower()
-	return "aebench" in lowered or "ae_" in lowered or "artevalbench" in lowered
+	return bool(identifying_names_in(lowered)) or "ae_" in lowered
 
 
 def test_the_default_workspace_root_does_not_name_the_benchmark(tmp_path: Path) -> None:
@@ -46,7 +47,7 @@ def test_the_default_workspace_root_does_not_name_the_benchmark(tmp_path: Path) 
 def test_the_workspace_root_can_still_be_overridden(tmp_path: Path) -> None:
 	settings = resolve_settings(
 		load_project_config(tmp_path),
-		environ={"AEBENCH_EPHEMERAL_WORKSPACE_ROOT": str(tmp_path / "fast-ssd")},
+		environ={"CUPOLA_EPHEMERAL_WORKSPACE_ROOT": str(tmp_path / "fast-ssd")},
 	)
 
 	assert settings.tmp_workspace_root == tmp_path / "fast-ssd"
@@ -56,8 +57,8 @@ _UNIZK = "https://github.com/tsinghua-ideal/UniZK.git"
 _RUN_DIR = re.compile(r"^[0-9a-f]{8,}$")
 
 
-def _task(source: BenchSource | None, case_id: str = "asplos25_unizk") -> TaskConfig:
-	return TaskConfig(id=case_id, source=source, runtime=RuntimeConfig(mode=RuntimeMode.DOCKER))
+def _task(source: BenchSource | None, case_id: str = "asplos25_unizk") -> RunConfig:
+	return RunConfig(id=case_id, source=source, runtime=RuntimeConfig(mode=RuntimeMode.DOCKER))
 
 
 def test_a_workspace_path_names_neither_the_case_nor_the_benchmark(tmp_path: Path) -> None:

@@ -11,10 +11,10 @@ from models import OracleFailureMode, OracleStatus
 CASE_TOML = """\
 id = "fixture_case"
 
-[case_brief]
-core_claim = "Integration test fixture."
-acceptable_evidence = "Oracle checks pass."
-allowed_tolerance = "None."
+[goal]
+claim = "Integration test fixture."
+outputs = "Oracle checks pass."
+variation = "None."
 
 [paper]
 url = "https://example.com/paper.pdf"

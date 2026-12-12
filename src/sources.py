@@ -14,11 +14,11 @@ from urllib.parse import urlparse
 from urllib.request import urlopen
 
 from git import ensure_git_checkout, touch_git_checkout
-from models import ArchiveSource, GitSource, LocalSource, OverlaySource, TaskConfig
+from models import ArchiveSource, GitSource, LocalSource, OverlaySource, RunConfig
 from project_config import ProjectState, load_project_config
 
 
-def prepare_workspace(task: TaskConfig, input_file: Path, workspace: Path) -> Path:
+def prepare_workspace(task: RunConfig, input_file: Path, workspace: Path) -> Path:
 	"""Materializes the case's source into `workspace` and returns the artifact's root.
 
 	The artifact fills the workspace directory itself, which is kept (it may be

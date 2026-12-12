@@ -607,7 +607,7 @@ class ProcessTree:
 			root, depth = parent_root, parent_depth + 1
 
 		self.lineage[command_id] = (root, depth)
-		self.add(record.get("pid"), record.get("start_ticks"), command_id, "shim")
+		self.add(record.get("pid"), record.get("start_ticks"), command_id, "cush")
 		record.update(parent_command_id=parent, root_command_id=root, depth=depth, parent_link=link)
 
 	def close(self, command_id: str) -> None:

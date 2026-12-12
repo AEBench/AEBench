@@ -8,12 +8,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from identity_names import identifying_names_in
 
 from models import (
 	ArtifactRequirementsConfig,
+	RunConfig,
 	RuntimeConfig,
 	RuntimeMode,
-	TaskConfig,
 )
 from runtime import agent_runner
 from runtime.agent_runner import (
@@ -405,7 +406,7 @@ def test_entry_script_keeps_the_runner_variables_from_the_agent_cli(tmp_path: Pa
 
 	assert (tmp_path / "model.txt").read_text(encoding="utf-8") == "model-x"
 	child_env = (tmp_path / "env.txt").read_text(encoding="utf-8").replace(str(tmp_path), "")
-	assert "aebench" not in child_env.lower()
+	assert not identifying_names_in(child_env)
 	names = {line.split("=", 1)[0] for line in child_env.splitlines() if "=" in line}
 	assert names & set(runtime.env) == {"HOME"}
 	assert "PROMPT=do the task" in child_env
@@ -455,9 +456,9 @@ def test_support_dir_of_every_builtin_agent_does_not_name_the_benchmark(
 	assert not {"agent.toml", "install.sh"} & {path.name for path in support_dir.rglob("*")}
 	for path in support_dir.rglob("*"):
 		relative = str(path.relative_to(support_dir))
-		assert "aebench" not in relative.lower(), relative
+		assert not identifying_names_in(relative), relative
 		if path.is_file():
-			assert "aebench" not in path.read_text(encoding="utf-8").lower(), relative
+			assert not identifying_names_in(path.read_text(encoding="utf-8")), relative
 
 
 def test_local_runtime_streams_combined_output_to_file(tmp_path: Path) -> None:
@@ -473,10 +474,10 @@ def test_local_runtime_streams_combined_output_to_file(tmp_path: Path) -> None:
 def test_local_agent_process_does_not_inherit_unlisted_host_environment(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monkeypatch.setenv("AEBENCH_HOST_SECRET", "must-not-leak")
+	monkeypatch.setenv("CUPOLA_HOST_SECRET", "must-not-leak")
 	output_path = tmp_path / "runner_output.log"
 	result = LocalRuntime(workspace=str(tmp_path)).run_process_to_file(
-		["sh", "-c", 'printf %s "${AEBENCH_HOST_SECRET-unset}"'],
+		["sh", "-c", 'printf %s "${CUPOLA_HOST_SECRET-unset}"'],
 		output_path=output_path,
 		env={"PATH": os.environ["PATH"]},
 	)
@@ -486,7 +487,7 @@ def test_local_agent_process_does_not_inherit_unlisted_host_environment(
 
 
 def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="docker-artifact",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 		artifact_requirements=ArtifactRequirementsConfig(docker=True),
@@ -518,7 +519,7 @@ def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> 
 
 
 def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="monitored",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -553,7 +554,7 @@ def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
 
 
 def test_docker_run_has_no_socket_mount_without_monitoring(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="unmonitored",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -579,7 +580,7 @@ def test_docker_run_has_no_socket_mount_without_monitoring(tmp_path: Path) -> No
 
 
 def test_docker_run_mounts_the_tool_hooks_read_only(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="snapshotted",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -609,13 +610,13 @@ def test_docker_run_mounts_the_tool_hooks_read_only(tmp_path: Path) -> None:
 	assert f"{support_dir}:/run/agent" in command
 
 
-def test_agent_shell_command_can_bypass_the_shim() -> None:
+def test_agent_shell_command_can_bypass_the_cush() -> None:
 	"""Under monitoring the harness runs on the preserved real bash.
 
 	Its outer shell carries the agent's whole transcript through a pipe, and the
 	shim buffers a command's output until the command ends, so routing it through
 	the shim would hold the entire run's output in container RAM -- besides
-	recording AEBench's own two shells as if the agent had run them.
+	recording Cupola's own two shells as if the agent had run them.
 	"""
 	real_shell = "/usr/lib/shell-wrapper/bash.real"
 
@@ -655,7 +656,7 @@ def test_docker_stop_preserves_container_until_cleanup(
 	)
 	session = SimpleNamespace(
 		task_id="test",
-		run_spec=TaskConfig(
+		run_spec=RunConfig(
 			id="test",
 			runtime=RuntimeConfig(
 				mode="docker", keep_committed_snapshot=False, include_workspace_in_snapshot=False

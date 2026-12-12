@@ -6,13 +6,13 @@ from pathlib import Path
 
 from constants import ARTIFACT_DIRNAME, OraclePhaseName
 from models import (
-	CaseConfig,
 	OracleFailureMode,
 	OracleInput,
 	OraclePhaseResult,
 	OracleResult,
 	OracleScoreMode,
 	OracleStatus,
+	TaskManifest,
 	UpstreamConfig,
 )
 
@@ -40,7 +40,7 @@ def local_artifact_error(case_dir: Path, upstream: UpstreamConfig) -> str | None
 
 __all__ = [
 	"CaseBundleError",
-	"CaseConfig",
+	"TaskManifest",
 	"OracleFailureMode",
 	"OracleInput",
 	"OraclePhaseName",

@@ -1,4 +1,4 @@
-"""What the agent image contains from the AEBench checkout, and the paths it names."""
+"""What the agent image contains from the Cupola checkout, and the paths it names."""
 
 from __future__ import annotations
 
@@ -9,14 +9,15 @@ from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
 import pytest
+from identity_names import IDENTIFYING_NAMES, identifying_names_in
 
 import constants
 from evaluator.oracles.oracle_checks_runtime import DockerRuntimeCheckExecutor
-from models import RuntimeConfig, TaskConfig
+from models import RunConfig, RuntimeConfig
 from runtime import agent_runner
 from runtime.backend import DockerRuntime
 from runtime.monitors.aeshell import recorder as monitoring
-from runtime.monitors.aeshell.recorder import _INSTALL_SHIM, REAL_SHELL_PATH, SHIM_IMAGE_PATH
+from runtime.monitors.aeshell.recorder import _INSTALL_CUSH, CUSH_PATH, REAL_SHELL_PATH
 
 _DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
 
@@ -61,7 +62,7 @@ def _image_context_sources() -> list[str]:
 	return [source for inst in instructions for source in _context_sources(inst)]
 
 
-def test_the_agent_image_copies_nothing_from_the_aebench_checkout() -> None:
+def test_the_agent_image_copies_nothing_from_the_cupola_checkout() -> None:
 	# The final stage once copied pyproject.toml and uv.lock for a dependency
 	# sync nothing used; any file from the checkout can name the benchmark.
 	assert _image_context_sources() == []
@@ -70,31 +71,33 @@ def test_the_agent_image_copies_nothing_from_the_aebench_checkout() -> None:
 def test_the_agent_image_has_no_benchmark_named_paths() -> None:
 	instructions = "\n".join(_final_stage(_instructions(_DOCKERFILE.read_text(encoding="utf-8"))))
 
-	assert not re.findall(r"/[\w./-]*(?:aebench|artevalbench)[\w./-]*", instructions, re.IGNORECASE)
+	assert not re.findall(
+		rf"/[\w./-]*(?:{'|'.join(IDENTIFYING_NAMES)})[\w./-]*", instructions, re.IGNORECASE
+	)
 	assert not re.search(r"^WORKDIR\s+/opt/", instructions, re.MULTILINE)
 
 
-def test_the_shell_shim_paths_do_not_name_the_benchmark() -> None:
+def test_the_shell_cush_paths_do_not_name_the_benchmark() -> None:
 	main_rs = (_DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim/src/main.rs").read_text(
 		encoding="utf-8"
 	)
 	default = re.search(r'const DEFAULT_REAL_SHELL: &str = "([^"]+)";', main_rs)
 
-	for path in (SHIM_IMAGE_PATH, REAL_SHELL_PATH):
-		assert "aebench" not in path.lower()
+	for path in (CUSH_PATH, REAL_SHELL_PATH):
+		assert not identifying_names_in(path)
 	assert default is not None and default.group(1) == REAL_SHELL_PATH
-	assert "aebench" not in _INSTALL_SHIM.lower()
+	assert not identifying_names_in(_INSTALL_CUSH)
 
 
-def test_the_shell_shim_binary_strings_do_not_name_the_benchmark() -> None:
+def test_the_shell_cush_binary_strings_do_not_name_the_benchmark() -> None:
 	# The shim replaces /bin/bash, so `strings /bin/bash` shows every literal in it.
-	shim = _DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim"
-	for source in sorted((shim / "src").glob("*.rs")):
+	cush = _DOCKERFILE.parent / "src/runtime/monitors/aeshell/shim"
+	for source in sorted((cush / "src").glob("*.rs")):
 		code = re.sub(r"^\s*//.*$", "", source.read_text(encoding="utf-8"), flags=re.MULTILINE)
 		for literal in re.findall(r'"(?:[^"\\]|\\.)*"', code):
-			assert "aebench" not in literal.lower(), (source.name, literal)
-			assert "aeshell:" not in literal, (source.name, literal)
-	cargo = (shim / "Cargo.toml").read_text(encoding="utf-8")
+			assert not identifying_names_in(literal), (source.name, literal)
+			assert "cush:" not in literal, (source.name, literal)
+	cargo = (cush / "Cargo.toml").read_text(encoding="utf-8")
 	assert re.search(r"^\[profile\.release\][^[]*^strip = true$", cargo, re.MULTILINE)
 
 
@@ -103,8 +106,8 @@ def test_agent_scripts_copied_into_runs_do_not_name_the_benchmark() -> None:
 	# where `docker history` shows the variables the install step sets.
 	agents = _DOCKERFILE.parent / "agents"
 	for script in sorted([*agents.glob("*/agent.sh"), *agents.glob("*/install.sh")]):
-		assert "aebench" not in script.read_text(encoding="utf-8").lower(), script
-	assert "aebench" not in _DOCKERFILE.read_text(encoding="utf-8").lower()
+		assert not identifying_names_in(script.read_text(encoding="utf-8")), script
+	assert not identifying_names_in(_DOCKERFILE.read_text(encoding="utf-8"))
 
 
 def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
@@ -122,7 +125,7 @@ def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
 	runtime = DockerRuntime(image="image")
 	session = SimpleNamespace(
 		task_id="secret_case",
-		run_spec=TaskConfig(
+		run_spec=RunConfig(
 			id="secret_case",
 			runtime=RuntimeConfig(mode="docker", include_workspace_in_snapshot=False),
 		),
@@ -148,13 +151,13 @@ def test_runtime_paths_and_docker_names_do_not_name_the_benchmark_or_the_case(
 		*(shlex.join(call) for call in calls),
 	]
 	for name in names:
-		assert "aebench" not in name.lower(), name
+		assert not identifying_names_in(name), name
 		assert "secret_case" not in name, name
 
 
 def test_the_agent_image_does_not_create_a_readme_for_the_dependency_sync() -> None:
 	# A README written by a RUN step (to satisfy pyproject's readme field) would
-	# leave AEBench's description in a layer just as a COPY would.
+	# leave Cupola's description in a layer just as a COPY would.
 	text = _DOCKERFILE.read_text(encoding="utf-8")
 
 	assert not re.search(r"README", "\n".join(_final_stage(_instructions(text))))

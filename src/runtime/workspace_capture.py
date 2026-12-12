@@ -66,7 +66,7 @@ SYSTEM_FILES_DIFF_BASENAME = "system_files_diff.json"
 _EXECUTABLE_DIRS = ("/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin")
 _PYTHON_STARTUP_FILES = ("sitecustomize.py", "usercustomize.py")
 # The command monitor's install_shim() replaces bash with the shim.
-_SHIM_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
+_CUSH_INSTALLED_PATHS = frozenset({"/bin/bash", "/usr/bin/bash"})
 
 _GIT_TIMEOUT_SECONDS = 120.0
 _DOCKER_DIFF_TIMEOUT_SECONDS = 120.0
@@ -161,7 +161,7 @@ def capture_final_workspace(
 	# Unchanged since the baseline, even if its bytes differ from the commit's
 	# (git converts line endings on checkout); git keeps the commit's version.
 	changed = [rel for rel in present if not _unchanged(workspace / rel, before.get(rel))]
-	with tempfile.TemporaryDirectory(prefix="aebench-final-") as scratch:
+	with tempfile.TemporaryDirectory(prefix="cupola-final-") as scratch:
 		git = _GitCall(Path(scratch), workspace, objects)
 		git("read-tree", commit)
 		baseline = {os.fsdecode(item) for item in git("ls-files", "-z").split(b"\0") if item}
@@ -434,7 +434,7 @@ def check_system_files(container: str, trace_dir: Path) -> SystemFilesCheck | No
 	python_startup: list[str] = []
 	etc: list[str] = []
 	for kind, path in sorted(entries, key=lambda entry: entry[1]):
-		if path in parents or path in _SHIM_INSTALLED_PATHS:
+		if path in parents or path in _CUSH_INSTALLED_PATHS:
 			continue
 		entry = f"{kind} {path}"
 		name = os.path.basename(path)

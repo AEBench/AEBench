@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "cases_dir": "cases",
+  "tasks_dir": "cases",
   "default_source": {
     "url": "git@github.com:AEBench/AEBench.git",
     "ref": null,
-    "bundles_subdir": "cases"
+    "tasks_subdir": "cases"
   },
-  "cases": {
+  "tasks": {
     "asplos24_crocus": {
       "path": "cases/asplos24_crocus"
     },

@@ -1,9 +1,9 @@
 id = "eurosys24_decarbonization_potential"
 
-[case_brief]
-core_claim = "Install the Python dependencies and run the self-contained trace-analysis and spatial experiments (paper Figs 3, 5, 6) of the carbon-savings upper-bound study. Each experiment's calculate_*.py writes its CSVs to data_output/. The paper's spatial findings: unlimited migration saves at least as much carbon as a single migration per region, and more idle capacity yields non-increasing emissions."
-acceptable_evidence = "For all six scoped experiments (trace_analysis mean_and_cv + change_over_time; spatial geo_grouping_capacity, global_idle_capacity, capacity_latency, one_and_inf), the data_output/*.csv files written by running its calculate_*.py."
-allowed_tolerance = "The analysis is deterministic on the pinned dependencies. Scope: the self-contained tier that reads only the committed carbon/latency inputs; periodicity (Fig 4) and the sim_temporal / sim_what_ifs sweeps are outside it. Plots are not part of this case."
+[goal]
+claim = "Install the Python dependencies and run the self-contained trace-analysis and spatial experiments (paper Figs 3, 5, 6) of the carbon-savings upper-bound study. Each experiment's calculate_*.py writes its CSVs to data_output/. The paper's spatial findings: unlimited migration saves at least as much carbon as a single migration per region, and more idle capacity yields non-increasing emissions."
+outputs = "For all six scoped experiments (trace_analysis mean_and_cv + change_over_time; spatial geo_grouping_capacity, global_idle_capacity, capacity_latency, one_and_inf), the data_output/*.csv files written by running its calculate_*.py."
+variation = "The analysis is deterministic on the pinned dependencies. Scope: the self-contained tier that reads only the committed carbon/latency inputs; periodicity (Fig 4) and the sim_temporal / sim_what_ifs sweeps are outside it. Plots are not part of this case."
 
 [run]
 id = "eurosys24_decarbonization_potential"

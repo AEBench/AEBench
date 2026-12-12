@@ -1,9 +1,9 @@
 id = "osdi24_kondo"
 
-[case_brief]
-core_claim = "Set up the Kondo artifact and reproduce the SLOC statistics for the evaluated distributed protocols, showing that invariant taxonomy reduces proof size."
-acceptable_evidence = "kondoPrototypes/verify-all.log from a verify-all run, the generated Autogen files, and sloc.csv from evaluation/eval.py."
-allowed_tolerance = "Line counts are deterministic for a given revision; the README's SLOC table predates the artifact's last proof changes. Verification time depends on the hardware."
+[goal]
+claim = "Set up the Kondo artifact and reproduce the SLOC statistics for the evaluated distributed protocols, showing that invariant taxonomy reduces proof size."
+outputs = "kondoPrototypes/verify-all.log from a verify-all run, the generated Autogen files, and sloc.csv from evaluation/eval.py."
+variation = "Line counts are deterministic for a given revision; the README's SLOC table predates the artifact's last proof changes. Verification time depends on the hardware."
 
 [paper]
 title = "Inductive Invariants That Spark Joy: Using Invariant Taxonomies to Streamline Distributed Protocol Proofs"

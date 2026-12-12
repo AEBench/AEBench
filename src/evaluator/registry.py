@@ -17,7 +17,7 @@ from project_config import (
 	load_bundle_registry_file,
 )
 
-_WORKSPACE_CONFIG_TEXT = "# AEBench workspace configuration.\n"
+_WORKSPACE_CONFIG_TEXT = "# Cupola workspace configuration.\n"
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +68,7 @@ def register_case(
 		load_bundle_registry_file(registry_path) if registry_path.exists() else _empty_registry()
 	)
 
-	registry.cases[case_id] = BundleRegistryCase(
+	registry.tasks[case_id] = BundleRegistryCase(
 		path=_relative_to_project_root(case_dir, project_state.root)
 	)
 	_write_registry(registry_path, registry)
@@ -91,26 +91,26 @@ def resolve_case_ref(case_ref: str, *, project_state: ProjectState) -> Path:
 	"""
 	root = project_state.root
 	as_paths = [Path(case_ref).expanduser(), root / case_ref]
-	entry = project_state.registry.cases.get(case_ref)
+	entry = project_state.registry.tasks.get(case_ref)
 	if entry is not None:
 		registered = entry.resolve(root)
 		if not (registered / CASE_MANIFEST_FILENAME).is_file():
 			raise CaseResolutionError(
-				f"cannot resolve case reference: {case_ref} "
+				f"cannot resolve task reference: {case_ref} "
 				f"(registered at {entry.path}, which has no {CASE_MANIFEST_FILENAME})"
 			)
 		for path in as_paths:
 			if (path / CASE_MANIFEST_FILENAME).is_file() and path.resolve() != registered.resolve():
 				raise CaseResolutionError(
-					f"ambiguous case reference: {case_ref} is registered at {entry.path} "
-					f"and is also the case directory {path.resolve()}; pass {entry.path} "
-					f"for the registered case or ./{case_ref} for the directory"
+					f"ambiguous task reference: {case_ref} is registered at {entry.path} "
+					f"and is also the task directory {path.resolve()}; pass {entry.path} "
+					f"for the registered task or ./{case_ref} for the directory"
 				)
 		return registered.resolve()
 	for candidate in [*as_paths, project_state.config.resolve_bundles_dir(root) / case_ref]:
 		if (candidate / CASE_MANIFEST_FILENAME).is_file():
 			return candidate.resolve()
-	raise CaseResolutionError(f"cannot resolve case reference: {case_ref}")
+	raise CaseResolutionError(f"cannot resolve task reference: {case_ref}")
 
 
 def new_case_dir(
@@ -147,19 +147,19 @@ def infer_upstream_config(source: str, ref: str | None = None) -> UpstreamConfig
 			requested_ref=ref,
 		)
 
-	raise ValueError(f"unsupported case source: {source}")
+	raise ValueError(f"unsupported task source: {source}")
 
 
 def _empty_registry() -> BundleRegistry:
 	return BundleRegistry.model_validate(
 		{
-			"cases_dir": "cases",
+			"tasks_dir": "cases",
 			"default_source": {
 				"url": None,
 				"ref": None,
-				"bundles_subdir": "cases",
+				"tasks_subdir": "cases",
 			},
-			"cases": {},
+			"tasks": {},
 		}
 	)
 
@@ -168,7 +168,7 @@ def _relative_to_project_root(path: Path, root: Path) -> str:
 	try:
 		return path.expanduser().resolve().relative_to(root.expanduser().resolve()).as_posix()
 	except ValueError as exc:
-		raise ValueError(f"case bundle must live under workspace root: {path}") from exc
+		raise ValueError(f"a task must live under the workspace root: {path}") from exc
 
 
 def _write_registry(path: Path, registry: BundleRegistry) -> None:

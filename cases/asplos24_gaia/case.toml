@@ -1,9 +1,9 @@
 id = "asplos24_gaia"
 
-[case_brief]
-core_claim = "Install GAIA's Python dependencies and run its four figure scripts (figure8-9, figure10, figure11, figure12) to reproduce the deterministic carbon-aware scheduling simulation: the per-run carbon_cost/dollar_cost totals under results/simulation/pai_1k/, and the paper's headline trends (carbon-aware policies emit less carbon than the agnostic baseline; more reserved instances lower dollar cost)."
-acceptable_evidence = "For every run of the four figure scripts, results/simulation/pai_1k/<policy>.csv with its carbon_cost and dollar_cost."
-allowed_tolerance = "The simulation is deterministic (no RNG). The shipped figure scripts cover a subset of the paper (single carbon start-index 7000, pai_1k task trace)."
+[goal]
+claim = "Install GAIA's Python dependencies and run its four figure scripts (figure8-9, figure10, figure11, figure12) to reproduce the deterministic carbon-aware scheduling simulation: the per-run carbon_cost/dollar_cost totals under results/simulation/pai_1k/, and the paper's headline trends (carbon-aware policies emit less carbon than the agnostic baseline; more reserved instances lower dollar cost)."
+outputs = "For every run of the four figure scripts, results/simulation/pai_1k/<policy>.csv with its carbon_cost and dollar_cost."
+variation = "The simulation is deterministic (no RNG). The shipped figure scripts cover a subset of the paper (single carbon start-index 7000, pai_1k task trace)."
 
 [run]
 id = "asplos24_gaia"

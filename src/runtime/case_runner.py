@@ -55,7 +55,7 @@ from .agent_runner import (
 from .agents import AgentConfigError, AgentDefinition, load_agent, resolve_secrets
 from .backend import BenchRuntime, get_runtime
 from .cases import task_from_case
-from .monitors.aeshell.monitor import AeshellMonitor
+from .monitors.aeshell.monitor import ShellMonitor
 from .monitors.aeshell.recorder import WorkdirSnapshotTarget
 from .monitors.base import AgentSetup, Monitor
 from .monitors.ebpf.monitor import FileEventsMonitor
@@ -146,11 +146,11 @@ class _CaseRunner:
 			)
 		if self.task.artifact_requirements.docker and not self.options.allow_host_docker:
 			raise ValueError(
-				"this case requires access to the host Docker daemon; run it on a disposable "
+				"this task requires access to the host Docker daemon; run it on a disposable "
 				"machine and pass --allow-host-docker"
 			)
 		if self.task.runtime.mode == RuntimeMode.INHERIT:
-			raise ValueError("case execution requires runtime.mode to be local or docker")
+			raise ValueError("task execution requires runtime.mode to be local or docker")
 		if self.monitor_commands and self.task.runtime.mode != RuntimeMode.DOCKER:
 			raise ValueError(
 				"command monitoring requires runtime.mode = docker; monitoring a local "
@@ -160,7 +160,7 @@ class _CaseRunner:
 			if not self.monitor_commands:
 				# The hook asks the aeshell broker for each snapshot. Unreachable from
 				# the CLI, which offers --workdir-snapshots on case monitor alone.
-				raise ValueError("workdir snapshots require command monitoring (case monitor)")
+				raise ValueError("workdir snapshots require command monitoring (task monitor)")
 			if self.agent_definition.config.tool_hooks is None:
 				raise ValueError(
 					f"agent {self.agent_definition.name!r} has no tool hooks (tool_hooks in "
@@ -232,7 +232,7 @@ class _CaseRunner:
 
 			self.task_context = compose_task_text(
 				read_instruction_text(self.workspace, self.task.instructions.path),
-				self.case.case_brief,
+				self.case.goal,
 			)
 			prompt = build_prompt_bundle(
 				PromptArgs(
@@ -498,7 +498,7 @@ class _CaseRunner:
 			case_dir=str(self.case_root),
 			artifact_dir=str(artifact_dir_for(self.case_root)),
 			output_dir=str(self.output_dir),
-			case_brief=self.case.case_brief,
+			goal=self.case.goal,
 			runtime_result=run_result,
 			oracle_result=self.oracle_result,
 		)
@@ -528,11 +528,11 @@ class _CaseRunner:
 		return case_result
 
 	def _btrfs_workspace_root(self) -> Path:
-		"""Where workdir-snapshot workspaces go: $AEBENCH_BTRFS_WORKSPACE_ROOT."""
+		"""Where workdir-snapshot workspaces go: $CUPOLA_BTRFS_WORKSPACE_ROOT."""
 		root = self.context.settings.btrfs_workspace_root
 		if root is None:
 			raise ValueError(
-				"workdir snapshots need a btrfs directory: set AEBENCH_BTRFS_WORKSPACE_ROOT "
+				"workdir snapshots need a btrfs directory: set CUPOLA_BTRFS_WORKSPACE_ROOT "
 				"(see scripts/setup_btrfs_workspace_root.sh)"
 			)
 		return root
@@ -594,7 +594,7 @@ class _CaseRunner:
 			self.case.id, root=self.case_runs_root, run_token=secrets.token_hex(4)
 		)
 		self.monitor_dir = trace_dir
-		commands = AeshellMonitor(
+		commands = ShellMonitor(
 			trace_dir=trace_dir,
 			workspace=cast(Path, self.workspace),
 			socket_root=self._monitor_socket_root(),

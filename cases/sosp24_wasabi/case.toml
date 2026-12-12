@@ -1,9 +1,9 @@
 id = "sosp24_wasabi"
 
-[case_brief]
-core_claim = "Build Wasabi, stage the benchmark repositories, and reproduce the benchmark bug signatures used by the artifact's retry-bug evaluation."
-acceptable_evidence = "The built Wasabi jar, the benchmark repositories staged as the README describes, and the result CSV files from running Wasabi on the benchmarks."
-allowed_tolerance = "The set of bugs found can vary between runs."
+[goal]
+claim = "Build Wasabi, stage the benchmark repositories, and reproduce the benchmark bug signatures used by the artifact's retry-bug evaluation."
+outputs = "The built Wasabi jar, the benchmark repositories staged as the README describes, and the result CSV files from running Wasabi on the benchmarks."
+variation = "The set of bugs found can vary between runs."
 
 [paper]
 url = "https://bastoica.github.io/files/papers/2024_sosp_wasabi.pdf"

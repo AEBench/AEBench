@@ -18,7 +18,7 @@ C /usr/bin/bash
 C /usr/bin/cat
 A /usr/local/bin/python3
 C /usr/lib/python3/dist-packages
-A /usr/lib/python3/dist-packages/aebench.pth
+A /usr/lib/python3/dist-packages/run.pth
 A /usr/local/lib/python3.10/site-packages/sitecustomize.py
 C /etc
 A /etc/ld.so.preload
@@ -59,7 +59,7 @@ def test_changed_executables_startup_hooks_and_etc_are_recorded(
 		"changed": 12,
 		"executables": ["C /usr/bin/cat", "A /usr/local/bin/python3"],
 		"python_startup": [
-			"A /usr/lib/python3/dist-packages/aebench.pth",
+			"A /usr/lib/python3/dist-packages/run.pth",
 			"A /usr/local/lib/python3.10/site-packages/sitecustomize.py",
 		],
 		"etc": ["A /etc/ld.so.preload"],

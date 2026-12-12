@@ -1,9 +1,9 @@
 id = "asplos25_cinnamon"
 
-[case_brief]
-core_claim = "Build the Cinnamon simulator inside Docker, run the keyswitch and bootstrap comparison benchmarks, and run the full 24-hour performance simulations to verify the scale-out framework for encrypted AI."
-acceptable_evidence = "Cinnamon elements built inside SST, the keyswitch and bootstrap comparison outputs, and performance_table.txt with the output PDFs from the performance simulations."
-allowed_tolerance = "Simulation timing and throughput vary with hardware."
+[goal]
+claim = "Build the Cinnamon simulator inside Docker, run the keyswitch and bootstrap comparison benchmarks, and run the full 24-hour performance simulations to verify the scale-out framework for encrypted AI."
+outputs = "Cinnamon elements built inside SST, the keyswitch and bootstrap comparison outputs, and performance_table.txt with the output PDFs from the performance simulations."
+variation = "Simulation timing and throughput vary with hardware."
 
 [run]
 id = "asplos25_cinnamon"

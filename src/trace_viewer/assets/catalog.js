@@ -10,7 +10,7 @@
     open: '',
   });
 
-  // TODO: Define stable case and model ordering when AEBench publishes a run catalog.
+  // TODO: Define stable case and model ordering when Cupola publishes a run catalog.
   const CASE_ORDER = [];
   const MODEL_ORDER = [];
 
@@ -196,7 +196,7 @@
     return buildGroups(rows, state.group).flatMap(group => group.rows);
   }
 
-  window.AEBENCH_TraceCatalog = {
+  window.CUPOLA_TraceCatalog = {
     DEFAULT_STATE,
     CASE_ORDER,
     MODEL_ORDER,

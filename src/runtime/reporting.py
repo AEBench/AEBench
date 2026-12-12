@@ -256,16 +256,16 @@ def render_benchmark_summary_markdown(
 	lines = [
 		"# Benchmark Summary",
 		"",
-		"## Cases",
+		"## Tasks",
 		"",
-		"| Case | Claim | Case status | Oracle | Score | Output dir |",
+		"| Task | Claim | Task status | Oracle | Score | Output dir |",
 		"| --- | --- | --- | --- | --- | --- |",
 	]
 	for result in case_results:
 		expected = expected_scores.get(result.id)
 		score = result.oracle_result.score
 		score_text = f"{score}/{expected}" if score is not None and expected is not None else "n/a"
-		claim = _compact_text(result.case_brief.core_claim, max_length=96).replace("|", "\\|")
+		claim = _compact_text(result.goal.claim, max_length=96).replace("|", "\\|")
 		lines.append(
 			f"| `{result.id}` | {claim} | `{result.status.value}` | `{result.oracle_result.status.value}` | `{score_text}` | `{result.output_dir or 'n/a'}` |"
 		)

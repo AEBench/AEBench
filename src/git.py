@@ -18,10 +18,10 @@ from project_config import GitCacheConfig, ProjectState, load_project_config
 from utils import safe_name
 
 if TYPE_CHECKING:
-	from models import CaseConfig
+	from models import TaskManifest
 
-_METADATA_FILE = ".aebench-git-cache.json"
-_LOCK_FILE = ".aebench-git-cache.lock"
+_METADATA_FILE = ".cupola-git-cache.json"
+_LOCK_FILE = ".cupola-git-cache.lock"
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,13 +104,13 @@ def ensure_git_checkout(
 
 def resolve_git_bundle_artifact(
 	case_dir: Path,
-	case: CaseConfig,
+	case: TaskManifest,
 	*,
 	project_state: ProjectState | None = None,
 	protected_paths: set[Path] | None = None,
 ) -> ResolvedGitCheckout:
 	if case.upstream.source_type != UpstreamSourceType.GIT or not case.upstream.url:
-		raise RuntimeError(f"case {case.id} is not git-backed")
+		raise RuntimeError(f"task {case.id} is not git-backed")
 	context = _cache_context(project_state)
 	checkout = ensure_git_checkout(
 		case.upstream.url,
@@ -356,7 +356,7 @@ def _remove_entry(entry: GitCacheEntryStatus) -> None:
 
 def _known_case_dirs(state: ProjectState) -> set[Path]:
 	out: set[Path] = set()
-	for entry in state.registry.cases.values():
+	for entry in state.registry.tasks.values():
 		path = entry.resolve(state.root)
 		if path.is_dir():
 			out.add(path)

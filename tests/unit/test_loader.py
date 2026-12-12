@@ -18,10 +18,10 @@ def _write(path: Path, content: str) -> None:
 _MINIMAL_TOML = """\
 	id = "test_case"
 
-	[case_brief]
-	core_claim = "Verify the artifact builds correctly."
-	acceptable_evidence = "The binary exists and runs."
-	allowed_tolerance = "None."
+	[goal]
+	claim = "Verify the artifact builds correctly."
+	outputs = "The binary exists and runs."
+	variation = "None."
 
 	[run]
 	id = "test_case"
@@ -64,14 +64,14 @@ def test_case_toml_id_field(tmp_path: Path) -> None:
 	assert spec.id == "test_case"
 
 
-def test_case_brief_fields_parsed(tmp_path: Path) -> None:
+def test_goal_fields_parsed(tmp_path: Path) -> None:
 	case_dir = tmp_path / "test_case"
 	case_dir.mkdir()
 	_setup_valid_case(case_dir)
 	spec = load_case_spec(case_dir)
-	assert spec.case_brief.core_claim == "Verify the artifact builds correctly."
-	assert spec.case_brief.acceptable_evidence == "The binary exists and runs."
-	assert spec.case_brief.allowed_tolerance == "None."
+	assert spec.goal.claim == "Verify the artifact builds correctly."
+	assert spec.goal.outputs == "The binary exists and runs."
+	assert spec.goal.variation == "None."
 
 
 def test_oracle_phases_field_parsed(tmp_path: Path) -> None:
@@ -107,10 +107,10 @@ def test_required_evidence_parsed_from_instructions(tmp_path: Path) -> None:
 		"""\
 		id = "test_case"
 
-		[case_brief]
-		core_claim = "Verify the artifact builds correctly."
-		acceptable_evidence = "The binary exists and runs."
-		allowed_tolerance = "None."
+		[goal]
+		claim = "Verify the artifact builds correctly."
+		outputs = "The binary exists and runs."
+		variation = "None."
 
 		[run]
 		id = "test_case"

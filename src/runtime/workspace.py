@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from models import BenchSource, GitSource, OverlaySource, TaskConfig
+from models import BenchSource, GitSource, OverlaySource, RunConfig
 
 from . import btrfs
 
@@ -34,7 +34,7 @@ _RUN_DIR_ENTRIES = frozenset({SNAPSHOTS_DIRNAME, TOOL_HOOKS_DIRNAME, _AGENT_SUPP
 _RUN_DIR_ATTEMPTS = 100
 
 
-def create_workspace(task: TaskConfig, root_parent: Path, *, subvolume: bool = False) -> Path:
+def create_workspace(task: RunConfig, root_parent: Path, *, subvolume: bool = False) -> Path:
 	"""Creates <root_parent>/<random>/<workspace_name(task.source)> and returns it.
 
 	With `subvolume`, the workspace is a btrfs subvolume (root_parent must be on btrfs).

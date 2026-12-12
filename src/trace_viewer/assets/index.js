@@ -1,8 +1,8 @@
 // UI adapted from the PostTrainBench trace viewer:
 // https://github.com/aisa-group/posttrainbench-website/tree/main/traces
 
-const DATA_BASE = (typeof window !== 'undefined' && window.AEBENCH_TRACE_DATA_BASE) || './data/';
-const CATALOG = window.AEBENCH_TraceCatalog;
+const DATA_BASE = (typeof window !== 'undefined' && window.CUPOLA_TRACE_DATA_BASE) || './data/';
+const CATALOG = window.CUPOLA_TraceCatalog;
 const { prettyAgent, prettyAgentForRun, prettyCase, prettyHarness, prettyModel } = CATALOG;
 const legacyRunId = new URLSearchParams(window.location.search).get('run');
 if (legacyRunId) {
@@ -117,7 +117,7 @@ function renderHeroStats() {
 
   const tiles = [
     { n: nRuns.toLocaleString(), label: `run${nRuns === 1 ? '' : 's'}`, primary: true },
-    { n: cases.size,             label: `case${cases.size === 1 ? '' : 's'}` },
+    { n: cases.size,             label: `task${cases.size === 1 ? '' : 's'}` },
     { n: models.size,            label: `model${models.size === 1 ? '' : 's'}` },
     { n: agents.size,            label: `harness${agents.size === 1 ? '' : 'es'}` },
   ];
@@ -235,7 +235,7 @@ function renderMatrix() {
   els.matrix.appendChild(grid);
 
   els.matrixLegend.innerHTML = `
-    <span class="legend-label">Darker = higher score within case</span>
+    <span class="legend-label">Darker = higher score within task</span>
     <span class="legend-scale" aria-hidden="true">
       <span class="legend-step" style="--cell-intensity:0.15"></span>
       <span class="legend-step" style="--cell-intensity:0.40"></span>
@@ -499,7 +499,7 @@ function buildTable(rows, scoreRatioMax, mode, groupKey) {
   t.className = 'runtable';
   const firstHeader = mode === 'case-model'
     ? 'run'
-    : mode === 'case' ? 'model' : 'case';
+    : mode === 'case' ? 'model' : 'task';
   t.innerHTML = `
     <thead><tr>
       <th class="col-case">${firstHeader}</th>

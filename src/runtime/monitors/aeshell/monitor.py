@@ -22,7 +22,7 @@ from .recorder import (
 	RUNTIME_SOCKET_DIR,
 	BrokerProcess,
 	WorkdirSnapshotTarget,
-	install_shim,
+	install_cush,
 	verify_monitoring,
 )
 
@@ -44,7 +44,7 @@ def snapshot_hook_setup(agent: AgentDefinition, tool_hooks_dir: Path) -> AgentSe
 	)
 
 
-class AeshellMonitor(Monitor):
+class ShellMonitor(Monitor):
 	"""Records every shell the agent starts into `trace_dir`/commands.jsonl."""
 
 	name = "command broker"
@@ -86,7 +86,7 @@ class AeshellMonitor(Monitor):
 		self.broker.start()
 		setup = AgentSetup(
 			socket_mount=(cast(Path, self.broker.socket_dir), RUNTIME_SOCKET_DIR),
-			# AEBench's own shells bypass the shim; the agent's do not.
+			# Cupola's own shells bypass the shim; the agent's do not.
 			shell_path=REAL_SHELL_PATH,
 		)
 		if self.workdir_snapshots is None:
@@ -95,7 +95,7 @@ class AeshellMonitor(Monitor):
 		return setup.combine(snapshot_hook_setup(self.agent, self.tool_hooks_dir))
 
 	def start(self, runtime: BenchRuntime) -> None:
-		install_shim(runtime)
+		install_cush(runtime)
 
 	def verify(self, runtime: BenchRuntime) -> None:
 		# Verifies monitoring before starting the agent; a broken shell shim,

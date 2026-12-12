@@ -54,7 +54,7 @@ tests/
     ├── test_oracle_executor.py # run_oracle execution behavior
     ├── test_oracle_runner.py # DirectOracleRunner and SubprocessOracleRunner
     └── mock-case/            # oracle end-to-end fixture
-        ├── fixture/          # self-contained workspace (aebench.toml + case bundle)
+        ├── fixture/          # self-contained workspace (aebench.toml + task bundle)
         └── test_mock_case_e2e.py  # four-phase oracle execution
 ```
 
@@ -91,7 +91,7 @@ PYTHONPATH=src uv run python -m pytest tests/functional/
 
 ### Integration tests
 
-Multiple real components exercised together. Uses a self-contained fixture case written to a temp directory. Still no live agents or Docker.
+Multiple real components exercised together. Uses a self-contained fixture task written to a temp directory. Still no live agents or Docker.
 
 ```bash
 PYTHONPATH=src uv run python -m pytest tests/integration/
@@ -143,4 +143,4 @@ No `pip install -e .` is required to run tests. Use `uv sync --dev` to install t
 
 - **Unit**: add under `tests/unit/`. Use `tmp_path` for temp filesystem needs. No subprocesses
 - **Functional**: add under `tests/functional/`. Use real model objects and stub oracles. No network or Docker
-- **Integration**: add under `tests/integration/`. Tag with `@pytest.mark.sanity`. Use `tmp_path` for fixture cases. Pass a `CaseConfig` directly to oracle runners when possible to avoid depending on `load_case_spec`
+- **Integration**: add under `tests/integration/`. Tag with `@pytest.mark.sanity`. Use `tmp_path` for fixture tasks. Pass a `TaskManifest` directly to oracle runners when possible to avoid depending on `load_case_spec`

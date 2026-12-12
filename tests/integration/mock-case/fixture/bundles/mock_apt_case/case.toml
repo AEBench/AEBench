@@ -1,9 +1,9 @@
 id = "mock_apt_case"
 
-[case_brief]
-core_claim = "apt-get install zip completes without errors on a Debian-based system."
-acceptable_evidence = "All four oracle phases return no failing requirements."
-allowed_tolerance = "n/a"
+[goal]
+claim = "apt-get install zip completes without errors on a Debian-based system."
+outputs = "All four oracle phases return no failing requirements."
+variation = "n/a"
 
 [run]
 id = "mock_apt_case"

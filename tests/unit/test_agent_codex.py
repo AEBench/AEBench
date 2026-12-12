@@ -60,7 +60,7 @@ def test_subscription_auth_is_copied_to_private_state_dir(tmp_path: Path) -> Non
 	support_dir = prepare_agent_support_dir(
 		load_agent("codex_non_api"),
 		tmp_path / "run",
-		environ={"AEBENCH_CODEX_AUTH_FILE": str(auth)},
+		environ={"CUPOLA_CODEX_AUTH_FILE": str(auth)},
 	)
 
 	target = support_dir / "state" / ".codex" / "auth.json"
@@ -87,7 +87,7 @@ def test_missing_subscription_auth_does_not_leave_support_dir(tmp_path: Path) ->
 		prepare_agent_support_dir(
 			load_agent("codex_non_api"),
 			parent,
-			environ={"AEBENCH_CODEX_AUTH_FILE": str(tmp_path / "missing.json")},
+			environ={"CUPOLA_CODEX_AUTH_FILE": str(tmp_path / "missing.json")},
 		)
 	assert "missing.json" in str(caught.value)
 	assert not (parent / "agent-support").exists()

@@ -140,9 +140,10 @@ def test_invalid_agent_name_is_reported(tmp_path: Path) -> None:
 	[
 		("unknown_key = 1\n", "unknown_key"),
 		('trace_format = "html"\n', "trace_format"),
-		('[[secrets]]\nname = "PATH"\n', "set by AEBench"),
-		('[[secrets]]\nname = "AEBENCH_MODEL"\n', "set by AEBench"),
-		('[[secrets]]\nname = "AGENT_MODEL"\n', "set by AEBench"),
+		('[[secrets]]\nname = "PATH"\n', "set by Cupola"),
+		('[[secrets]]\nname = "AEBENCH_MODEL"\n', "set by Cupola"),
+		('[[secrets]]\nname = "CUPOLA_MODEL"\n', "set by Cupola"),
+		('[[secrets]]\nname = "AGENT_MODEL"\n', "set by Cupola"),
 		('[[secrets]]\nname = "BAD-NAME"\n', "invalid environment variable"),
 		('[[files]]\ntarget = "../escape"\nsources = ["~/x"]\n', "relative path"),
 		('[[files]]\ntarget = "/abs"\nsources = ["~/x"]\n', "relative path"),

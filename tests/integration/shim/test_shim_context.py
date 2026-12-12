@@ -19,11 +19,11 @@ import pytest
 from .conftest import REAL_SHELL, _clean_path
 from .fake_broker import Decision, FakeBroker
 
-pytestmark = pytest.mark.shim
+pytestmark = pytest.mark.cush
 
 
 def _run(
-	shim: Path,
+	cush: Path,
 	broker: FakeBroker,
 	args: list[str],
 	*,
@@ -38,7 +38,7 @@ def _run(
 		"AEBENCH_COMMAND_SOCKET": str(broker.socket_path),
 	}
 	process = subprocess.run(
-		[str(shim), *args],
+		[str(cush), *args],
 		stdin=subprocess.DEVNULL,
 		stdout=stdout,
 		stderr=stderr,
@@ -49,10 +49,10 @@ def _run(
 	return process.returncode
 
 
-def test_a_terminal_stdout_is_reported_as_a_tty(shim: Path, broker: FakeBroker) -> None:
+def test_a_terminal_stdout_is_reported_as_a_tty(cush: Path, broker: FakeBroker) -> None:
 	leader, follower = pty.openpty()
 	try:
-		assert _run(shim, broker, ["-c", "true"], stdout=follower) == 0
+		assert _run(cush, broker, ["-c", "true"], stdout=follower) == 0
 	finally:
 		os.close(follower)
 		os.close(leader)
@@ -62,18 +62,18 @@ def test_a_terminal_stdout_is_reported_as_a_tty(shim: Path, broker: FakeBroker) 
 	assert info["stderr_tty"] is False
 
 
-def test_piped_streams_are_not_reported_as_ttys(shim: Path, broker: FakeBroker) -> None:
-	assert _run(shim, broker, ["-c", "true"]) == 0
+def test_piped_streams_are_not_reported_as_ttys(cush: Path, broker: FakeBroker) -> None:
+	assert _run(cush, broker, ["-c", "true"]) == 0
 
 	info = broker.wait_for_session().command_info
 	assert info["stdout_tty"] is False
 	assert info["stderr_tty"] is False
 
 
-def test_stdio_targets_are_reported(shim: Path, broker: FakeBroker, tmp_path: Path) -> None:
+def test_stdio_targets_are_reported(cush: Path, broker: FakeBroker, tmp_path: Path) -> None:
 	log = tmp_path / "out.log"
 	with log.open("w") as handle:
-		assert _run(shim, broker, ["-c", "true"], stdout=handle) == 0
+		assert _run(cush, broker, ["-c", "true"], stdout=handle) == 0
 
 	stdin, stdout, stderr = broker.wait_for_session().command_info["stdio"]
 	assert stdin == "/dev/null"
@@ -81,9 +81,9 @@ def test_stdio_targets_are_reported(shim: Path, broker: FakeBroker, tmp_path: Pa
 	assert stderr.startswith("pipe:[")
 
 
-def test_the_shim_clock_brackets_the_command(shim: Path, broker: FakeBroker) -> None:
+def test_the_shim_clock_brackets_the_command(cush: Path, broker: FakeBroker) -> None:
 	before = time.time()
-	assert _run(shim, broker, ["-c", "sleep 0.2"]) == 0
+	assert _run(cush, broker, ["-c", "sleep 0.2"]) == 0
 	after = time.time()
 
 	session = broker.wait_for_session()
@@ -92,11 +92,11 @@ def test_the_shim_clock_brackets_the_command(shim: Path, broker: FakeBroker) -> 
 	assert session.end["t_exit"] - session.command_info["t_info"] >= 0.2
 
 
-def test_a_nested_shell_reports_the_outer_shim_among_its_ancestors(
-	shim: Path, broker: FakeBroker
+def test_a_nested_shell_reports_the_outer_cush_among_its_ancestors(
+	cush: Path, broker: FakeBroker
 ) -> None:
 	# The trailing `true` stops bash from exec'ing the inner shim in place.
-	assert _run(shim, broker, ["-c", f"{shim} -c true; true"]) == 0
+	assert _run(cush, broker, ["-c", f"{cush} -c true; true"]) == 0
 
 	outer = broker.wait_for_session(0).command_info
 	inner = broker.wait_for_session(1).command_info
@@ -110,10 +110,10 @@ def test_a_nested_shell_reports_the_outer_shim_among_its_ancestors(
 
 
 def test_the_started_frame_names_the_real_shell_a_nested_shell_runs_under(
-	shim: Path, broker: FakeBroker
+	cush: Path, broker: FakeBroker
 ) -> None:
 	before = time.time()
-	assert _run(shim, broker, ["-c", f"{shim} -c true; true"]) == 0
+	assert _run(cush, broker, ["-c", f"{cush} -c true; true"]) == 0
 
 	outer = broker.wait_for_session(0)
 	inner = broker.wait_for_session(1).command_info
@@ -123,10 +123,10 @@ def test_the_started_frame_names_the_real_shell_a_nested_shell_runs_under(
 	assert before <= outer.started["t_spawn"] <= inner["t_info"]
 
 
-def test_a_subreaper_shim_reports_what_its_command_left_running(shim: Path, tmp_path: Path) -> None:
+def test_a_subreaper_cush_reports_what_its_command_left_running(cush: Path, tmp_path: Path) -> None:
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
 		started = time.monotonic()
-		assert _run(shim, broker, ["-c", "nohup sleep 3 >/dev/null 2>&1 &"]) == 0
+		assert _run(cush, broker, ["-c", "nohup sleep 3 >/dev/null 2>&1 &"]) == 0
 		assert time.monotonic() - started < 3
 
 		end = broker.wait_for_session().end
@@ -139,11 +139,11 @@ def test_a_subreaper_shim_reports_what_its_command_left_running(shim: Path, tmp_
 
 
 def test_an_orphan_that_exits_soon_is_reported_as_no_longer_running(
-	shim: Path, tmp_path: Path
+	cush: Path, tmp_path: Path
 ) -> None:
 	# Gone by the second look, 100 ms after the command ended, but still reported.
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
-		assert _run(shim, broker, ["-c", "sleep 0.05 >/dev/null 2>&1 &"]) == 0
+		assert _run(cush, broker, ["-c", "sleep 0.05 >/dev/null 2>&1 &"]) == 0
 
 		end = broker.wait_for_session().end
 	assert end is not None
@@ -151,26 +151,26 @@ def test_an_orphan_that_exits_soon_is_reported_as_no_longer_running(
 	assert orphan["still_running"] is False
 
 
-def test_a_subreaper_shim_reaps_orphans_that_exit(shim: Path, tmp_path: Path) -> None:
+def test_a_subreaper_cush_reaps_orphans_that_exit(cush: Path, tmp_path: Path) -> None:
 	script = (
 		"pid=$(sleep 0.1 >/dev/null 2>&1 & echo $!); sleep 0.6; "
 		"if kill -0 $pid 2>/dev/null; then echo zombie; else echo reaped; fi"
 	)
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
-		assert _run(shim, broker, ["-c", script]) == 0
+		assert _run(cush, broker, ["-c", script]) == 0
 
 		session = broker.wait_for_session()
 	assert session.stdout == b"reaped\n"
 
 
-def test_a_subreaper_shim_reaps_orphans_while_output_drains(shim: Path, tmp_path: Path) -> None:
+def test_a_subreaper_cush_reaps_orphans_while_output_drains(cush: Path, tmp_path: Path) -> None:
 	# The subshell holds stdout open after the command exits.
 	script = (
 		"pid=$(sleep 0.3 >/dev/null 2>&1 & echo $!); "
 		'(sleep 0.8; cut -d" " -f3 /proc/$pid/stat 2>/dev/null || echo gone) & exit 0'
 	)
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
-		assert _run(shim, broker, ["-c", script]) == 0
+		assert _run(cush, broker, ["-c", script]) == 0
 
 		session = broker.wait_for_session()
 	assert session.stdout == b"gone\n"
@@ -180,18 +180,18 @@ def test_a_subreaper_shim_reaps_orphans_while_output_drains(shim: Path, tmp_path
 	("script", "status", "exit_code", "signal"),
 	[("exit 7", 7, 7, None), ("kill -TERM $$", 128 + 15, None, 15)],
 )
-def test_a_subreaper_shim_reproduces_the_exit_status(
-	shim: Path, tmp_path: Path, script: str, status: int, exit_code: int | None, signal: int | None
+def test_a_subreaper_cush_reproduces_the_exit_status(
+	cush: Path, tmp_path: Path, script: str, status: int, exit_code: int | None, signal: int | None
 ) -> None:
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
-		assert _run(shim, broker, ["-c", f"(sleep 0.1 >/dev/null 2>&1 &); {script}"]) == status
+		assert _run(cush, broker, ["-c", f"(sleep 0.1 >/dev/null 2>&1 &); {script}"]) == status
 
 		end = broker.wait_for_session().end
 	assert end is not None
 	assert (end["exit_code"], end["signal"]) == (exit_code, signal)
 
 
-def test_a_subreaper_shim_forwards_a_signal_to_its_command(shim: Path, tmp_path: Path) -> None:
+def test_a_subreaper_cush_forwards_a_signal_to_its_command(cush: Path, tmp_path: Path) -> None:
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
 		env = {
 			"PATH": _clean_path(),
@@ -199,7 +199,7 @@ def test_a_subreaper_shim_forwards_a_signal_to_its_command(shim: Path, tmp_path:
 			"AEBENCH_COMMAND_SOCKET": str(broker.socket_path),
 		}
 		process = subprocess.Popen(
-			[str(shim), "-c", "sleep 5 >/dev/null 2>&1; true"],
+			[str(cush), "-c", "sleep 5 >/dev/null 2>&1; true"],
 			stdin=subprocess.DEVNULL,
 			stdout=subprocess.DEVNULL,
 			stderr=subprocess.DEVNULL,
@@ -217,7 +217,7 @@ def test_a_subreaper_shim_forwards_a_signal_to_its_command(shim: Path, tmp_path:
 	assert end["signal"] == 15
 
 
-def test_a_signal_after_the_command_exits_keeps_its_exit_status(shim: Path, tmp_path: Path) -> None:
+def test_a_signal_after_the_command_exits_keeps_its_exit_status(cush: Path, tmp_path: Path) -> None:
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
 		env = {
 			"PATH": _clean_path(),
@@ -226,7 +226,7 @@ def test_a_signal_after_the_command_exits_keeps_its_exit_status(shim: Path, tmp_
 		}
 		# The background job holds stdout, so the shim outlives its command.
 		process = subprocess.Popen(
-			[str(shim), "-c", "(sleep 0.8; echo done) & exit 3"],
+			[str(cush), "-c", "(sleep 0.8; echo done) & exit 3"],
 			stdin=subprocess.DEVNULL,
 			stdout=subprocess.PIPE,
 			stderr=subprocess.DEVNULL,
@@ -252,7 +252,7 @@ def _ignore_sigchld() -> None:
 
 
 def test_an_ignored_sigchld_neither_hangs_nor_hides_the_exit_status(
-	shim: Path, tmp_path: Path
+	cush: Path, tmp_path: Path
 ) -> None:
 	script = "grep SigIgn /proc/self/status; sleep 1.5 >/dev/null 2>&1 & exit 5"
 	with FakeBroker(tmp_path / "reaper.sock", Decision(subreaper=True)).start() as broker:
@@ -263,7 +263,7 @@ def test_an_ignored_sigchld_neither_hangs_nor_hides_the_exit_status(
 		}
 		started = time.monotonic()
 		process = subprocess.run(
-			[str(shim), "-c", script],
+			[str(cush), "-c", script],
 			stdin=subprocess.DEVNULL,
 			capture_output=True,
 			env=env,
@@ -282,8 +282,8 @@ def test_an_ignored_sigchld_neither_hangs_nor_hides_the_exit_status(
 	assert ignored & 1 << (signal.SIGCHLD - 1)
 
 
-def test_without_a_subreaper_orphans_are_unknown(shim: Path, broker: FakeBroker) -> None:
-	assert _run(shim, broker, ["-c", "nohup sleep 1 >/dev/null 2>&1 &"]) == 0
+def test_without_a_subreaper_orphans_are_unknown(cush: Path, broker: FakeBroker) -> None:
+	assert _run(cush, broker, ["-c", "nohup sleep 1 >/dev/null 2>&1 &"]) == 0
 
 	end = broker.wait_for_session().end
 	assert end is not None

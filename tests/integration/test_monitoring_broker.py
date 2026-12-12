@@ -183,7 +183,7 @@ def test_a_command_is_recorded_with_its_output(broker: BrokerProcess) -> None:
 	assert record["argv"] == argv
 	assert record["exit_code"] == 0
 	assert record["complete"] is True
-	# The shape aebench audit-trace reads.
+	# The shape cupola audit-trace reads.
 	assert record["monitors"]["timing"]["duration_ms"] >= 0
 	captured = broker.trace_dir / record["stdout"]["path"]
 	assert captured.read_bytes() == b"hello\n"
@@ -328,7 +328,7 @@ def test_a_nested_shell_is_linked_to_the_open_command_above_it(broker: BrokerPro
 	ancestry = [
 		{"pid": 300, "start_ticks": 9, "pname": "make"},
 		{"pid": 200, "start_ticks": 7, "pname": "bash"},
-		{"pid": 100, "start_ticks": 5, "pname": "aeshell"},
+		{"pid": 100, "start_ticks": 5, "pname": "cush"},
 	]
 	_run_one_command(
 		socket_path, inner_argv, info={"pid": 400, "start_ticks": 11, "ancestry": ancestry}
@@ -385,7 +385,7 @@ def test_a_shell_started_after_its_parent_finished_is_linked_as_closed(
 		info={
 			"pid": 400,
 			"start_ticks": 20,
-			"ancestry": [{"pid": 100, "start_ticks": 5, "pname": "aeshell"}],
+			"ancestry": [{"pid": 100, "start_ticks": 5, "pname": "cush"}],
 		},
 	)
 
@@ -395,7 +395,7 @@ def test_a_shell_started_after_its_parent_finished_is_linked_as_closed(
 	assert later["parent_link"] == "closed"
 
 
-def test_a_shell_under_a_killed_shim_links_through_the_real_shell(
+def test_a_shell_under_a_killed_cush_links_through_the_real_shell(
 	broker: BrokerProcess,
 ) -> None:
 	socket_path = broker.socket_path
@@ -465,7 +465,7 @@ def test_a_shell_started_by_an_orphan_is_linked_as_adopted(broker: BrokerProcess
 	assert later["parent_link"] == "adopted"
 
 
-def test_an_orphaned_shim_keeps_its_own_command(broker: BrokerProcess) -> None:
+def test_an_orphaned_cush_keeps_its_own_command(broker: BrokerProcess) -> None:
 	socket_path = broker.socket_path
 	assert socket_path is not None
 	launch_argv = ["/bin/bash", "-c", "nohup bash -c ./run.sh &"]
@@ -481,10 +481,10 @@ def test_an_orphaned_shim_keeps_its_own_command(broker: BrokerProcess) -> None:
 		info={
 			"pid": 500,
 			"start_ticks": 3,
-			"ancestry": [{"pid": 100, "start_ticks": 1, "pname": "aeshell"}],
+			"ancestry": [{"pid": 100, "start_ticks": 1, "pname": "cush"}],
 		},
 	)
-	orphans = [{"pid": 500, "start_ticks": 3, "pname": "aeshell"}]
+	orphans = [{"pid": 500, "start_ticks": 3, "pname": "cush"}]
 	end = {"exit_code": 0, "signal": None, "orphans": orphans}
 	launch.sendall(_frame(_END, json.dumps(end).encode("utf-8")))
 	launch.close()
@@ -495,7 +495,7 @@ def test_an_orphaned_shim_keeps_its_own_command(broker: BrokerProcess) -> None:
 		info={
 			"pid": 600,
 			"start_ticks": 8,
-			"ancestry": [{"pid": 500, "start_ticks": 3, "pname": "aeshell"}],
+			"ancestry": [{"pid": 500, "start_ticks": 3, "pname": "cush"}],
 		},
 	)
 
@@ -552,7 +552,7 @@ def test_an_orphan_listed_by_two_commands_is_marked_inherited(broker: BrokerProc
 		info={
 			"pid": 300,
 			"start_ticks": 4,
-			"ancestry": [{"pid": 100, "start_ticks": 1, "pname": "aeshell"}],
+			"ancestry": [{"pid": 100, "start_ticks": 1, "pname": "cush"}],
 		},
 		end={"orphans": [z3]},
 	)
@@ -1068,7 +1068,7 @@ def test_a_folder_holding_a_tracked_file_is_never_summarised(tmp_path: Path) -> 
 
 
 def _load_broker() -> ModuleType:
-	spec = importlib.util.spec_from_file_location("aeshell_broker", BROKER_SCRIPT)
+	spec = importlib.util.spec_from_file_location("shell_monitor_broker", BROKER_SCRIPT)
 	assert spec is not None and spec.loader is not None
 	module = importlib.util.module_from_spec(spec)
 	spec.loader.exec_module(module)

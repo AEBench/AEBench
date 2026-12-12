@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from evaluator.authoring.case_spec import case_spec_to_toml
-from models import CaseConfig
+from models import TaskManifest
 
 
-def _case(required_evidence: list[str] | None = None) -> CaseConfig:
+def _case(required_evidence: list[str] | None = None) -> TaskManifest:
 	payload = {
 		"id": "test_case",
-		"case_brief": {
-			"core_claim": "Verify the artifact builds correctly.",
-			"acceptable_evidence": "The binary exists and runs.",
-			"allowed_tolerance": "None.",
+		"goal": {
+			"claim": "Verify the artifact builds correctly.",
+			"outputs": "The binary exists and runs.",
+			"variation": "None.",
 		},
 		"run": {
 			"id": "test_case",
@@ -26,7 +26,7 @@ def _case(required_evidence: list[str] | None = None) -> CaseConfig:
 	}
 	if required_evidence is not None:
 		payload["run"]["instructions"]["required_evidence"] = required_evidence
-	return CaseConfig.model_validate(payload)
+	return TaskManifest.model_validate(payload)
 
 
 def test_case_spec_serializes_required_evidence_when_present() -> None:

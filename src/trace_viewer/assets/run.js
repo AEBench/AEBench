@@ -3,9 +3,9 @@
 
 const params = new URLSearchParams(window.location.search);
 const RUN_ID = params.get('id');
-const CATALOG = window.AEBENCH_TraceCatalog;
+const CATALOG = window.CUPOLA_TraceCatalog;
 const { prettyAgent, prettyCase, prettyHarness, prettyModel } = CATALOG;
-const DATA_BASE = (typeof window !== 'undefined' && window.AEBENCH_TRACE_DATA_BASE) || './data/';
+const DATA_BASE = (typeof window !== 'undefined' && window.CUPOLA_TRACE_DATA_BASE) || './data/';
 
 const els = {
   topbarMeta: document.getElementById('topbar-meta'),
@@ -242,7 +242,7 @@ function renderSummary() {
   els.summaryStats.innerHTML = stats.map(([k, v]) =>
     `<dt>${k}</dt><dd>${v}</dd>`).join('');
 
-  const rawBase = (typeof window !== 'undefined' && window.AEBENCH_TRACE_RAW_BASE) || null;
+  const rawBase = (typeof window !== 'undefined' && window.CUPOLA_TRACE_RAW_BASE) || null;
   const externalIcon = `<svg class="btn-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
   const downloadIcon = `<svg class="btn-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
   if (rawBase && m.prompt_profile && m.case_id) {
@@ -1072,11 +1072,11 @@ function renderOracle() {
 }
 
 function renderOracleBrief() {
-  const brief = RECORD.case_brief || {};
+  const brief = RECORD.goal || {};
   const rows = [
-    ['Core claim', brief.core_claim],
-    ['Acceptable evidence', brief.acceptable_evidence],
-    ['Expected variation', brief.allowed_tolerance],
+    ['Claim', brief.claim],
+    ['Expected outputs', brief.outputs],
+    ['Expected variation', brief.variation],
   ].filter(([, value]) => value);
   els.oracleBrief.innerHTML = `<div class="case-brief-card">${rows.map(([label, value]) =>
     `<div><span>${escapeHtml(label)}</span><p>${escapeHtml(value)}</p></div>`).join('')}</div>`;
@@ -1139,7 +1139,7 @@ function scrollSectionBelowTabs(element) {
   window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
 }
 
-window.addEventListener('aebench:themechange', () => {
+window.addEventListener('cupola:themechange', () => {
   if (!RECORD || typeof Chart === 'undefined' || !(RECORD.system_monitor || []).length) return;
   setChartDefaults();
   const defs = getMetricDefs();

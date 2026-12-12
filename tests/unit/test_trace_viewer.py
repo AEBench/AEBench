@@ -340,7 +340,7 @@ def test_export_trace_site_writes_run_data_and_updates_index(tmp_path: Path) -> 
 		json.dumps(
 			{
 				"status": "success",
-				"case_brief": {"core_claim": "claim"},
+				"goal": {"claim": "claim"},
 				"oracle_result": {
 					"status": "success",
 					"score": 1,
@@ -351,7 +351,7 @@ def test_export_trace_site_writes_run_data_and_updates_index(tmp_path: Path) -> 
 		),
 		encoding="utf-8",
 	)
-	(run_dir / "aebench_prompt_case-one.md").write_text("# Prompt\n", encoding="utf-8")
+	(run_dir / "run_prompt_case-one.md").write_text("# Prompt\n", encoding="utf-8")
 	site_dir = tmp_path / "site"
 
 	index_path = export_trace_site(run_dir, site_dir)

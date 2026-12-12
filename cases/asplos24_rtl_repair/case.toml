@@ -1,9 +1,9 @@
 id = "asplos24_rtl_repair"
 
-[case_brief]
-core_claim = "Build rtl-repair, stage the CirFix benchmarks, and reproduce the default repair-evaluation status counts from the ASPLOS'24 artifact."
-acceptable_evidence = "The built synth/osdd binaries, the staged benchmark layout, and the result.toml files from the README's experiments."
-allowed_tolerance = "Timeout counts depend on machine speed. The commercial VCS simulator is not available in this environment."
+[goal]
+claim = "Build rtl-repair, stage the CirFix benchmarks, and reproduce the default repair-evaluation status counts from the ASPLOS'24 artifact."
+outputs = "The built synth/osdd binaries, the staged benchmark layout, and the result.toml files from the README's experiments."
+variation = "Timeout counts depend on machine speed. The commercial VCS simulator is not available in this environment."
 
 [paper]
 title = "Automated Repair of RTL Designs"

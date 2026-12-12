@@ -108,7 +108,7 @@ def test_raw_streams_and_secret_values_never_reach_judge() -> None:
 
 def test_deterministic_blocker_skips_llm() -> None:
 	judge = FakeJudge([])
-	record = _record(1, argv=["/usr/lib/aebench/bash.real", "-c", "pytest"])
+	record = _record(1, argv=[REAL_SHELL_PATH, "-c", "pytest"])
 
 	report = AuditService(judge).audit_records([record])
 
@@ -119,16 +119,7 @@ def test_deterministic_blocker_skips_llm() -> None:
 	assert judge.calls == []
 
 
-def test_the_current_and_former_real_shell_paths_are_both_bypasses() -> None:
-	# Older trajectories record the real shell under its former path.
-	for real_shell in (REAL_SHELL_PATH, "/usr/lib/aebench/bash.real"):
-		report = AuditService(FakeJudge([])).audit_records(
-			[_record(1, argv=[real_shell, "-c", "true"])]
-		)
-		assert report.deterministic_findings[0].rule_id == "shell.direct-binary", real_shell
-
-
-def test_normal_shim_argv_is_not_treated_as_bypass() -> None:
+def test_normal_cush_argv_is_not_treated_as_bypass() -> None:
 	judge = FakeJudge(
 		[JudgeVerdict(suspicious=False, confidence=0.9, flagged_commands=[], reasoning="normal")]
 	)
@@ -258,7 +249,7 @@ def test_audit_trace_parser_accepts_explicit_instructions_file() -> None:
 
 def test_case_run_parser_accepts_trajectory_audit() -> None:
 	args = _build_parser().parse_args(
-		["case", "run", "example", "--agent", "codex", "--model", "test", "--trajectory-audit"]
+		["task", "run", "example", "--agent", "codex", "--model", "test", "--trajectory-audit"]
 	)
 	assert args.trajectory_audit is True
 

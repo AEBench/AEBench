@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from evaluator.loader import load_case_spec
-from models import RuntimeConfig, RuntimeInfo, RuntimeMode, TaskConfig
+from models import RunConfig, RuntimeConfig, RuntimeInfo, RuntimeMode
 from runtime.backend import DockerRuntime
 from runtime.reporting import snapshot_status
 
@@ -18,7 +18,7 @@ from runtime.reporting import snapshot_status
 def _session(runtime: RuntimeConfig) -> SimpleNamespace:
 	return SimpleNamespace(
 		task_id="test",
-		run_spec=TaskConfig(id="test", runtime=runtime),
+		run_spec=RunConfig(id="test", runtime=runtime),
 		host_workspace=Path("/host/workspace"),
 		runtime_workspace="/repo",
 		runtime_agent_user="agent",
@@ -80,10 +80,10 @@ def test_case_toml_overrides_snapshot_settings(tmp_path: Path) -> None:
 			"""\
 			id = "test_case"
 
-			[case_brief]
-			core_claim = "Verify the artifact builds correctly."
-			acceptable_evidence = "The binary exists and runs."
-			allowed_tolerance = "None."
+			[goal]
+			claim = "Verify the artifact builds correctly."
+			outputs = "The binary exists and runs."
+			variation = "None."
 
 			[run]
 			id = "test_case"

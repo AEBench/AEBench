@@ -1,4 +1,4 @@
-"""Translate an AEBench case into a runtime task."""
+"""Translate a Cupola case into a runtime task."""
 
 from __future__ import annotations
 
@@ -9,30 +9,30 @@ from models import (
 	ArchiveSource,
 	ArtifactMode,
 	BenchSource,
-	CaseConfig,
 	GitSource,
 	LocalSource,
 	OverlaySource,
-	TaskConfig,
+	RunConfig,
+	TaskManifest,
 	UpstreamConfig,
 	UpstreamSourceType,
 )
 
 
-def task_from_case(case_dir: Path, case: CaseConfig) -> TaskConfig:
+def task_from_case(case_dir: Path, case: TaskManifest) -> RunConfig:
 	return case.run.model_copy(
 		update={
 			"source": _source_from_case(case_dir.resolve(), case),
-			"case_brief": case.case_brief,
+			"goal": case.goal,
 		}
 	)
 
 
-def _source_from_case(case_dir: Path, case: CaseConfig) -> BenchSource:
+def _source_from_case(case_dir: Path, case: TaskManifest) -> BenchSource:
 	upstream = case.upstream
 	error = local_artifact_error(case_dir, upstream)
 	if error is not None:
-		raise RuntimeError(f"case {case.id}: {error}")
+		raise RuntimeError(f"task {case.id}: {error}")
 	if not upstream.uses_local_artifact:
 		return _source_from_upstream(case_dir, upstream)
 
