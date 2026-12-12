@@ -12,7 +12,7 @@ from typing import Any
 
 RUNNER_LOG = "runner_output.log"
 RUN_RESULT = "result.jsonl"
-CASE_RESULT = "case_result.json"
+TASK_RESULT = "task_result.json"
 INDEX_FILE = "index.json"
 ORACLE_EVALUATIONS_DIR = "oracle-evaluations"
 EVALUATION_RECORD = "evaluation.json"
@@ -54,7 +54,7 @@ def export_trace_site(run_dir: Path, output_dir: Path) -> Path:
 		raise ValueError(f"run directory does not exist: {run_dir}")
 
 	run_result = _read_last_jsonl(run_dir / RUN_RESULT)
-	case_result = _read_json(run_dir / CASE_RESULT)
+	task_result = _read_json(run_dir / TASK_RESULT)
 	secrets = environment_secrets()
 	trace_format = _trace_format(run_result)
 	reader = trace_reader(trace_format)
@@ -67,7 +67,7 @@ def export_trace_site(run_dir: Path, output_dir: Path) -> Path:
 	record = _build_record(
 		run_dir,
 		run_result,
-		case_result,
+		task_result,
 		events,
 		usage,
 		trace_format,
@@ -145,7 +145,7 @@ def read_claude_events(
 	that has a task_id and no task_type gets the type from an earlier event for the same task.
 	"""
 	session_indexes: dict[str, int] = {}
-	task_types: dict[tuple[str, str], str] = {}
+	agent_task_types: dict[tuple[str, str], str] = {}
 
 	for raw_line in lines:
 		timestamp, _, payload = split_trace_line(raw_line)
@@ -168,16 +168,16 @@ def read_claude_events(
 			secrets,
 		)
 		if event_type == "system":
-			task_id = payload.get("task_id")
-			task_type = payload.get("task_type")
-			if isinstance(task_id, str):
-				task_key = (session_id, task_id)
-				if isinstance(task_type, str):
-					task_types[task_key] = task_type
+			agent_task_id = payload.get("task_id")
+			agent_task_type = payload.get("task_type")
+			if isinstance(agent_task_id, str):
+				agent_task_key = (session_id, agent_task_id)
+				if isinstance(agent_task_type, str):
+					agent_task_types[agent_task_key] = agent_task_type
 				else:
-					task_type = task_types.get(task_key)
-			if isinstance(task_type, str):
-				event["task_type"] = task_type
+					agent_task_type = agent_task_types.get(agent_task_key)
+			if isinstance(agent_task_type, str):
+				event["task_type"] = agent_task_type
 		yield event
 		if event_type == "assistant":
 			message = payload.get("message")
@@ -545,7 +545,7 @@ def _as_dict(value: Any) -> dict[str, Any]:
 def _build_record(
 	run_dir: Path,
 	run_result: dict[str, Any],
-	case_result: dict[str, Any],
+	task_result: dict[str, Any],
 	events: list[dict[str, Any]],
 	usage: dict[str, int],
 	trace_format: str,
@@ -565,12 +565,12 @@ def _build_record(
 	agent: dict[str, Any] = agent_value if isinstance(agent_value, dict) else {}
 	reasoning_effort_value = agent.get("reasoning_effort")
 	reasoning_effort = reasoning_effort_value if isinstance(reasoning_effort_value, str) else None
-	oracle, was_reevaluated = _current_oracle_result(run_dir, case_result)
+	oracle, was_reevaluated = _current_oracle_result(run_dir, task_result)
 	phases_value = oracle.get("phases")
 	phases: list[Any] = phases_value if isinstance(phases_value, list) else []
-	case_id = str(run_result.get("id") or case_result.get("id") or run_dir.name)
+	task_id = str(run_result.get("id") or task_result.get("id") or run_dir.name)
 	started_at = run_result.get("started_at")
-	run_id = _safe_run_id(f"{case_id}-{started_at or run_dir.name}")
+	run_id = _safe_run_id(f"{task_id}-{started_at or run_dir.name}")
 	model = str(agent.get("model", "unknown"))
 	agent_kind = str(run_result.get("agent_kind", "unknown"))
 	runtime_mode = str(runtime.get("mode", "unknown"))
@@ -593,13 +593,13 @@ def _build_record(
 	sessions = _sessions(events, model)
 	meta = {
 		"run_id": run_id,
-		"case_id": case_id,
+		"case_id": task_id,
 		"trace_format": trace_format,
 		"prompt_profile": run_result.get("prompt_profile") or "unknown",
 		"status": (
 			oracle.get("status")
 			if was_reevaluated
-			else case_result.get("status") or run_result.get("status")
+			else task_result.get("status") or run_result.get("status")
 		),
 		"agent_kind": agent_kind,
 		"model": model,
@@ -615,7 +615,7 @@ def _build_record(
 	index_row = {
 		"run_id": run_id,
 		"prompt_profile": meta["prompt_profile"],
-		"case_id": case_id,
+		"case_id": task_id,
 		"model": model,
 		"agent_kind": agent_kind,
 		"reasoning_effort": reasoning_effort,
@@ -678,7 +678,7 @@ def _build_record(
 		"summary": summary,
 		"sessions": sessions,
 		"system_monitor": [],
-		"goal": _redact_value(case_result.get("goal", {}), secrets),
+		"goal": _redact_value(task_result.get("goal", {}), secrets),
 		"oracle": _redact_value(oracle, secrets),
 		"prompt": redact_secrets(prompt, secrets),
 		"events": events,
@@ -686,7 +686,7 @@ def _build_record(
 
 
 def _current_oracle_result(
-	run_dir: Path, case_result: dict[str, Any]
+	run_dir: Path, task_result: dict[str, Any]
 ) -> tuple[dict[str, Any], bool]:
 	evaluations: list[tuple[str, str, dict[str, Any]]] = []
 	for path in (run_dir / ORACLE_EVALUATIONS_DIR).glob(f"*/{EVALUATION_RECORD}"):
@@ -697,7 +697,7 @@ def _current_oracle_result(
 	if evaluations:
 		return max(evaluations, key=lambda item: (item[0], item[1]))[2], True
 
-	oracle = case_result.get("oracle_result")
+	oracle = task_result.get("oracle_result")
 	if isinstance(oracle, dict):
 		return oracle, False
 	return _read_json_if_present(run_dir / "oracle_result.json"), False
@@ -882,7 +882,7 @@ def _read_last_jsonl(path: Path) -> dict[str, Any]:
 
 def _read_json(path: Path) -> dict[str, Any]:
 	if not path.is_file():
-		raise ValueError(f"case result does not exist: {path}")
+		raise ValueError(f"task result does not exist: {path}")
 	return _read_json_if_present(path)
 
 

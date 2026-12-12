@@ -3,7 +3,7 @@ ARG RUST_VERSION=1.83
 FROM rust:${RUST_VERSION}-slim-bookworm AS cush-builder
 
 WORKDIR /build/cush
-COPY src/runtime/monitors/aeshell/shim ./
+COPY src/runtime/monitors/cush/bin ./
 RUN cargo build --release --locked
 
 

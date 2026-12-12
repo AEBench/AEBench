@@ -30,7 +30,7 @@ from runtime.agent_runner import (
 )
 from runtime.agents import BUILTIN_AGENTS_DIR, AgentConfigError, AgentDefinition, load_agent_dir
 from runtime.backend import DockerRuntime, LocalRuntime
-from runtime.monitors.aeshell.recorder import RUNTIME_SOCKET_DIR
+from runtime.monitors.cush.recorder import RUNTIME_SOCKET_DIR
 
 _PIPELINE = (
 	'bash "$AGENT_SUPPORT_DIR"/support/entry.sh </dev/null 2>&1 | '

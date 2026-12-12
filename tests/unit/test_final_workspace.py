@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from runtime import workspace_capture
-from runtime.monitors.aeshell.recorder import TRACE_META_BASENAME, write_trace_meta
+from runtime.monitors.cush.recorder import TRACE_META_BASENAME, write_trace_meta
 from runtime.workspace_capture import (
 	FINAL_DIFF_BASENAME,
 	FINAL_FILES_BASENAME,

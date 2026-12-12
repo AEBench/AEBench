@@ -12,14 +12,14 @@ When `cupola task run` starts, it prints the directory where it will save the
 run data. `cupola task monitor` prints the same directory:
 
 ```text
-Output: /home/cc/.cache/aebench/case-runs/osdi24_kondo/2026-08-06_04-41-59_094599
+Output: /home/cc/.cache/cupola/task-runs/osdi24_kondo/2026-08-06_04-41-59_094599
 ```
 
 After the task finishes, pass this directory to `cupola trace export`:
 
 ```bash
 uv run cupola trace export \
-  /home/cc/.cache/aebench/case-runs/osdi24_kondo/2026-08-06_04-41-59_094599 \
+  /home/cc/.cache/cupola/task-runs/osdi24_kondo/2026-08-06_04-41-59_094599 \
   --output-dir /tmp/cupola-traces
 
 uv run cupola trace serve /tmp/cupola-traces --port 8766
@@ -31,7 +31,7 @@ Open `http://127.0.0.1:8766`. Export more run directories to
 ## Watch a Run Live
 
 `cupola trace follow` prints a short line per agent event of the newest run
-under the case-runs directory as it happens, and moves on to each run started
+under the task-runs directory as it happens, and moves on to each run started
 after it. Pass a run directory to follow that run instead.
 
 `cupola console` shows the same events full screen, in the current terminal:
@@ -42,7 +42,7 @@ after it. Pass a run directory to follow that run instead.
 │          --model claude-opus-5-5                             │
 ╰──────────────────────────────────────────────────────────────╯
  osdi24_kondo · claude_non_api · running 06:12 · 41 commands · 7 snapshots
- 03:24:54 cupola  Output: ~/.cache/aebench/case-runs/osdi24_kondo/...
+ 03:24:54 cupola  Output: ~/.cache/cupola/task-runs/osdi24_kondo/...
  03:25:14 shell    cat README.md
  03:31:40 error    exit 1: make verify-all
 ```
@@ -54,7 +54,7 @@ the followed run's task, elapsed time, and, for `task monitor`, the commands and
 snapshots recorded so far. Keys:
 
 * Enter runs the command; Up and Down walk through earlier commands, which are
-  kept in `~/.cache/aebench/console/history`.
+  kept in `~/.cache/cupola/console/history`.
 * Ctrl-C interrupts the newest command still running. With none running, a
   second Ctrl-C quits.
 * Ctrl-Q quits; while commands run, it asks for a second Ctrl-Q, which also
@@ -86,8 +86,8 @@ The exporter reads these files from the run output directory:
 
 - `runner_output.log`
 - `result.jsonl`
-- `case_result.json`
-- `run_prompt_<case-id>.md`, when present
+- `task_result.json`
+- `run_prompt_<task-id>.md`, when present
 
 The runner adds a UTC timestamp to each line in `runner_output.log`. The
 exporter uses this timestamp when an agent event has no timestamp.

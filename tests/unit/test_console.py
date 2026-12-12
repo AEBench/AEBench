@@ -53,14 +53,14 @@ def test_shell_runs_a_typed_command_and_shows_its_output(
 	_fake_cli(monkeypatch, "import sys; print('args', sys.argv[1:]); sys.exit(3)")
 
 	async def script(app: console.CupolaConsole, pilot: Pilot[int]) -> None:
-		await _enter(app, pilot, "cupola task run 'my case'")
+		await _enter(app, pilot, "cupola task run 'my task'")
 		# The command line is free again while the command runs.
 		assert app.query_one(console.CommandLine).text == ""
 		await _until(pilot, lambda: "[exit 3]" in _timeline(app))
 		lines = _timeline(app).splitlines()
 		# A leading cupola is dropped, and quotes group words as in a shell.
-		assert lines[0].endswith("cupola   $ cupola task run 'my case'")
-		assert lines[1].endswith("cupola   args ['task', 'run', 'my case']")
+		assert lines[0].endswith("cupola   $ cupola task run 'my task'")
+		assert lines[1].endswith("cupola   args ['task', 'run', 'my task']")
 		assert lines[2].endswith("error    [exit 3]")
 
 	_drive(tmp_path, script)
@@ -151,7 +151,7 @@ def test_up_and_down_walk_the_saved_history(
 
 
 def test_shell_shows_the_newest_runs_agent_events(tmp_path: Path) -> None:
-	run_dir = tmp_path / "runs" / "case_x" / "2026-12-09_01-00-00_000000"
+	run_dir = tmp_path / "runs" / "task_x" / "2026-12-09_01-00-00_000000"
 
 	async def script(app: console.CupolaConsole, pilot: Pilot[int]) -> None:
 		await pilot.pause(0.1)
@@ -162,7 +162,7 @@ def test_shell_shows_the_newest_runs_agent_events(tmp_path: Path) -> None:
 		)
 		await _until(pilot, lambda: "make" in _timeline(app))
 		assert _timeline(app).splitlines() == [
-			"         run      case_x/2026-12-09_01-00-00_000000",
+			"         run      task_x/2026-12-09_01-00-00_000000",
 			"02:38:46 shell    make",
 		]
 
@@ -173,31 +173,31 @@ def test_status_line_counts_the_runs_commands_and_snapshots(tmp_path: Path) -> N
 	app = console.CupolaConsole(tmp_path, tmp_path / "runs")
 	assert app.status().startswith("Waiting for a run under")
 	started = datetime.now(timezone.utc) - timedelta(seconds=75)
-	case_dir = tmp_path / "runs" / "case_x"
-	monitor = case_dir / "monitor" / "f1c69d40"
+	task_dir = tmp_path / "runs" / "task_x"
+	monitor = task_dir / "monitor" / "f1c69d40"
 	monitor.mkdir(parents=True)
 	(monitor / "trace_meta.json").write_text("{}")
 	# The monitor of an older run of the same task is not counted.
-	(case_dir / "monitor" / "old").mkdir()
-	(case_dir / "monitor" / "old" / "trace_meta.json").write_text("{}")
-	os.utime(case_dir / "monitor" / "old" / "trace_meta.json", (0, 0))
+	(task_dir / "monitor" / "old").mkdir()
+	(task_dir / "monitor" / "old" / "trace_meta.json").write_text("{}")
+	os.utime(task_dir / "monitor" / "old" / "trace_meta.json", (0, 0))
 	commands = monitor / "commands.jsonl"
 	commands.write_text('{"event": "start"}\n{"event": "end"}\n{"event": "en')
 	(monitor / "workdir_snapshots.jsonl").write_text("{}\n")
-	app.case_command = ["task", "monitor", "cases/case_x", "--agent", "claude"]
-	app.run_dir = case_dir / started.strftime("%Y-%m-%d_%H-%M-%S_%f")
+	app.task_command = ["task", "monitor", "aebench/task_x", "--agent", "claude"]
+	app.run_dir = task_dir / started.strftime("%Y-%m-%d_%H-%M-%S_%f")
 
-	assert app.status().startswith("case_x · claude · running 01:1")
+	assert app.status().startswith("task_x · claude · running 01:1")
 	assert app.status().endswith("1 commands · 1 snapshots")
 	with commands.open("a") as handle:
 		handle.write('d"}\n')
 	assert app.status().endswith("2 commands · 1 snapshots")
-	(app.run_dir / "case_result.json").parent.mkdir()
+	(app.run_dir / "task_result.json").parent.mkdir()
 	finished = (started + timedelta(minutes=14, seconds=29)).isoformat()
-	(app.run_dir / "case_result.json").write_text(
+	(app.run_dir / "task_result.json").write_text(
 		f'{{"status": "success", "finished_at": "{finished}"}}'
 	)
-	assert app.status() == ("case_x · claude · success after 14:29 · 2 commands · 1 snapshots")
+	assert app.status() == ("task_x · claude · success after 14:29 · 2 commands · 1 snapshots")
 
 
 def test_cli_console_opens_the_session_under_the_cache(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -206,8 +206,8 @@ def test_cli_console_opens_the_session_under_the_cache(monkeypatch: pytest.Monke
 
 	assert cli_main(["console"]) == 0
 	state = load_project_config(Path.cwd())
-	runs_dir = state.config.resolve_case_runs_dir(state.root)
-	assert opened == [(Path("~/.cache/aebench/console").expanduser(), runs_dir)]
+	runs_dir = state.config.resolve_task_runs_dir(state.root)
+	assert opened == [(Path("~/.cache/cupola/console").expanduser(), runs_dir)]
 
 
 def test_page_keys_scroll_the_timeline_and_new_lines_do_not_pull_it_down(tmp_path: Path) -> None:
@@ -234,7 +234,7 @@ def test_page_keys_scroll_the_timeline_and_new_lines_do_not_pull_it_down(tmp_pat
 
 
 def test_tab_completes_paths_and_bare_log_names_from_the_newest_run(tmp_path: Path) -> None:
-	run = tmp_path / "runs" / "case_a" / "2026-02-01_00-00"
+	run = tmp_path / "runs" / "task_a" / "2026-02-01_00-00"
 	run.mkdir(parents=True)
 	for name in ("infra.log", "info.md", "result.jsonl"):
 		(run / name).write_text("", encoding="utf-8")

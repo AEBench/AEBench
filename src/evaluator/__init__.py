@@ -16,30 +16,30 @@ from models import (
 	UpstreamConfig,
 )
 
-from .loader import CaseBundleError, load_case_spec
+from .loader import TaskBundleError, load_task_spec
 
 
-def artifact_dir_for(case_dir: Path) -> Path:
-	return (case_dir.expanduser().resolve() / ARTIFACT_DIRNAME).resolve(strict=False)
+def artifact_dir_for(task_dir: Path) -> Path:
+	return (task_dir.expanduser().resolve() / ARTIFACT_DIRNAME).resolve(strict=False)
 
 
-def has_local_artifact(case_dir: Path) -> bool:
-	artifact_dir = artifact_dir_for(case_dir)
+def has_local_artifact(task_dir: Path) -> bool:
+	artifact_dir = artifact_dir_for(task_dir)
 	return artifact_dir.is_dir() and any(
 		not entry.name.startswith(".") for entry in artifact_dir.iterdir()
 	)
 
 
-def local_artifact_error(case_dir: Path, upstream: UpstreamConfig) -> str | None:
+def local_artifact_error(task_dir: Path, upstream: UpstreamConfig) -> str | None:
 	"""Returns why a task cannot run from its local artifact, or None if it can."""
-	if not upstream.uses_local_artifact or has_local_artifact(case_dir):
+	if not upstream.uses_local_artifact or has_local_artifact(task_dir):
 		return None
 	setting = f'artifact_mode = "{upstream.artifact_mode.value}"'
 	return f"{setting} requires a non-empty {ARTIFACT_DIRNAME}/ directory"
 
 
 __all__ = [
-	"CaseBundleError",
+	"TaskBundleError",
 	"TaskManifest",
 	"OracleFailureMode",
 	"OracleInput",
@@ -50,6 +50,6 @@ __all__ = [
 	"OracleStatus",
 	"artifact_dir_for",
 	"has_local_artifact",
-	"load_case_spec",
+	"load_task_spec",
 	"local_artifact_error",
 ]

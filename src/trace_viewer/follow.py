@@ -15,9 +15,9 @@ from typing import Any
 from constants import RUN_METADATA_BASENAME
 
 from .exporter import (
-	CASE_RESULT,
 	RUN_RESULT,
 	RUNNER_LOG,
+	TASK_RESULT,
 	_read_json_if_present,
 	_read_last_jsonl,
 	_trace_format,
@@ -53,7 +53,7 @@ def follow_latest(
 	followed: Path | None = None
 	while not stop():
 		newest = _newest_run(runs_dir)
-		if newest is None or newest == followed or (newest / CASE_RESULT).is_file():
+		if newest is None or newest == followed or (newest / TASK_RESULT).is_file():
 			time.sleep(poll_seconds)
 			continue
 		followed = newest
@@ -83,7 +83,7 @@ def follow_trace(
 	stop: Callable[[], bool] | None = None,
 	show: Show | None = None,
 ) -> None:
-	"""Prints the run's agent log, then follows it until case_result.json appears.
+	"""Prints the run's agent log, then follows it until task_result.json appears.
 
 	Args:
 		run_dir: The run's directory.
@@ -122,12 +122,12 @@ def _printer(width: int) -> Show:
 
 
 def _tail_lines(run_dir: Path, poll_seconds: float, stop: Callable[[], bool]) -> Iterator[str]:
-	"""Yields the log's lines as they are written, until case_result.json appears."""
+	"""Yields the log's lines as they are written, until task_result.json appears."""
 	pending = ""
 	with (run_dir / RUNNER_LOG).open(encoding="utf-8", errors="replace") as handle:
 		while True:
 			# Checked before reading so the last lines are never missed.
-			finished = (run_dir / CASE_RESULT).is_file()
+			finished = (run_dir / TASK_RESULT).is_file()
 			chunk = handle.read()
 			*lines, pending = (pending + chunk).split("\n")
 			yield from lines + ([pending] if finished and pending else [])

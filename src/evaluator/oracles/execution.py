@@ -18,7 +18,7 @@ from models import (
 )
 
 from .. import artifact_dir_for
-from ..loader import load_case_spec
+from ..loader import load_task_spec
 from .discovery import (
 	DiscoveredOracleClass,
 	discover_oracle_classes_in_scope,
@@ -133,7 +133,7 @@ def _pending_phase_result(name: str) -> OraclePhaseResult:
 
 def _resolve_workspace_dir(
 	*,
-	case_root: Path,
+	task_root: Path,
 	artifact_dir: Path,
 	runtime_result: Any,
 	explicit_workspace_dir: Path | None,
@@ -144,7 +144,7 @@ def _resolve_workspace_dir(
 	task's artifact directory when present, else the task root.
 
 	Args:
-		case_root: Root directory of the task.
+		task_root: Root directory of the task.
 		artifact_dir: Expected artifact directory of the task.
 		runtime_result: Task result that may record a workspace path.
 		explicit_workspace_dir: Workspace the caller passes.
@@ -164,15 +164,15 @@ def _resolve_workspace_dir(
 	if artifact_dir.exists():
 		return artifact_dir
 
-	return case_root
+	return task_root
 
 
 def run_oracle(
-	case_dir: Path,
+	task_dir: Path,
 	*,
 	runtime_result: Any,
 	output_dir: Path,
-	case: Any = None,
+	task: Any = None,
 	workspace_dir: Path | None = None,
 	runtime_session: Any | None = None,
 	runtime_backend: Any | None = None,
@@ -185,10 +185,10 @@ def run_oracle(
 	still returned to the caller.
 
 	Args:
-		case_dir: Root directory of the task.
+		task_dir: Root directory of the task.
 		runtime_result: Result of the task runtime, when there is one.
 		output_dir: Directory for oracle output.
-		case: Loaded task specification, or None to load it from disk.
+		task: Loaded task specification, or None to load it from disk.
 		workspace_dir: Workspace override.
 		runtime_session: Active runtime session for oracle checks.
 		runtime_backend: Backend of that session.
@@ -197,27 +197,27 @@ def run_oracle(
 	Returns:
 		The aggregate oracle result.
 	"""
-	case_root = case_dir.resolve()
+	task_root = task_dir.resolve()
 	out_dir = output_dir.resolve()
 	out_dir.mkdir(parents=True, exist_ok=True)
 
 	runtime_registry: OracleRuntimeRegistry | None = None
 
 	try:
-		spec = case or load_case_spec(case_root)
+		spec = task or load_task_spec(task_root)
 		if spec.oracle is None:
 			raise RuntimeError(f"task {spec.id!r} does not define an oracle configuration")
 
-		artifact_dir = artifact_dir_for(case_root)
+		artifact_dir = artifact_dir_for(task_root)
 		resolved_workspace_dir = _resolve_workspace_dir(
-			case_root=case_root,
+			task_root=task_root,
 			artifact_dir=artifact_dir,
 			runtime_result=runtime_result,
 			explicit_workspace_dir=workspace_dir,
 		)
 
 		context = OracleInput(
-			case_dir=case_root,
+			task_dir=task_root,
 			artifact_dir=artifact_dir,
 			workspace_dir=resolved_workspace_dir,
 			output_dir=out_dir,
@@ -232,13 +232,13 @@ def run_oracle(
 		runtime_registry = build_oracle_runtime_registry(context)
 		context.runtime_registry = runtime_registry
 
-		oracle_root = oracle_root_for(case_root)
+		oracle_root = oracle_root_for(task_root)
 		with oracle_import_scope(
-			case_root,
+			task_root,
 			oracle_root.name,
 		):
 			classes = discover_oracle_classes_in_scope(
-				case_root,
+				task_root,
 				oracle_root,
 			)
 			result = run_oracle_classes(

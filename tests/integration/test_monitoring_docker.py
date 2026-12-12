@@ -19,7 +19,7 @@ import pytest
 
 from models import RunConfig, RuntimeConfig, RuntimeMode
 from runtime.backend import DockerRuntime
-from runtime.monitors.aeshell.recorder import BrokerProcess, install_cush, verify_monitoring
+from runtime.monitors.cush.recorder import BrokerProcess, install_cush, verify_monitoring
 
 _IMAGE = "agent-env:latest"
 
@@ -96,7 +96,7 @@ def test_a_monitored_container_records_the_agent_user_shells(tmp_path: Path) -> 
 	try:
 		runtime.prepare(session)  # type: ignore[arg-type]
 
-		# Dormant until installed. cupola case run must see a stock image.
+		# Dormant until installed. cupola task run must see a stock image.
 		before = runtime.run_process(["bash", "-c", "echo $BASH_VERSION"])
 		assert before.returncode == 0 and before.stdout.strip()
 		assert broker.command_count() == 0

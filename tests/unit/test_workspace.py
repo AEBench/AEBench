@@ -57,11 +57,11 @@ _UNIZK = "https://github.com/tsinghua-ideal/UniZK.git"
 _RUN_DIR = re.compile(r"^[0-9a-f]{8,}$")
 
 
-def _task(source: BenchSource | None, case_id: str = "asplos25_unizk") -> RunConfig:
-	return RunConfig(id=case_id, source=source, runtime=RuntimeConfig(mode=RuntimeMode.DOCKER))
+def _task(source: BenchSource | None, task_id: str = "asplos25_unizk") -> RunConfig:
+	return RunConfig(id=task_id, source=source, runtime=RuntimeConfig(mode=RuntimeMode.DOCKER))
 
 
-def test_a_workspace_path_names_neither_the_case_nor_the_benchmark(tmp_path: Path) -> None:
+def test_a_workspace_path_names_neither_the_task_nor_the_benchmark(tmp_path: Path) -> None:
 	workspace = create_workspace(_task(GitSource(url=_UNIZK), "OSDI24 Kondo"), tmp_path)
 
 	assert workspace.is_dir()
