@@ -23,7 +23,7 @@ PYTHONPATH=src uv run cupola task --help
 
 ## 2. Workspace Setup
 
-Cupola discovers its workspace by walking up from the current directory until it finds `aebench.toml` or `cases.json`. Run commands from the repo root unless you intentionally want another workspace root.
+Cupola discovers its workspace by walking up from the current directory until it finds `cupola.toml` or `tasks.json`. Run commands from the repo root unless you intentionally want another workspace root.
 
 Initialize a fresh workspace:
 
@@ -31,7 +31,7 @@ Initialize a fresh workspace:
 PYTHONPATH=src uv run cupola init
 ```
 
-This creates the workspace structure and initializes user config at `~/.config/aebench/config.toml`.
+This creates the workspace structure and initializes user config at `~/.config/cupola/config.toml`.
 
 ## 3. Validate a Task
 
@@ -39,13 +39,13 @@ Validate the task bundle before running or debugging any oracle logic:
 
 ```bash
 PYTHONPATH=src uv run cupola task validate osdi24_anvil
-PYTHONPATH=src uv run cupola task validate cases/osdi24_anvil
+PYTHONPATH=src uv run cupola task validate aebench/osdi24_anvil
 ```
 
 Expected successful output:
 
 ```text
-Task is valid: /path/to/AEBench/cases/osdi24_anvil
+Task is valid: /path/to/cupola/aebench/osdi24_anvil
 ```
 
 ## 4. Run Just the Oracle
@@ -92,11 +92,11 @@ scp ~/.codex/auth.json cc@<floating-ip>:~/codex_auth.json
 On the Chameleon instance:
 
 ```bash
-mkdir -p ~/.config/aebench
-chmod 700 ~/.config/aebench
-install -m 600 ~/codex_auth.json ~/.config/aebench/codex_auth.json
+mkdir -p ~/.config/cupola
+chmod 700 ~/.config/cupola
+install -m 600 ~/codex_auth.json ~/.config/cupola/codex_auth.json
 rm ~/codex_auth.json
-export CUPOLA_CODEX_AUTH_FILE=~/.config/aebench/codex_auth.json
+export CUPOLA_CODEX_AUTH_FILE=~/.config/cupola/codex_auth.json
 
 uv run cupola task run asplos24_gaia \
   --agent codex_non_api \
@@ -104,23 +104,23 @@ uv run cupola task run asplos24_gaia \
 ```
 
 For a Claude subscription, run `claude setup-token` on your local computer. Copy
-the printed token into `~/.config/aebench/claude_oauth_token`; the file must
+the printed token into `~/.config/cupola/claude_oauth_token`; the file must
 contain only the token. Restrict access to the file and copy it to the Chameleon
 instance:
 
 ```bash
-chmod 600 ~/.config/aebench/claude_oauth_token
-scp ~/.config/aebench/claude_oauth_token cc@<floating-ip>:~/claude_oauth_token
+chmod 600 ~/.config/cupola/claude_oauth_token
+scp ~/.config/cupola/claude_oauth_token cc@<floating-ip>:~/claude_oauth_token
 ```
 
 On the Chameleon instance:
 
 ```bash
-mkdir -p ~/.config/aebench
-chmod 700 ~/.config/aebench
-install -m 600 ~/claude_oauth_token ~/.config/aebench/claude_oauth_token
+mkdir -p ~/.config/cupola
+chmod 700 ~/.config/cupola
+install -m 600 ~/claude_oauth_token ~/.config/cupola/claude_oauth_token
 rm ~/claude_oauth_token
-export CUPOLA_CLAUDE_OAUTH_TOKEN_FILE=~/.config/aebench/claude_oauth_token
+export CUPOLA_CLAUDE_OAUTH_TOKEN_FILE=~/.config/cupola/claude_oauth_token
 
 uv run cupola task run osdi24_kondo \
   --agent claude_non_api \
@@ -154,7 +154,7 @@ The four built-in harnesses are:
 | `claude_non_api` | Claude subscription OAuth token |
 
 Cupola passes `--model` to the selected CLI. The examples above use the models
-tested with this implementation. Use a task ID from `cases.json` and a model
+tested with this implementation. Use a task ID from `tasks.json` and a model
 available to the selected account.
 
 The command prints the run output directory before it starts the agent. It
@@ -183,14 +183,14 @@ uv run cupola task monitor osdi24_kondo \
 It prints where the trace landed and how many commands reached the broker:
 
 ```text
-Command trace: /home/cc/.cache/aebench/case-runs/osdi24_kondo/monitor/9f2c1ab4/commands.jsonl
+Command trace: /home/cc/.cache/cupola/task-runs/osdi24_kondo/monitor/9f2c1ab4/commands.jsonl
 Commands recorded: 148
 ```
 
 Requirements and caveats:
 
 - Rebuild the agent image first (`docker build -t agent-env:latest .`).
-  The image carries the shim; an older image fails the run with a message
+  The image carries the shell monitor; an older image fails the run with a message
   saying so rather than running unmonitored.
 - The task must use `runtime.mode = "docker"`.
 - A low command count is meaningful: the trace holds one record per shell
@@ -257,7 +257,7 @@ The CLI accepts these commands but reports that they are unavailable:
 ```bash
 PYTHONPATH=src uv run cupola run
 PYTHONPATH=src uv run cupola task export osdi24_anvil --output /tmp/tasks.jsonl
-PYTHONPATH=src uv run cupola task summarize /tmp/case-output --output-dir /tmp/summary
+PYTHONPATH=src uv run cupola task summarize /tmp/task-output --output-dir /tmp/summary
 PYTHONPATH=src uv run cupola runtime run --input-file /tmp/tasks.jsonl
 ```
 
@@ -272,7 +272,7 @@ runtime run is unavailable in this checkout
 
 ## 8. How Scoring Works
 
-Each task declares an `expected_score` in `case.toml`, usually `4`, one point per phase:
+Each task declares an `expected_score` in `task.toml`, usually `4`, one point per phase:
 
 - **4/4**: full reproduction
 - **3/4**: partial; usually means experiment runs failed
@@ -311,7 +311,7 @@ Select the harness and model explicitly with `--agent` and `--model` for every r
 
 ### User config
 
-Create `~/.config/aebench/config.toml`:
+Create `~/.config/cupola/config.toml`:
 
 ```toml
 [logging]
@@ -320,11 +320,11 @@ level = "info"
 
 ### Workspace config
 
-`aebench.toml` in the project root:
+`cupola.toml` in the project root:
 
 ```toml
 [cache.git]
-root = "~/.cache/aebench/git"
+root = "~/.cache/cupola/git"
 max_size_bytes = 10_737_418_240  # 10 GB
 ```
 

@@ -1,5 +1,6 @@
-"""Tests that a monitored run records file events by default, next to the container,
-and always stops the recorder, with fakes for the container, broker and recorder."""
+"""Tests that a monitored run records file events by default next to the container and always stops the
+recorder, using fakes for the container, broker and recorder.
+"""
 
 from __future__ import annotations
 
@@ -22,9 +23,9 @@ from models import (
 	RuntimeMode,
 )
 from project_config import load_project_config
-from runtime.case_runner import run_case
+from runtime.task_runner import run_case
 
-_FIXTURE = Path(__file__).parent / "mock-case" / "fixture"
+_FIXTURE = Path(__file__).parent / "mock-task" / "fixture"
 
 
 @pytest.fixture(autouse=True)
@@ -35,7 +36,7 @@ def _mock_agent_key(monkeypatch: pytest.MonkeyPatch) -> None:
 def _docker_context(tmp_path: Path) -> tuple[AppState, Path]:
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
-	case_toml = project / "bundles" / "mock_apt_case" / "case.toml"
+	case_toml = project / "bundles" / "mock_apt_task" / "task.toml"
 	case_toml.write_text(
 		case_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
@@ -45,12 +46,12 @@ def _docker_context(tmp_path: Path) -> tuple[AppState, Path]:
 	)
 	state = load_project_config(project)
 	return AppState(project_state=state, settings=resolve_settings(state)), (
-		project / "bundles" / "mock_apt_case"
+		project / "bundles" / "mock_apt_task"
 	)
 
 
 class _Fakes:
-	"""Patches the container, broker, shim and recorder, logging the order of calls."""
+	"""Patches the container, broker, shell monitor and recorder, logging the order of calls."""
 
 	def __init__(self, monkeypatch: pytest.MonkeyPatch, *, start_error: Exception | None = None):
 		self.events: list[str] = []
@@ -135,19 +136,19 @@ class _Fakes:
 				return OracleResult(status=OracleStatus.SUCCESS, score=4)
 
 		self.runtime = FakeDockerRuntime()
-		monkeypatch.setattr("runtime.case_runner.get_runtime", lambda *_a, **_k: self.runtime)
-		monkeypatch.setattr("runtime.case_runner.prepare_agent_runtime", lambda _r: None)
-		monkeypatch.setattr("runtime.monitors.aeshell.monitor.BrokerProcess", FakeBroker)
+		monkeypatch.setattr("runtime.task_runner.get_runtime", lambda *_a, **_k: self.runtime)
+		monkeypatch.setattr("runtime.task_runner.prepare_agent_runtime", lambda _r: None)
+		monkeypatch.setattr("runtime.monitors.cush.monitor.BrokerProcess", FakeBroker)
 		monkeypatch.setattr("runtime.monitors.ebpf.monitor.FileEventsRecorder", FakeRecorder)
-		monkeypatch.setattr("runtime.monitors.aeshell.monitor.install_cush", lambda _r: None)
+		monkeypatch.setattr("runtime.monitors.cush.monitor.install_cush", lambda _r: None)
 		monkeypatch.setattr(
 			"runtime.monitors.workspace.monitor.check_system_files", lambda *_a: None
 		)
 		monkeypatch.setattr(
-			"runtime.monitors.aeshell.monitor.verify_monitoring",
+			"runtime.monitors.cush.monitor.verify_monitoring",
 			lambda _runtime, _broker: events.append("cush-probe"),
 		)
-		monkeypatch.setattr("runtime.case_runner.DirectOracleRunner", StubOracleRunner)
+		monkeypatch.setattr("runtime.task_runner.DirectOracleRunner", StubOracleRunner)
 		self.agent(monkeypatch)
 
 	def agent(self, monkeypatch: pytest.MonkeyPatch, error: BaseException | None = None) -> None:
@@ -159,7 +160,7 @@ class _Fakes:
 				raise error
 			return AgentResult(model=model, exit_code=0)
 
-		monkeypatch.setattr("runtime.case_runner.run_agent", fake_agent)
+		monkeypatch.setattr("runtime.task_runner.run_agent", fake_agent)
 
 	def before(self, first: str, second: str) -> bool:
 		return self.events.index(first) < self.events.index(second)
@@ -188,7 +189,7 @@ def test_a_monitored_run_records_file_events_by_default(
 	# Started on the agent's container once it exists, before the probe shell runs.
 	assert fakes.before("container-start", "recorder-start:c0ffee")
 	assert fakes.before("recorder-start:c0ffee", "cush-probe")
-	# Stopped, then summarized from its own raw file; never linked to commands.jsonl.
+	# Stopped, then summarized from its own raw file, and never linked to commands.jsonl.
 	assert fakes.before("recorder-stop", "recorder-summary")
 	assert fakes.before("recorder-summary", "container-stop")
 	assert not [event for event in fakes.events if "link" in event]
@@ -233,7 +234,7 @@ def test_the_recorder_is_stopped_when_setup_fails(
 	def broken_probe(_runtime: Any, _broker: Any) -> None:
 		raise RuntimeError("cush never reached the broker")
 
-	monkeypatch.setattr("runtime.monitors.aeshell.monitor.verify_monitoring", broken_probe)
+	monkeypatch.setattr("runtime.monitors.cush.monitor.verify_monitoring", broken_probe)
 
 	result = _run(tmp_path)
 

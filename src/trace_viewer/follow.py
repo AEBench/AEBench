@@ -43,10 +43,10 @@ def follow_latest(
 ) -> None:
 	"""Follows the newest run under runs_dir, and each run started after it.
 
-	A run that finished before this started is not replayed. A newer run takes
-	over from one that is still going, so a run that died without a result does
-	not hold the view. Without ``show``, events are printed; with it, each run's
-	name comes as a "run" event. Following ends when ``stop`` returns True.
+	A run that finished before this started is not replayed. A newer run takes over from one that is
+	still going, so a run that died without a result does not hold the view. Without show, events
+	are printed. With it, each run's name comes as a run event. Following ends when stop returns
+	True.
 	"""
 	if show is None:
 		print(f"Waiting for a run under {runs_dir}", file=sys.stderr, flush=True)
@@ -83,14 +83,14 @@ def follow_trace(
 	stop: Callable[[], bool] | None = None,
 	show: Show | None = None,
 ) -> None:
-	"""Prints the run's agent log, then follows it until the case result appears.
+	"""Prints the run's agent log, then follows it until task_result.json appears.
 
 	Args:
 		run_dir: The run's directory.
 		poll_seconds: How long to wait for new output.
-		stop: Checked while waiting; following ends when it returns True.
-		show: Called with each event's timestamp, label and summary in place of
-			printing a line cut to the terminal width.
+		stop: Checked while waiting. Following ends when it returns True.
+		show: Called with each event's timestamp, label and summary, and replaces printing a line
+			cut to the terminal width.
 	"""
 	run_dir = run_dir.expanduser()
 	log_path = run_dir / RUNNER_LOG
@@ -122,7 +122,7 @@ def _printer(width: int) -> Show:
 
 
 def _tail_lines(run_dir: Path, poll_seconds: float, stop: Callable[[], bool]) -> Iterator[str]:
-	"""Yields the log's lines as they are written, until the case result appears."""
+	"""Yields the log's lines as they are written, until task_result.json appears."""
 	pending = ""
 	with (run_dir / RUNNER_LOG).open(encoding="utf-8", errors="replace") as handle:
 		while True:
@@ -144,9 +144,9 @@ def _trace_format_of(
 ) -> tuple[str, list[str]]:
 	"""Returns the run's trace format and the JSON lines read to find it.
 
-	A run records its format in its run metadata before the agent starts, and in its
-	result when it ends. A run without either is known by its first JSON events,
-	and is read as raw if none of the first few is recognized.
+	A run records its format in its run metadata before the agent starts, and in its result when it
+	ends. A run without either is known by its first JSON events, and is read as raw if none of the
+	first few is recognized.
 	"""
 	if (run_dir / RUN_RESULT).is_file():
 		return _trace_format(_read_last_jsonl(run_dir / RUN_RESULT)), []
@@ -184,7 +184,7 @@ def _detect_trace_format(payload: Mapping[str, Any]) -> str | None:
 def _echo_plain_lines(
 	lines: Iterable[str], show: Show, secrets: Mapping[str, str], *, every: bool
 ) -> Iterator[str]:
-	"""Passes lines on, printing those that are not JSON (or all of them if ``every``)."""
+	"""Passes lines on, printing those that are not JSON, or all of them if every is set."""
 	for line in lines:
 		timestamp, text, payload = split_trace_line(line)
 		if text and (every or payload is None):

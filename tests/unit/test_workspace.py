@@ -1,8 +1,8 @@
 """Where a run's workspace is created on the host.
 
-Docker cases that run docker themselves mount the workspace at its host path,
-so the agent sees these names; they must not name the benchmark or the case.
-The workspace is named as a clone of the upstream repository would be.
+Docker tasks that run docker themselves mount the workspace at its host path, so the agent sees
+these names. They must not name the benchmark or the task. The workspace is named as a clone of the
+upstream repository would be.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from project_config import load_project_config
 from runtime import workspace as workspace_module
 from runtime.workspace import cleanup_workspace, create_workspace
 
-# Non-empty, so resolve_settings does not fall back to the host's environment.
+# Non-empty, so resolve_settings does not read the host's environment.
 _NO_OVERRIDES = {"HOME": "/nonexistent"}
 
 
@@ -61,7 +61,7 @@ def _task(source: BenchSource | None, case_id: str = "asplos25_unizk") -> RunCon
 	return RunConfig(id=case_id, source=source, runtime=RuntimeConfig(mode=RuntimeMode.DOCKER))
 
 
-def test_a_workspace_path_names_neither_the_case_nor_the_benchmark(tmp_path: Path) -> None:
+def test_a_workspace_path_names_neither_the_task_nor_the_benchmark(tmp_path: Path) -> None:
 	workspace = create_workspace(_task(GitSource(url=_UNIZK), "OSDI24 Kondo"), tmp_path)
 
 	assert workspace.is_dir()

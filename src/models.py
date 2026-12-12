@@ -27,11 +27,11 @@ class _Model(BaseModel):
 
 
 class ArtifactMode(str, Enum):
-	"""Select local artifacts, an upstream checkout, or an upstream overlay."""
+	"""Selects local artifacts, an upstream checkout, or an upstream overlay."""
 
 	LOCAL = "local"
 	UPSTREAM = "upstream"
-	# Case bundles may include local artifacts in an overlay when enabled.
+	# Task bundles may include local artifacts in an overlay when enabled.
 	OVERLAY = "overlay"
 
 
@@ -325,7 +325,8 @@ FileEventsMode = Literal["filtered", "all", "off"]
 class FileEventsInfo(_Model):
 	"""The eBPF recorder of the container's file, exec and fork events."""
 
-	# disabled: --file-events off; unavailable: it could not start; failed: it broke later.
+	# disabled means --file-events off. unavailable means it could not start. failed means it broke
+	# later.
 	status: Literal["recorded", "unavailable", "failed", "disabled"]
 	reason: str | None = None
 	raw_path: str | None = None
@@ -357,16 +358,16 @@ class FinalContentInfo(_Model):
 	# Entries of final_files.json, and how many of them are not in the diff.
 	files: int = 0
 	omitted: int = 0
-	# Size of final.diff.
+	# Size of final.diff, in bytes.
 	bytes: int = 0
 
 
 class WorkdirSnapshotsInfo(_Model):
 	"""Btrfs snapshots of the workspace, one before each agent tool call."""
 
-	# workdir_snapshots.jsonl: one line per snapshot, with the tool call it preceded.
+	# workdir_snapshots.jsonl, one line per snapshot with the tool call it came before.
 	index_path: str
-	# Kept after the run; snapshot N is <snapshot_dir>/<N as 6 digits>.
+	# Kept after the run. Snapshot N is <snapshot_dir>/<N as 6 digits>.
 	snapshot_dir: str
 	count: int = 0
 	tool_count: int = 0
@@ -379,7 +380,8 @@ class CommandMonitorInfo(_Model):
 	run_token: str
 	trace_path: str
 	command_count: int = 0
-	# Commands the broker flushed at stop, still running (end_reason "broker_shutdown").
+	# Commands still running when the broker stopped, which it flushed with end_reason
+	# broker_shutdown.
 	in_flight_at_stop: int = 0
 	tracked_files: TrackedFilesCheck | None = None
 	system_files: SystemFilesCheck | None = None
@@ -402,7 +404,7 @@ class RunResult(_Model):
 	prompt_profile: PromptProfile
 	runtime: RuntimeInfo
 	agent_kind: str = "unknown"
-	# How `cupola trace export` reads runner_output.log, from the agent's agent.toml.
+	# How cupola trace export reads runner_output.log, taken from the agent's agent.toml.
 	trace_format: str | None = None
 	agent: AgentResult
 	command_monitor: CommandMonitorInfo | None = None
@@ -434,7 +436,7 @@ class RunResult(_Model):
 
 
 class RunOptions(_Model):
-	# The name of an agents/<name>/ directory; see runtime.agents.
+	# The name of an agents/<name>/ directory. See runtime.agents.
 	agent_type: str | None = None
 	model_name: str | None = None
 	interactive: bool = False
@@ -447,7 +449,7 @@ class RunOptions(_Model):
 	skip_incompatible: bool = False
 	monitor_commands: bool = False
 	monitor_socket_root: str | None = None
-	# Snapshot the workspace (btrfs) before every agent tool call; case monitor only.
+	# Snapshot the workspace with btrfs before every agent tool call. Only for task monitor.
 	workdir_snapshots: bool = False
 	# Record file events with eBPF in monitored Docker runs.
 	file_events: FileEventsMode = "filtered"
@@ -501,7 +503,7 @@ class OraclePhaseTargetsConfig(_Model):
 		return self
 
 	def target_for_phase(self, phase_name: OraclePhaseName) -> str:
-		"""Return the configured target for an oracle phase."""
+		"""Returns the configured target for an oracle phase."""
 		targets = {
 			OraclePhaseName.ENV_SETUP: self.env_setup,
 			OraclePhaseName.ARTIFACT_BUILD: self.artifact_build,
@@ -546,6 +548,13 @@ class OracleConfig(_Model):
 
 	@model_validator(mode="after")
 	def _validate_config(self) -> "OracleConfig":
+		"""Checks the oracle settings and adds the local and task targets when task.toml leaves them
+		out.
+
+		expected_score must be positive, and a target name may not be empty or start or end with
+		whitespace. The names local and task are kept for targets of those types. Each phase in
+		phase_targets must name a known target. Blank notes become None.
+		"""
 		if self.expected_score <= 0:
 			raise ValueError("oracle.expected_score must be positive")
 
@@ -615,7 +624,7 @@ class UpstreamConfig(_Model):
 
 	@property
 	def uses_local_artifact(self) -> bool:
-		"""Whether the case's local artifact/ directory feeds the task source."""
+		"""Whether the task's local artifact/ directory feeds the task source."""
 		return self.artifact_mode in (ArtifactMode.LOCAL, ArtifactMode.OVERLAY)
 
 

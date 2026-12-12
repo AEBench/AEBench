@@ -1,4 +1,4 @@
-"""Load and validate project, workspace, and user configuration."""
+"""Loads and validates project, workspace, and user configuration."""
 
 from __future__ import annotations
 
@@ -22,9 +22,9 @@ class _Model(BaseModel):
 
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
-_DEFAULT_CASE_RUNS_DIR = "~/.cache/aebench/case-runs"
-_DEFAULT_USER_CONFIG_PATH = "~/.config/aebench/config.toml"
-_REGISTRY_FILENAME = "cases.json"
+_DEFAULT_CASE_RUNS_DIR = "~/.cache/cupola/task-runs"
+_DEFAULT_USER_CONFIG_PATH = "~/.config/cupola/config.toml"
+_REGISTRY_FILENAME = "tasks.json"
 
 
 def _require_relative(path_text: str, field_name: str) -> None:
@@ -39,7 +39,7 @@ class LoggingConfig(_Model):
 
 
 class GitCacheConfig(_Model):
-	root: str = "~/.cache/aebench/git"
+	root: str = "~/.cache/cupola/git"
 	max_size_bytes: int = 10 * 1024 * 1024 * 1024
 	prune_on_fetch: bool = True
 	symlink_artifact: bool = True
@@ -67,7 +67,7 @@ class CacheOverrideConfig(_Model):
 class BundleSourceConfig(_Model):
 	url: str | None = None
 	ref: str | None = None
-	tasks_subdir: str = "cases"
+	tasks_subdir: str = "aebench"
 
 	@model_validator(mode="after")
 	def _validate_relative_subdir(self) -> "BundleSourceConfig":
@@ -113,7 +113,7 @@ class BundleRegistry(BaseModel):
 	model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 	schema_version: int = 1
-	bundles_dir: str = Field(default="cases", alias="tasks_dir", validation_alias="tasks_dir")
+	bundles_dir: str = Field(default="aebench", alias="tasks_dir", validation_alias="tasks_dir")
 	default_source: BundleSourceConfig = Field(default_factory=BundleSourceConfig)
 	tasks: dict[str, BundleRegistryCase] = Field(default_factory=dict)
 
@@ -141,14 +141,14 @@ class WorkspaceConfig(_Model):
 	@model_validator(mode="before")
 	@classmethod
 	def _drop_artifact_mode(cls, values: object) -> object:
-		# Older `cupola init` wrote artifact_mode; each case.toml now owns it.
+		# Older cupola init wrote artifact_mode. Each task.toml now owns it.
 		if isinstance(values, dict) and "artifact_mode" in values:
 			values = {key: value for key, value in values.items() if key != "artifact_mode"}
 		return values
 
 
 class ProjectConfig(_Model):
-	bundles_dir: str = "cases"
+	bundles_dir: str = "aebench"
 	task_runs_dir: str = _DEFAULT_CASE_RUNS_DIR
 	default_bundle_layout: str = "structured"
 	logging: LoggingConfig = Field(default_factory=LoggingConfig)
@@ -218,7 +218,7 @@ def load_bundle_registry_file(path: Path) -> BundleRegistry:
 
 def _discover_workspace(start: Path) -> tuple[Path, Path | None, Path | None]:
 	for directory in (start, *start.parents):
-		workspace = directory / "aebench.toml"
+		workspace = directory / "cupola.toml"
 		registry = directory / _REGISTRY_FILENAME
 		if workspace.is_file() or registry.is_file():
 			return (

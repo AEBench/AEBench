@@ -1,4 +1,4 @@
-"""Evaluator package public API."""
+"""The evaluator package's public API."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def has_local_artifact(case_dir: Path) -> bool:
 
 
 def local_artifact_error(case_dir: Path, upstream: UpstreamConfig) -> str | None:
-	"""Return why a case cannot run from its local artifact, or None if it can."""
+	"""Returns why a task cannot run from its local artifact, or None if it can."""
 	if not upstream.uses_local_artifact or has_local_artifact(case_dir):
 		return None
 	setting = f'artifact_mode = "{upstream.artifact_mode.value}"'

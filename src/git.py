@@ -365,7 +365,7 @@ def _known_case_dirs(state: ProjectState) -> set[Path]:
 		out.update(
 			path.resolve()
 			for path in bundles_dir.rglob("*")
-			if path.is_dir() and (path / "case.toml").is_file()
+			if path.is_dir() and (path / "task.toml").is_file()
 		)
 	return out
 

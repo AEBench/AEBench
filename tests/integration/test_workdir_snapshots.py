@@ -1,10 +1,10 @@
-"""Workdir snapshots: the broker's snapshot requests, the Claude hook client, the hook install.
+"""Workdir snapshots, covering the broker's snapshot requests, the Claude hook client and the hook
+install.
 
-The broker runs for real over a unix socket. Without a btrfs filesystem every
-snapshot fails, which is still enough to exercise the protocol, the index and
-the fail-closed paths; the btrfs round trip runs only when
-CUPOLA_BTRFS_WORKSPACE_ROOT names a usable directory, mounted with
-user_subvol_rm_allowed and with btrfs-progs installed so the test can clean up.
+The broker runs for real over a unix socket. Without a btrfs filesystem every snapshot fails, which
+still tests the protocol, the index and the fail-closed paths. The btrfs round trip runs only when
+CUPOLA_BTRFS_WORKSPACE_ROOT names a usable directory, mounted with user_subvol_rm_allowed and with
+btrfs-progs installed so the test can clean up.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from runtime.agent_runner import (
 	install_workdir_snapshot_hook,
 )
 from runtime.agents import AgentConfig, AgentDefinition, ToolHookFormat
-from runtime.monitors.aeshell.recorder import (
+from runtime.monitors.cush.recorder import (
 	WORKDIR_SNAPSHOT_DONE_FRAME,
 	WORKDIR_SNAPSHOT_FRAME,
 	BrokerProcess,
@@ -128,7 +128,7 @@ def test_a_failed_snapshot_is_indexed_answered_and_reported(
 	assert entry["ok"] is False
 
 	broker.stop()
-	# The final snapshot on SIGTERM failed too, and stop() says so.
+	# The final snapshot on SIGTERM failed too, and stop says so.
 	assert broker.stop_error is not None and "final workdir snapshot" in broker.stop_error
 	entries = _index(broker)
 	assert [entry["kind"] for entry in entries] == ["tool", "final"]
@@ -249,9 +249,9 @@ def _btrfs_root() -> Path | None:
 
 
 def _delete_subvolumes(workspace: Path) -> None:
-	"""Removes a test workspace: its read-only snapshots, the subvolume, then the rest.
+	"""Removes a test workspace, first its read-only snapshots, then the subvolume, then the rest.
 
-	Unprivileged, on a filesystem mounted with user_subvol_rm_allowed.
+	Runs unprivileged, on a filesystem mounted with user_subvol_rm_allowed.
 	"""
 	tmp_root = workspace.parent
 	subvolumes = sorted((tmp_root / SNAPSHOTS_DIRNAME).glob("*")) + [workspace]

@@ -16,6 +16,10 @@ from runtime.oracle_runner import DirectOracleRunner
 
 
 def _build_parser() -> argparse.ArgumentParser:
+	"""Builds the parser for the cupola command and its subcommands.
+
+	Commands this checkout does not ship are added with _add_unavailable.
+	"""
 	parser = argparse.ArgumentParser(
 		prog="cupola", description="Cupola benchmark, task, and runtime CLI."
 	)
@@ -46,7 +50,7 @@ def _build_parser() -> argparse.ArgumentParser:
 	case_init = case_sub.add_parser("init", help="Create a new task.")
 	case_init.add_argument("source", nargs="?", default=None)
 	case_init.add_argument("--blank", action="store_true")
-	case_init.add_argument("--id", dest="case_id", default=None)
+	case_init.add_argument("--id", dest="case_id", metavar="TASK_ID", default=None)
 	case_init.add_argument("--ref", default=None)
 	case_init.add_argument("--target-dir", default=None)
 
@@ -118,7 +122,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def _add_unavailable(
 	sub: argparse._SubParsersAction[argparse.ArgumentParser], name: str, help: str, label: str
 ) -> None:
-	# declares no args; cli_main lets any extras through to the message
+	# Declares no arguments. cli_main lets any extra arguments through to the message.
 	parser = sub.add_parser(name, help=f"{help} (unavailable)")
 	parser.set_defaults(unavailable=f"{label} is unavailable in this checkout")
 
@@ -168,8 +172,8 @@ def _add_oracle_options(parser: argparse.ArgumentParser) -> None:
 def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 	"""Adds flags that only apply to a monitored run.
 
-	Kept out of _add_run_options, which is shared with the subcommands that do
-	not support monitoring.
+	Kept out of _add_run_options, which is shared with the subcommands that do not support
+	monitoring.
 	"""
 	parser.add_argument(
 		"--socket-dir",
@@ -203,7 +207,7 @@ def _add_monitor_options(parser: argparse.ArgumentParser) -> None:
 
 def cli_main(argv: list[str] | None = None) -> int:
 	parser = _build_parser()
-	# parse_known_args: unavailable commands take any args, the rest stay strict
+	# parse_known_args lets unavailable commands take any arguments. The other commands stay strict.
 	args, extras = parser.parse_known_args(argv)
 	for warning in old_variable_warnings(os.environ):
 		print(f"warning: {warning}", file=sys.stderr)
@@ -319,7 +323,7 @@ def _open_console(_args: argparse.Namespace) -> int:
 
 	state = _build_context().project_state
 	runs_dir = state.config.resolve_case_runs_dir(state.root)
-	return console.launch_shell(Path("~/.cache/aebench/console").expanduser(), runs_dir)
+	return console.launch_shell(Path("~/.cache/cupola/console").expanduser(), runs_dir)
 
 
 def _show_log(args: argparse.Namespace) -> int:
@@ -343,7 +347,15 @@ def _init_workspace(args: argparse.Namespace) -> int:
 
 
 def _case_run(args: argparse.Namespace) -> int:
-	from runtime.case_runner import run_case
+	"""Runs one task for cupola task run and cupola task monitor, and prints a summary.
+
+	A monitored run also prints the command trace, the changed files, the file events and the
+	workdir snapshots.
+
+	Returns:
+		0 when the task status is success, and 1 otherwise.
+	"""
+	from runtime.task_runner import run_case
 
 	context = _build_context()
 	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
@@ -477,6 +489,17 @@ def _case_oracle(args: argparse.Namespace) -> int:
 
 
 def _audit_trace(args: argparse.Namespace) -> int:
+	"""Audits a shell monitor's commands.jsonl trace with an OpenAI or Codex judge, and prints or
+	saves the
+	report.
+
+	With --output the report goes to that file, and the judge inputs go next to it in a file that
+	ends in .inputs.json. Both files must be new. The judge inputs are saved when the audit fails
+	too.
+
+	Returns:
+		2 when the trace is missing, an argument is invalid or the audit fails, and 0 otherwise.
+	"""
 	from trajectory_audit.judge import CodexCLIJudge, OpenAIResponsesJudge
 	from trajectory_audit.sanitize import MAX_TASK_CONTEXT_CHARS
 	from trajectory_audit.service import (
@@ -550,8 +573,8 @@ def _audit_trace(args: argparse.Namespace) -> int:
 		print(f"Audit report: {output_path}")
 	else:
 		print(serialized)
-	# Review and blocked are triage states, not command failures. Automation can
-	# inspect the rigid JSON status without conflating it with benchmark scoring.
+	# Review and blocked are triage states, so the command still returns 0. Scripts read the status
+	# from the JSON.
 	return 0
 
 

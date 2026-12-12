@@ -1,4 +1,4 @@
-"""Thin bridge between runtime and evaluator oracle execution."""
+"""A thin bridge between the runtime and oracle execution in the evaluator."""
 
 from __future__ import annotations
 
@@ -54,10 +54,10 @@ class DirectOracleRunner:
 
 
 class SubprocessOracleRunner:
-	"""Run oracles in a subprocess.
+	"""Runs oracles in a subprocess.
 
-	This runner cannot pass live runtime/session objects. Use DirectOracleRunner
-	for container-aware checks that need the running runtime backend.
+	This runner cannot pass live runtime or session objects. Use DirectOracleRunner for checks that
+	need the running runtime backend, such as checks inside the container.
 	"""
 
 	def execute(
@@ -72,6 +72,12 @@ class SubprocessOracleRunner:
 		runtime_backend: Any | None = None,
 		failure_mode: OracleFailureMode = OracleFailureMode.CONTINUE,
 	) -> OracleResult:
+		"""Runs the oracle in a child Python process and returns its result.
+
+		The arguments go to the child in a JSON context file, and the child writes the result to a
+		JSON file. It drops case, runtime_session and runtime_backend, as the class docstring says.
+		If the child exits nonzero or writes no result, the result has status ERROR and score 0.
+		"""
 		_ = case, runtime_session, runtime_backend
 		case_root = case_dir.resolve()
 
@@ -140,7 +146,7 @@ def _worker_command(context_path: Path, result_path: Path) -> list[str]:
 		"-m",
 		"runtime.oracle_runner",
 		"--worker",
-		"--case-file",
+		"--task-file",
 		str(context_path),
 		"--result-file",
 		str(result_path),
@@ -152,11 +158,11 @@ def _worker() -> int:
 
 	parser = argparse.ArgumentParser(description="Run a Cupola oracle worker")
 	parser.add_argument("--worker", action="store_true")
-	parser.add_argument("--case-file", required=True)
+	parser.add_argument("--task-file", required=True)
 	parser.add_argument("--result-file", required=True)
 	args = parser.parse_args()
 
-	payload = json.loads(Path(args.case_file).read_text(encoding="utf-8"))
+	payload = json.loads(Path(args.task_file).read_text(encoding="utf-8"))
 	result = run_oracle(
 		Path(payload["case_dir"]).resolve(),
 		runtime_result=RunResult.model_validate(payload["runtime_result"]),

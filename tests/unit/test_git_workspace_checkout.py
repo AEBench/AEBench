@@ -1,8 +1,7 @@
 """The git metadata of a workspace checked out from the host's git cache.
 
-The agent can read the checkout's .git directory, so it must not point at the
-cache (whose path names the benchmark), while history, branches and objects
-stay usable by the artifact's own scripts.
+The agent can read the checkout's .git directory, so it must not point at the cache, whose path
+names the benchmark. History, branches and objects stay usable by the artifact's own scripts.
 """
 
 from __future__ import annotations
@@ -58,16 +57,16 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
 	_git("commit", "-q", "-am", "two", cwd=upstream)
 	second = _git("rev-parse", "HEAD", cwd=upstream)
 
-	case_dir = tmp_path / "project" / "cases" / "demo"
+	case_dir = tmp_path / "project" / "aebench" / "demo"
 	case_dir.mkdir(parents=True)
-	cache_root = tmp_path / "cache" / "aebench" / "git"
-	(tmp_path / "project" / "aebench.toml").write_text(
+	cache_root = tmp_path / "cache" / "cupola" / "git"
+	(tmp_path / "project" / "cupola.toml").write_text(
 		f'[cache.git]\nroot = "{cache_root}"\n', encoding="utf-8"
 	)
-	(case_dir / "case.toml").write_text('id = "demo"\n', encoding="utf-8")
+	(case_dir / "task.toml").write_text('id = "demo"\n', encoding="utf-8")
 	return _Project(
 		upstream=upstream,
-		case_toml=case_dir / "case.toml",
+		case_toml=case_dir / "task.toml",
 		cache_root=cache_root,
 		workspaces=tmp_path / "workspaces",
 		first=first,
@@ -172,7 +171,7 @@ def test_origin_keeps_no_credentials_from_the_upstream_url(
 
 
 def test_the_checkout_is_the_workspace_itself(project: _Project) -> None:
-	"""The workspace directory may be a btrfs subvolume, so it is filled, not replaced."""
+	"""The workspace directory may be a btrfs subvolume, so it is filled in place and never replaced."""
 	task = RunConfig(
 		id="demo",
 		source=GitSource(url=str(project.upstream)),

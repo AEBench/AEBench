@@ -49,7 +49,7 @@ def test_unavailable_command_stays_listed_in_help(
 
 def test_available_command_still_rejects_unknown_args(capsys: pytest.CaptureFixture[str]) -> None:
 	with pytest.raises(SystemExit) as exc:
-		cli_main(["task", "validate", "some_case", "--bogus"])
+		cli_main(["task", "validate", "some_task", "--bogus"])
 
 	assert exc.value.code == 2
 	assert "unrecognized arguments: --bogus" in capsys.readouterr().err

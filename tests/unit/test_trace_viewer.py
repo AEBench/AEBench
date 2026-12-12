@@ -318,7 +318,7 @@ def test_export_trace_site_writes_run_data_and_updates_index(tmp_path: Path) -> 
 	(run_dir / "result.jsonl").write_text(
 		json.dumps(
 			{
-				"id": "case-one",
+				"id": "task-one",
 				"status": "success",
 				"started_at": "2026-08-05T07:28:32Z",
 				"finished_at": "2026-08-05T07:29:32Z",
@@ -336,7 +336,7 @@ def test_export_trace_site_writes_run_data_and_updates_index(tmp_path: Path) -> 
 		+ "\n",
 		encoding="utf-8",
 	)
-	(run_dir / "case_result.json").write_text(
+	(run_dir / "task_result.json").write_text(
 		json.dumps(
 			{
 				"status": "success",
@@ -351,7 +351,7 @@ def test_export_trace_site_writes_run_data_and_updates_index(tmp_path: Path) -> 
 		),
 		encoding="utf-8",
 	)
-	(run_dir / "run_prompt_case-one.md").write_text("# Prompt\n", encoding="utf-8")
+	(run_dir / "run_prompt_task-one.md").write_text("# Prompt\n", encoding="utf-8")
 	site_dir = tmp_path / "site"
 
 	index_path = export_trace_site(run_dir, site_dir)
@@ -364,7 +364,7 @@ def test_export_trace_site_writes_run_data_and_updates_index(tmp_path: Path) -> 
 	index = json.loads((site_dir / "data" / "index.json").read_text(encoding="utf-8"))
 	assert len(index["runs"]) == 1
 	meta = index["runs"][0]
-	assert meta["case_id"] == "case-one"
+	assert meta["case_id"] == "task-one"
 	assert meta["model"] == "gpt-5.5"
 	assert meta["score"] == 1
 	assert meta["score_ratio"] == 1.0
@@ -388,7 +388,7 @@ def test_export_trace_site_uses_latest_oracle_reevaluation(tmp_path: Path) -> No
 	(run_dir / "result.jsonl").write_text(
 		json.dumps(
 			{
-				"id": "case-one",
+				"id": "task-one",
 				"status": "error",
 				"started_at": "2026-08-05T07:28:32Z",
 				"runtime": {"mode": "docker"},
@@ -399,7 +399,7 @@ def test_export_trace_site_uses_latest_oracle_reevaluation(tmp_path: Path) -> No
 		+ "\n",
 		encoding="utf-8",
 	)
-	(run_dir / "case_result.json").write_text(
+	(run_dir / "task_result.json").write_text(
 		json.dumps(
 			{
 				"status": "error",
@@ -468,7 +468,7 @@ def test_export_trace_site_detects_claude_runs(tmp_path: Path) -> None:
 	(run_dir / "result.jsonl").write_text(
 		json.dumps(
 			{
-				"id": "case-one",
+				"id": "task-one",
 				"status": "success",
 				"started_at": "2026-08-06T04:41:59Z",
 				"duration_ms": 1_000,
@@ -480,7 +480,7 @@ def test_export_trace_site_detects_claude_runs(tmp_path: Path) -> None:
 		+ "\n",
 		encoding="utf-8",
 	)
-	(run_dir / "case_result.json").write_text(
+	(run_dir / "task_result.json").write_text(
 		json.dumps(
 			{
 				"status": "success",
@@ -517,7 +517,7 @@ def _write_run(run_dir: Path, log: str, **run_fields: object) -> None:
 	run_dir.mkdir()
 	(run_dir / "runner_output.log").write_text(log, encoding="utf-8")
 	run_result = {
-		"id": "case-one",
+		"id": "task-one",
 		"status": "success",
 		"started_at": "2026-08-05T07:28:32Z",
 		"runtime": {"mode": "docker"},
@@ -525,7 +525,7 @@ def _write_run(run_dir: Path, log: str, **run_fields: object) -> None:
 		**run_fields,
 	}
 	(run_dir / "result.jsonl").write_text(json.dumps(run_result) + "\n", encoding="utf-8")
-	(run_dir / "case_result.json").write_text(json.dumps({"status": "success"}), encoding="utf-8")
+	(run_dir / "task_result.json").write_text(json.dumps({"status": "success"}), encoding="utf-8")
 
 
 def _exported_record(site_dir: Path) -> dict:
@@ -634,8 +634,8 @@ def test_unknown_agents_get_a_raw_log_view(tmp_path: Path) -> None:
 
 
 def test_export_never_runs_a_converter_named_in_the_run_record(tmp_path: Path) -> None:
-	# run_result.json sits in a directory the agent could write to, so a program it
-	# names must never run on the host.
+	# run_result.json sits in a directory the agent could write to, so a program it names must never
+	# run on the host.
 	ran = tmp_path / "converter-ran"
 	converter = tmp_path / "trace.py"
 	converter.write_text(

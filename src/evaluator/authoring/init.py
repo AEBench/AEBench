@@ -1,4 +1,4 @@
-"""Create the minimal files for a new Cupola case."""
+"""Creates the minimal files for a new Cupola task."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from models import (
 )
 from utils import safe_name
 
-from .case_spec import write_case_spec
+from .task_spec import write_case_spec
 from .template import write_oracle_templates
 
 _ARCHIVE_SUFFIXES = (".tar.gz", ".tar.bz2", ".tar.xz", ".tar", ".tgz", ".zip")
@@ -43,7 +43,7 @@ def infer_case_id(source: str | None, *, explicit_id: str | None = None) -> str:
 	if explicit_id and explicit_id.strip():
 		return safe_name(explicit_id.strip()) or explicit_id.strip()
 	if not source:
-		return "new-case"
+		return "new-task"
 
 	name = Path(source).expanduser().name or Path(urlparse(source).path).name
 	if name.endswith(".git"):
@@ -52,12 +52,21 @@ def infer_case_id(source: str | None, *, explicit_id: str | None = None) -> str:
 		if name.endswith(suffix):
 			name = name[: -len(suffix)]
 			break
-	return safe_name(name or "new-case") or "new-case"
+	return safe_name(name or "new-task") or "new-task"
 
 
 def create_case_bundle(
 	case_dir: Path, options: CaseInitOptions, *, overwrite: bool = False
 ) -> TaskManifest:
+	"""Creates a task directory with its task.toml and returns the manifest it wrote.
+
+	It makes the artifact and refs directories. With options.template, it writes the starter
+	oracles. With options.quick_check, it also writes an expected result in refs and starter
+	instructions in artifact, and the oracle config is not marked as a placeholder.
+
+	Raises:
+		FileExistsError: case_dir has files and overwrite is False.
+	"""
 	if case_dir.exists() and any(case_dir.iterdir()) and not overwrite:
 		raise FileExistsError(f"task directory is not empty: {case_dir}")
 

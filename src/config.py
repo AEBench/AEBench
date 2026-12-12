@@ -28,7 +28,7 @@ class Config:
 	preserve_failed_workspace: bool
 	log_level: LogLevel
 	log_renderer: LogRenderer
-	# Where `case monitor --workdir-snapshots` creates workspace subvolumes; must be on btrfs.
+	# Where task monitor --workdir-snapshots creates workspace subvolumes. Must be on btrfs.
 	btrfs_workspace_root: Path | None = None
 
 
@@ -38,12 +38,12 @@ class AppState:
 	settings: Config
 
 
-# Variables named for the framework before its rename to Cupola; they are never read.
+# Variables named for the framework before its rename to Cupola. They are never read.
 _OLD_PREFIX, _PREFIX = "AEBENCH_", "CUPOLA_"
 
 
 def old_variable_warnings(environ: Mapping[str, str]) -> list[str]:
-	"""One warning per old variable that is set, naming the variable to set instead."""
+	"""One warning per old variable that is set, naming the new variable to set."""
 	return [
 		f"{name} is ignored since the rename to Cupola;"
 		f" set {_PREFIX}{name.removeprefix(_OLD_PREFIX)} instead."
@@ -55,6 +55,16 @@ def old_variable_warnings(environ: Mapping[str, str]) -> list[str]:
 def resolve_settings(
 	project_state: ProjectState, *, environ: Mapping[str, str] | None = None
 ) -> Config:
+	"""Builds the Config from the CUPOLA_ environment variables and the project config.
+
+	Each setting reads its CUPOLA_ variable, and the default in constants.py when the variable is
+	unset. When CUPOLA_LOG_LEVEL or CUPOLA_LOG_RENDERER is unset, the logging table of the project
+	config gives the value, and INFO or CONSOLE when that table is empty too. A relative path
+	resolves against the project root.
+
+	Args:
+		environ: The variables to read. When it is None or empty, os.environ is read.
+	"""
 	env = environ or os.environ
 	config = project_state.config
 

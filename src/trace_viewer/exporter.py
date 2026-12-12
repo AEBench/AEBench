@@ -12,7 +12,7 @@ from typing import Any
 
 RUNNER_LOG = "runner_output.log"
 RUN_RESULT = "result.jsonl"
-CASE_RESULT = "case_result.json"
+CASE_RESULT = "task_result.json"
 INDEX_FILE = "index.json"
 ORACLE_EVALUATIONS_DIR = "oracle-evaluations"
 EVALUATION_RECORD = "evaluation.json"
@@ -87,7 +87,9 @@ def export_trace_site(run_dir: Path, output_dir: Path) -> Path:
 
 
 def split_trace_line(raw_line: str) -> tuple[str | None, str, dict[str, Any] | None]:
-	"""Splits a runner log line into its timestamp, text, and JSON object (None if not one)."""
+	"""Splits a runner log line into its timestamp, text, and JSON object, which is None if the line
+	holds none.
+	"""
 	line = raw_line.strip()
 	timestamp: str | None = None
 	match = _TIMESTAMP_PREFIX.match(line)
@@ -108,7 +110,7 @@ def read_codex_events(
 	*,
 	started: bool = False,
 ) -> Iterator[dict[str, Any]]:
-	"""Yields Codex items as they complete, and as they start if ``started`` is set."""
+	"""Yields Codex items as they complete, and as they start if started is set."""
 	session_id: str | None = None
 	for raw_line in lines:
 		timestamp, _, payload = split_trace_line(raw_line)
@@ -135,6 +137,13 @@ def read_codex_events(
 def read_claude_events(
 	lines: Iterable[str], secrets: Mapping[str, str], usage: dict[str, int]
 ) -> Iterator[dict[str, Any]]:
+	"""Yields viewer events for Claude Code's stream-json lines, and adds each assistant message's
+	token usage to usage.
+
+	It keeps the assistant, user and result events, and the system events whose subtype is in
+	_CLAUDE_SYSTEM_EVENTS. Each session gets an index in the order it first appears. A system event
+	that has a task_id and no task_type gets the type from an earlier event for the same task.
+	"""
 	session_indexes: dict[str, int] = {}
 	task_types: dict[tuple[str, str], str] = {}
 
@@ -186,6 +195,12 @@ def _claude_event(
 	session_idx: int,
 	secrets: Mapping[str, str],
 ) -> dict[str, Any]:
+	"""Converts one Claude Code event into a viewer event.
+
+	A system event keeps its redacted payload in raw. An assistant or user event keeps its content
+	blocks, its usage and its model. A result event keeps its duration, turn count, cost, stop
+	reason, usage and final text.
+	"""
 	event_type = str(payload["type"])
 	event: dict[str, Any] = {
 		"ts": timestamp,
@@ -284,7 +299,9 @@ def read_dsh_events(
 
 
 def _usage_key(key: str) -> str:
-	"""Names a DSH or ZCode usage counter the way the summary reads it (inputTokens -> input_tokens)."""
+	"""Names a DSH or ZCode usage counter the way the summary reads it, as in inputTokens ->
+	input_tokens.
+	"""
 	return _CAMEL_USAGE_ALIASES.get(key) or re.sub(r"(?<!^)(?=[A-Z])", "_", key).lower()
 
 
@@ -296,7 +313,7 @@ def _dsh_event(
 ) -> dict[str, Any] | None:
 	"""Maps one DSH event onto a viewer event, or None for progress events.
 
-	Events this version does not know are kept as system events rather than dropped.
+	Events this version does not know are kept as system events.
 	"""
 	event: dict[str, Any] = {
 		"ts": timestamp,
@@ -334,7 +351,8 @@ def _dsh_event(
 			detail = " ".join(str(error[key]) for key in ("name", "code") if error.get(key))
 			detail += f": {error['reason']}" if error.get("reason") else ""
 			content = f"{content}\n{detail}" if content else detail
-		# "completed" only means the tool returned; a shell command in it may still have failed.
+		# A completed status only means the tool returned. A shell command in it may still have
+		# failed.
 		block = {
 			"type": "tool_result",
 			"tool_use_id": payload.get("callId"),
@@ -345,7 +363,7 @@ def _dsh_event(
 	elif event_type == "final":
 		event.update(type="result", result_text=text)
 	elif event_type == "error":
-		# A run that fails outside a turn ends on an error event instead of final.
+		# A run that fails outside a turn ends on an error event and has no final event.
 		message = redact_secrets(str(payload.get("message") or ""), secrets)
 		event.update(
 			type="result", result_text=message, stop_reason=str(payload.get("code") or "error")
@@ -362,12 +380,12 @@ def read_zcode_events(
 ) -> Iterator[dict[str, Any]]:
 	"""Reads ZCode's stream-json events into the message blocks the viewer renders.
 
-	ZCode streams each reply in small deltas; they are joined into one block per
-	reasoning or text run of each reply.
+	ZCode streams each reply in small deltas. They are joined into one block per reasoning or text
+	run of each reply.
 	"""
 	# Events made from the current line, yielded once it is read.
 	out: list[dict[str, Any]] = []
-	# Reply id -> (delta kind, joined parts, timestamp of the first part).
+	# Maps a reply id to its delta kind, joined parts and the timestamp of the first part.
 	pending: dict[str, tuple[str, list[str], str | None]] = {}
 	replies: set[str] = set()
 	session_id: str | None = None
@@ -474,7 +492,7 @@ def read_zcode_events(
 				stop_reason=str(error.get("code") or "error"),
 			)
 		elif event_type == "result":
-			# The closing summary line; its usage repeats what the turns reported.
+			# The closing summary line. Its usage repeats what the turns reported.
 			text = redact_secrets(str(payload.get("response") or ""), secrets)
 			emit("result", timestamp, result_text=text, stop_reason=stop_reason)
 		elif event_type not in _ZCODE_PROGRESS_EVENTS:
@@ -495,9 +513,9 @@ TraceReader = Callable[[Iterable[str], Mapping[str, str], dict[str, int]], Itera
 def trace_reader(trace_format: str, *, live: bool = False) -> TraceReader | None:
 	"""Returns the line-by-line reader for a trace format, or None for raw logs.
 
-	Codex writes each command twice, when it starts and when it completes, and the
-	reader keeps only the completed one. ``live`` also keeps the started one, so a
-	run being followed shows a long command before it ends.
+	Codex writes each command twice, when it starts and when it completes, and the reader keeps only
+	the completed one. live also keeps the started one, so a run being followed shows a long command
+	before it ends.
 	"""
 	if live and trace_format == "codex":
 		return functools.partial(read_codex_events, started=True)
@@ -533,6 +551,14 @@ def _build_record(
 	trace_format: str,
 	secrets: Mapping[str, str],
 ) -> dict[str, Any]:
+	"""Builds the JSON record the viewer loads for one run.
+
+	The record holds the run's metadata, its row in index.json, a summary, the sessions, the oracle
+	result, the prompt and the events. The oracle result is the newest one under oracle-evaluations/
+	when the run was evaluated again, and the run's own otherwise. expected_score is the number of
+	phases in that result. The goal, the oracle result and the prompt are redacted with secrets
+	here, and the events arrive redacted.
+	"""
 	runtime_value = run_result.get("runtime")
 	runtime: dict[str, Any] = runtime_value if isinstance(runtime_value, dict) else {}
 	agent_value = run_result.get("agent")
@@ -729,6 +755,12 @@ def _trace_format(run_result: Mapping[str, Any]) -> str:
 
 
 def _sessions(events: list[dict[str, Any]], fallback_model: str) -> list[dict[str, Any]]:
+	"""Lists the sessions in the events by session index, with the details from each session's init
+	event.
+
+	A session without an init event keeps fallback_model and empty details. With no events the list
+	holds one empty session, so the summary can read the first entry.
+	"""
 	sessions: dict[int, dict[str, Any]] = {}
 	for event in events:
 		session_idx = event.get("session_idx")
@@ -850,7 +882,7 @@ def _read_last_jsonl(path: Path) -> dict[str, Any]:
 
 def _read_json(path: Path) -> dict[str, Any]:
 	if not path.is_file():
-		raise ValueError(f"case result does not exist: {path}")
+		raise ValueError(f"task result does not exist: {path}")
 	return _read_json_if_present(path)
 
 
@@ -875,7 +907,7 @@ def environment_secrets() -> dict[str, str]:
 
 
 def redact_secrets(text: str, secrets: Mapping[str, str]) -> str:
-	"""Replaces each secret value with [REDACTED:<NAME>], longest first."""
+	"""Replaces each secret value with [REDACTED:<NAME>], longest value first."""
 	for name, value in sorted(secrets.items(), key=lambda pair: len(pair[1]), reverse=True):
 		text = text.replace(value, f"[REDACTED:{name}]")
 	return text

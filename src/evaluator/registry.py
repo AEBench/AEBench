@@ -1,4 +1,4 @@
-"""Workspace and case registry helpers."""
+"""Workspace and task registry helpers."""
 
 from __future__ import annotations
 
@@ -31,17 +31,17 @@ def initialize_workspace(workspace: Path) -> WorkspaceInitResult:
 
 	created: list[Path] = []
 
-	config_path = root / "aebench.toml"
+	config_path = root / "cupola.toml"
 	if not config_path.exists():
 		config_path.write_text(_WORKSPACE_CONFIG_TEXT, encoding="utf-8")
 		created.append(config_path)
 
-	registry_path = root / "cases.json"
+	registry_path = root / "tasks.json"
 	if not registry_path.exists():
 		_write_registry(registry_path, _empty_registry())
 		created.append(registry_path)
 
-	cases_dir = root / "cases"
+	cases_dir = root / "aebench"
 	if not cases_dir.exists():
 		cases_dir.mkdir(parents=True, exist_ok=True)
 		created.append(cases_dir)
@@ -63,7 +63,7 @@ def register_case(
 	*,
 	project_state: ProjectState,
 ) -> None:
-	registry_path = project_state.root / "cases.json"
+	registry_path = project_state.root / "tasks.json"
 	registry = (
 		load_bundle_registry_file(registry_path) if registry_path.exists() else _empty_registry()
 	)
@@ -75,19 +75,19 @@ def register_case(
 
 
 class CaseResolutionError(ValueError):
-	"""A case reference names no existing case bundle."""
+	"""A task reference names no existing task bundle."""
 
 
 def resolve_case_ref(case_ref: str, *, project_state: ProjectState) -> Path:
-	"""Resolves a user case reference to an existing case directory.
+	"""Resolves a user's task reference to an existing task directory.
 
-	A registered id resolves to its cases.json path. Otherwise tries, in order: a
-	path relative to the current directory (or absolute), a path relative to the
-	project root, and an unregistered id under the cases dir.
+	A registered id resolves to its path in tasks.json. Otherwise it tries, in order, a path
+	relative to the current directory or an absolute path, a path relative to the project root, and
+	an unregistered id under the bundles directory.
 
 	Raises:
-		CaseResolutionError: If no candidate contains a case manifest, or a
-			registered id also names a different case directory as a path.
+		CaseResolutionError: If no candidate holds a task.toml, or a registered id also names a
+			different task directory as a path.
 	"""
 	root = project_state.root
 	as_paths = [Path(case_ref).expanduser(), root / case_ref]
@@ -116,7 +116,7 @@ def resolve_case_ref(case_ref: str, *, project_state: ProjectState) -> Path:
 def new_case_dir(
 	case_id: str, *, project_state: ProjectState, target_dir: Path | None = None
 ) -> Path:
-	"""Returns where `case init` creates a case: target_dir, else the cases dir."""
+	"""Returns where cupola task init creates a task, target_dir if given, else the bundles directory."""
 	if target_dir is not None:
 		return target_dir.expanduser().resolve()
 	return project_state.config.resolve_bundles_dir(project_state.root) / case_id
@@ -153,11 +153,11 @@ def infer_upstream_config(source: str, ref: str | None = None) -> UpstreamConfig
 def _empty_registry() -> BundleRegistry:
 	return BundleRegistry.model_validate(
 		{
-			"tasks_dir": "cases",
+			"tasks_dir": "aebench",
 			"default_source": {
 				"url": None,
 				"ref": None,
-				"tasks_subdir": "cases",
+				"tasks_subdir": "aebench",
 			},
 			"tasks": {},
 		}

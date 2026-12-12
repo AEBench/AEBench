@@ -16,12 +16,12 @@ DEFAULT_TIMEOUT_MS: int = 345_600_000
 DEFAULT_DOCKER_IMAGE: str = "agent-env:latest"
 DEFAULT_PROMPT_PROFILE: str = "artifact-eval-v1"
 DEFAULT_OUTPUTS_DIR: str = "./outputs"
-# Agents can see workspace paths (a docker-using case mounts the workspace at its
-# host path), so the default root must not name the benchmark.
+# Agents can see workspace paths, since a task that uses docker mounts the workspace at its host
+# path. So the default root must not name the benchmark.
 DEFAULT_EPHEMERAL_WORKSPACE_ROOT: str = "/tmp/workspaces"
 DEFAULT_MONITOR_SOCKET_ROOT_DIR: str = "/tmp/run-sockets"
 
-CASE_MANIFEST_FILENAME: str = "case.toml"
+CASE_MANIFEST_FILENAME: str = "task.toml"
 ORACLE_RESULT_FILENAME: str = "oracle_result.json"
 
 ARTIFACT_DIRNAME: str = "artifact"

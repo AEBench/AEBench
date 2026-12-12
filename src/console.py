@@ -1,7 +1,7 @@
-"""Cupola full screen: a command line on top, and below it one timeline.
+"""Cupola full screen, with a command line on top and one timeline below it.
 
-The timeline merges the agent's events from the newest run, as `cupola trace
-follow` shows them, with what the commands typed above print, as "cupola" lines.
+The timeline merges the agent's events from the newest run, as cupola trace follow shows them, with
+the output of the commands typed above, shown as cupola lines.
 """
 
 from __future__ import annotations
@@ -72,9 +72,9 @@ def launch_shell(session_dir: Path, runs_dir: Path) -> int:
 
 
 def complete(line: str, runs_dir: Path) -> tuple[str, list[str]]:
-	"""Completes the line's last word as a path; returns the new line and the names that fit.
+	"""Completes the line's last word as a path. Returns the new line and the names that fit.
 
-	After log, a name without "/" is also looked up in the newest run and its monitor directory.
+	After log, a name without / is also looked up in the newest run and its monitor directory.
 	"""
 	head, space, word = line.rpartition(" ")
 	folder, slash, prefix = word.rpartition("/")
@@ -97,10 +97,10 @@ def complete(line: str, runs_dir: Path) -> tuple[str, list[str]]:
 
 
 class CommandLine(TextArea):
-	"""The command being typed; Enter runs it instead of starting a new line.
+	"""The command being typed. Enter runs it.
 
-	Up and Down walk through the commands typed before, kept in history_path, and Tab
-	completes a path.
+	Up and Down walk through the commands typed before, kept in history_path, and Tab completes a
+	path.
 	"""
 
 	BINDINGS = [Binding("up", "history(-1)", show=False), Binding("down", "history(1)", show=False)]
@@ -184,7 +184,7 @@ class CupolaConsole(App[int]):
 		self.session_dir, self.runs_dir = session_dir, runs_dir
 		self.closing = threading.Event()
 		self.running: list[subprocess.Popen[bytes]] = []
-		# Set by a quit or Ctrl-C that only warned; the next one quits.
+		# Set by a quit or Ctrl-C that only warned. The next one quits.
 		self.quit_armed = False
 		self.run_dir: Path | None = None
 		self.case_command: list[str] = []
@@ -236,7 +236,7 @@ class CupolaConsole(App[int]):
 			self.start(args)
 
 	def complete_command(self, text: str) -> str:
-		"""Tab: completes the last word, and lists the names that fit when it cannot go further."""
+		"""Completes the last word on Tab, and lists the names that fit when it cannot go further."""
 		completed, names = complete(text, self.runs_dir)
 		if completed == text and len(names) > 1:
 			self.show(None, "cupola", "  ".join(names))
@@ -246,7 +246,7 @@ class CupolaConsole(App[int]):
 		if args[:2] in (["task", "run"], ["task", "monitor"]):
 			self.case_command = args
 		self.show(_now(), "cupola", f"$ cupola {shlex.join(args)}")
-		# Its own session, so a Ctrl-C reaches it only when forwarded.
+		# Runs in its own session, so a Ctrl-C reaches it only when forwarded.
 		process = subprocess.Popen(
 			[*_CUPOLA, *args],
 			stdin=subprocess.DEVNULL,
@@ -314,7 +314,7 @@ class CupolaConsole(App[int]):
 			return case
 		started = started.replace(tzinfo=timezone.utc)
 		try:
-			result = json.loads((self.run_dir / "case_result.json").read_text())
+			result = json.loads((self.run_dir / "task_result.json").read_text())
 			ended = datetime.fromisoformat(result["finished_at"].replace("Z", "+00:00"))
 			parts.append(f"{result['status']} after {_clock(ended - started)}")
 		except (OSError, ValueError, KeyError, TypeError):
@@ -368,7 +368,7 @@ class _LineCounter:
 
 
 def _monitor_dir(run_dir: Path, started: datetime) -> Path | None:
-	"""The command monitor's directory of the run: the newest one begun after it."""
+	"""The command monitor's directory for the run, the newest one begun after the run started."""
 	metas = [
 		meta
 		for meta in (run_dir.parent / "monitor").glob("*/trace_meta.json")

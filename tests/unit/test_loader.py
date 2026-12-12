@@ -1,4 +1,4 @@
-"""Case bundle loading and validation tests."""
+"""Task bundle loading and validation tests."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def _write(path: Path, content: str) -> None:
 
 
 _MINIMAL_TOML = """\
-	id = "test_case"
+	id = "test_task"
 
 	[goal]
 	claim = "Verify the artifact builds correctly."
@@ -24,7 +24,7 @@ _MINIMAL_TOML = """\
 	variation = "None."
 
 	[run]
-	id = "test_case"
+	id = "test_task"
 	[run.runtime]
 	mode = "local"
 
@@ -40,7 +40,7 @@ _ORACLE_STUB = """\
 
 
 def _setup_valid_case(case_dir: Path, case_toml: str = _MINIMAL_TOML) -> None:
-	_write(case_dir / "case.toml", case_toml)
+	_write(case_dir / "task.toml", case_toml)
 	(case_dir / "refs").mkdir(exist_ok=True)
 	oracle_dir = case_dir / "oracles"
 	oracle_dir.mkdir(exist_ok=True)
@@ -49,23 +49,23 @@ def _setup_valid_case(case_dir: Path, case_toml: str = _MINIMAL_TOML) -> None:
 
 
 def test_load_valid_bundle(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_case"
+	case_dir = tmp_path / "test_task"
 	case_dir.mkdir()
 	_setup_valid_case(case_dir)
 	spec = load_case_spec(case_dir)
-	assert spec.id == "test_case"
+	assert spec.id == "test_task"
 
 
-def test_case_toml_id_field(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_case"
+def test_task_toml_id_field(tmp_path: Path) -> None:
+	case_dir = tmp_path / "test_task"
 	case_dir.mkdir()
 	_setup_valid_case(case_dir)
 	spec = load_case_spec(case_dir)
-	assert spec.id == "test_case"
+	assert spec.id == "test_task"
 
 
 def test_goal_fields_parsed(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_case"
+	case_dir = tmp_path / "test_task"
 	case_dir.mkdir()
 	_setup_valid_case(case_dir)
 	spec = load_case_spec(case_dir)
@@ -75,7 +75,7 @@ def test_goal_fields_parsed(tmp_path: Path) -> None:
 
 
 def test_oracle_phases_field_parsed(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_case"
+	case_dir = tmp_path / "test_task"
 	case_dir.mkdir()
 	_setup_valid_case(case_dir)
 	spec = load_case_spec(case_dir)
@@ -84,7 +84,7 @@ def test_oracle_phases_field_parsed(tmp_path: Path) -> None:
 
 
 def test_legacy_oracle_failure_mode_ignored(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_case"
+	case_dir = tmp_path / "test_task"
 	case_dir.mkdir()
 	_setup_valid_case(case_dir, _MINIMAL_TOML + '\tfailure_mode = "fail_fast"\n')
 	spec = load_case_spec(case_dir)
@@ -92,7 +92,7 @@ def test_legacy_oracle_failure_mode_ignored(tmp_path: Path) -> None:
 
 
 def test_runtime_mode_parsed(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_case"
+	case_dir = tmp_path / "test_task"
 	case_dir.mkdir()
 	_setup_valid_case(case_dir)
 	spec = load_case_spec(case_dir)
@@ -100,12 +100,12 @@ def test_runtime_mode_parsed(tmp_path: Path) -> None:
 
 
 def test_required_evidence_parsed_from_instructions(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_case"
+	case_dir = tmp_path / "test_task"
 	case_dir.mkdir()
 	_setup_valid_case(
 		case_dir,
 		"""\
-		id = "test_case"
+		id = "test_task"
 
 		[goal]
 		claim = "Verify the artifact builds correctly."
@@ -113,7 +113,7 @@ def test_required_evidence_parsed_from_instructions(tmp_path: Path) -> None:
 		variation = "None."
 
 		[run]
-		id = "test_case"
+		id = "test_task"
 
 		[run.instructions]
 		path = "README.md"
@@ -144,7 +144,7 @@ def test_nonexistent_dir_raises(tmp_path: Path) -> None:
 		load_case_spec(tmp_path / "does_not_exist")
 
 
-def test_missing_case_toml_raises(tmp_path: Path) -> None:
+def test_missing_task_toml_raises(tmp_path: Path) -> None:
 	case_dir = tmp_path / "no_toml"
 	case_dir.mkdir()
 	(case_dir / "refs").mkdir()
@@ -152,14 +152,14 @@ def test_missing_case_toml_raises(tmp_path: Path) -> None:
 	oracle_dir.mkdir()
 	_write(oracle_dir / "env_setup.py", _ORACLE_STUB)
 
-	with pytest.raises(CaseBundleError, match="case.toml not found"):
+	with pytest.raises(CaseBundleError, match="task.toml not found"):
 		load_case_spec(case_dir)
 
 
 def test_missing_refs_dir_is_allowed(tmp_path: Path) -> None:
 	case_dir = tmp_path / "no_refs"
 	case_dir.mkdir()
-	_write(case_dir / "case.toml", _MINIMAL_TOML)
+	_write(case_dir / "task.toml", _MINIMAL_TOML)
 	oracle_dir = case_dir / "oracles"
 	oracle_dir.mkdir()
 	_write(oracle_dir / "env_setup.py", _ORACLE_STUB)
@@ -172,7 +172,7 @@ def test_missing_refs_dir_is_allowed(tmp_path: Path) -> None:
 def test_missing_oracle_dir_raises(tmp_path: Path) -> None:
 	case_dir = tmp_path / "no_oracle"
 	case_dir.mkdir()
-	_write(case_dir / "case.toml", _MINIMAL_TOML)
+	_write(case_dir / "task.toml", _MINIMAL_TOML)
 	(case_dir / "refs").mkdir()
 
 	with pytest.raises(CaseBundleError, match="oracle"):
@@ -182,7 +182,7 @@ def test_missing_oracle_dir_raises(tmp_path: Path) -> None:
 def test_empty_oracle_dir_raises(tmp_path: Path) -> None:
 	case_dir = tmp_path / "empty_oracle"
 	case_dir.mkdir()
-	_write(case_dir / "case.toml", _MINIMAL_TOML)
+	_write(case_dir / "task.toml", _MINIMAL_TOML)
 	(case_dir / "refs").mkdir()
 	(case_dir / "oracles").mkdir()
 	with pytest.raises(CaseBundleError, match="no Python files"):
@@ -190,9 +190,9 @@ def test_empty_oracle_dir_raises(tmp_path: Path) -> None:
 
 
 def test_singular_oracle_dir_rejected(tmp_path: Path) -> None:
-	case_dir = tmp_path / "singular_case"
+	case_dir = tmp_path / "singular_task"
 	case_dir.mkdir()
-	_write(case_dir / "case.toml", _MINIMAL_TOML)
+	_write(case_dir / "task.toml", _MINIMAL_TOML)
 	(case_dir / "refs").mkdir()
 	singular_dir = case_dir / "oracle"
 	singular_dir.mkdir()

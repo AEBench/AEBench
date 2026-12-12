@@ -96,7 +96,7 @@ def append_run_result(output_dir: Path, result: RunResult) -> None:
 
 
 def write_case_result(output_dir: Path, result: CaseRunResult) -> Path:
-	path = output_dir / "case_result.json"
+	path = output_dir / "task_result.json"
 	path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
 	return path
 
@@ -121,6 +121,12 @@ def read_agent_summary(summary_path: Path, result: RunResult) -> str:
 
 
 def write_task_report(report_path: Path, result: RunResult, agent_summary: str) -> None:
+	"""Writes the Markdown report for one run to report_path.
+
+	It lists the run's status, timings, runtime and agent. When the command monitor recorded them,
+	it adds sections for the artifact files, the container system files, the workdir snapshots and
+	the file events. The report ends with the run's error, if there is one, and agent_summary.
+	"""
 	report_path.parent.mkdir(parents=True, exist_ok=True)
 	runtime = result.runtime
 	breakdown = (
