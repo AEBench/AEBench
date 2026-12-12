@@ -102,14 +102,14 @@ def _oracle_context(
 		targets=dict(extra_targets or {}),
 	)
 
-	case_dir = tmp_path / "task"
+	task_dir = tmp_path / "task"
 	artifact_dir = tmp_path / "artifact"
 	workspace_dir = tmp_path / "workspace"
 	output_dir = tmp_path / "output"
-	refs_dir = case_dir / "refs"
+	refs_dir = task_dir / "refs"
 
 	for path in (
-		case_dir,
+		task_dir,
 		refs_dir,
 		artifact_dir,
 		workspace_dir,
@@ -118,7 +118,7 @@ def _oracle_context(
 		path.mkdir(parents=True, exist_ok=True)
 
 	return SimpleNamespace(
-		case_dir=case_dir,
+		task_dir=task_dir,
 		artifact_dir=artifact_dir,
 		workspace_dir=workspace_dir,
 		output_dir=output_dir,
@@ -313,8 +313,8 @@ def test_build_path_mounts_includes_standard_task_paths(
 	by_runtime_path = {str(mount.runtime_root): mount.host_root for mount in mounts}
 
 	assert by_runtime_path["/workspace"] == context.workspace_dir.resolve()
-	assert by_runtime_path["/task"] == context.case_dir.resolve()
-	assert by_runtime_path["/refs"] == (context.case_dir / "refs").resolve()
+	assert by_runtime_path["/task"] == context.task_dir.resolve()
+	assert by_runtime_path["/refs"] == (context.task_dir / "refs").resolve()
 	assert by_runtime_path["/artifact"] == context.artifact_dir.resolve()
 	assert by_runtime_path["/output"] == context.output_dir.resolve()
 
@@ -416,7 +416,7 @@ def test_session_executor_follows_symlink_to_mounted_target(
 	tmp_path: Path,
 ) -> None:
 	context = _oracle_context(tmp_path)
-	(context.workspace_dir / "refs").symlink_to(context.case_dir / "refs")
+	(context.workspace_dir / "refs").symlink_to(context.task_dir / "refs")
 	backend = _FakeRuntimeBackend()
 	executor = _session_executor(context, backend)
 

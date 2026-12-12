@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleEnvSetupBase, PathCheck, PathKind, VersionCheck, reporting
+from evaluator.oracles import TaskOracleEnvSetupBase, PathCheck, PathKind, VersionCheck, reporting
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor, RuntimePath
 from evaluator.oracles.reporting import BaseCheck
 from models import OracleInput
@@ -163,6 +163,6 @@ def oracle_env_setup(context: OracleInput, executor: RuntimeCheckExecutor) -> Se
 	)
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return oracle_env_setup(self.context, self.executor)

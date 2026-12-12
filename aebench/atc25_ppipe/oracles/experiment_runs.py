@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.checks import (
 	ListSimilarityCheck,
 	PathCheck,
@@ -159,7 +159,7 @@ class LogsCSVStructureCheck(BaseCheck):
 		)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		"""Returns the checks on the agent's outputs directory for the maf19, maf21 and ablation
 		workloads.

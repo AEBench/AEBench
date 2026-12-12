@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleEnvSetupBase, PathKind
+from evaluator.oracles import TaskOracleEnvSetupBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 _PYTHON_MIN_VERSION = (3, 7, 0)
@@ -10,7 +10,7 @@ _REQUIRED_PYTHON_MODULES = ("matplotlib", "numpy", "pandas", "scipy", "seaborn")
 _README_PATH = "README.md"
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		checks: list[BaseCheck] = [
 			self.version_check(

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
+from evaluator.oracles.bases import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.reporting import BaseCheck
 
@@ -22,7 +22,7 @@ _REQUIRED_DIRS: tuple[str, ...] = (
 )
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[BaseCheck]:
         reqs: list[BaseCheck] = []
 

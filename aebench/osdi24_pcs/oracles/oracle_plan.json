@@ -1,6 +1,6 @@
 {
   "howto_rules": [
-    "Inherit from CaseOracleXxxBase classes for each phase",
+    "Inherit from TaskOracleXxxBase classes for each phase",
     "Use find_repo_root pattern with RepoRootLocatedCheck fallback",
     "Put shared helpers in common.py",
     "Keep checks idempotent, non-interactive, time-bounded",

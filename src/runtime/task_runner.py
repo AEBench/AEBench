@@ -18,12 +18,10 @@ from typing import cast
 from config import AppState
 from constants import RUN_METADATA_BASENAME, SUMMARY_BASENAME_TEMPLATE
 from evaluator import artifact_dir_for
-from evaluator.loader import load_case_spec
+from evaluator.loader import load_task_spec
 from evaluator.oracles.discovery import discover_oracle_classes
 from models import (
 	AgentResult,
-	CaseRunResult,
-	CaseStatus,
 	CommandMonitorInfo,
 	OracleFailureMode,
 	OracleResult,
@@ -32,8 +30,10 @@ from models import (
 	PromptProfile,
 	RunOptions,
 	RunResult,
+	RunStatus,
 	RuntimeInfo,
 	RuntimeMode,
+	TaskRunResult,
 	TaskStatus,
 )
 from prompting import build_prompt_bundle
@@ -62,16 +62,16 @@ from .monitors.workspace.monitor import WorkspaceMonitor
 from .oracle_runner import DirectOracleRunner
 from .reporting import (
 	append_run_result,
-	case_output_dir,
 	monitor_trace_dir,
 	read_agent_summary,
-	task_paths_for,
-	write_case_result,
+	run_paths_for,
+	task_output_dir,
 	write_prompt_file,
-	write_task_report,
+	write_run_report,
+	write_task_result,
 )
 from .session import RunSession
-from .tasks import task_from_case
+from .tasks import run_config_from_manifest
 from .workspace import (
 	SNAPSHOTS_DIRNAME,
 	TOOL_HOOKS_DIRNAME,
@@ -82,18 +82,18 @@ from .workspace import (
 logger = logging.getLogger(__name__)
 
 
-class _CaseRunner:
+class _TaskRunner:
 	def __init__(
 		self,
 		context: AppState,
-		case_dir: Path,
+		task_dir: Path,
 		*,
 		options: RunOptions,
 		save_path: Path | None,
 		on_output_dir: Callable[[Path], None] | None,
 	) -> None:
 		self.context = context
-		self.case_dir = case_dir
+		self.task_dir = task_dir
 		self.options = options
 		self.monitor_commands = options.monitor_commands or options.trajectory_audit
 		self.workdir_snapshots = options.workdir_snapshots
@@ -122,7 +122,7 @@ class _CaseRunner:
 		self._monitors_stopped = False
 		self._monitors_captured = False
 
-	def prepare_case(self) -> None:
+	def prepare_task(self) -> None:
 		"""Loads the task and the agent, checks the run options, then prepares the workspace, runtime
 		and monitors.
 
@@ -130,14 +130,14 @@ class _CaseRunner:
 		to error and to the infra log, and execute_agent and run_oracle then do nothing. An
 		interrupt is kept in interrupted, and finalize raises it again.
 		"""
-		self.case_root = self.case_dir.expanduser().resolve()
-		self.case = load_case_spec(self.case_root)
-		discover_oracle_classes(self.case_root)
+		self.task_root = self.task_dir.expanduser().resolve()
+		self.task = load_task_spec(self.task_root)
+		discover_oracle_classes(self.task_root)
 
-		self.task = task_from_case(self.case_root, self.case)
+		self.run_config = run_config_from_manifest(self.task_root, self.task)
 
 		if self.options.delete_image:
-			self.task.runtime.keep_committed_snapshot = False
+			self.run_config.runtime.keep_committed_snapshot = False
 
 		self.agent_definition = load_agent(
 			_agent_name(self.options), self.context.project_state.root
@@ -146,19 +146,22 @@ class _CaseRunner:
 
 		if self.options.interactive:
 			raise ValueError("agent harnesses require non-interactive execution")
-		if self.task.runtime.mode == RuntimeMode.LOCAL and not self.options.allow_unsafe_local:
+		if (
+			self.run_config.runtime.mode == RuntimeMode.LOCAL
+			and not self.options.allow_unsafe_local
+		):
 			raise ValueError(
 				"local agent execution has no process isolation; run it on a disposable machine "
 				"and pass --allow-unsafe-local"
 			)
-		if self.task.artifact_requirements.docker and not self.options.allow_host_docker:
+		if self.run_config.artifact_requirements.docker and not self.options.allow_host_docker:
 			raise ValueError(
 				"this task requires access to the host Docker daemon; run it on a disposable "
 				"machine and pass --allow-host-docker"
 			)
-		if self.task.runtime.mode == RuntimeMode.INHERIT:
+		if self.run_config.runtime.mode == RuntimeMode.INHERIT:
 			raise ValueError("task execution requires runtime.mode to be local or docker")
-		if self.monitor_commands and self.task.runtime.mode != RuntimeMode.DOCKER:
+		if self.monitor_commands and self.run_config.runtime.mode != RuntimeMode.DOCKER:
 			raise ValueError(
 				"command monitoring requires runtime.mode = docker; monitoring a local "
 				"run would mean replacing the shell on this machine"
@@ -176,36 +179,36 @@ class _CaseRunner:
 			# Fails here when unset. A root that is not on btrfs fails at create_workspace.
 			self._btrfs_workspace_root()
 
-		self.case_runs_root = self.context.project_state.config.resolve_case_runs_dir(
+		self.task_runs_root = self.context.project_state.config.resolve_task_runs_dir(
 			self.context.project_state.root
 		)
-		self.output_dir = case_output_dir(
-			self.case.id,
-			root=self.case_runs_root,
+		self.output_dir = task_output_dir(
+			self.task.id,
+			root=self.task_runs_root,
 			explicit=self.save_path,
 		)
 		if self.on_output_dir is not None:
 			self.on_output_dir(self.output_dir)
 
-		self.paths = task_paths_for(self.output_dir, safe_name(self.case.id))
+		self.paths = run_paths_for(self.output_dir, safe_name(self.task.id))
 		self.started = datetime.now(timezone.utc)
 		self.prepare_finished = self.started
 		self.agent_started = self.started
 		self.agent_finished = self.started
 		self.agent_result = AgentResult(model=self.model, exit_code=1)
 		self.oracle_result = OracleResult(status=OracleStatus.PENDING, score=0)
-		self.prompt_profile = self.options.prompt_profile or self.task.prompt.profile
+		self.prompt_profile = self.options.prompt_profile or self.run_config.prompt.profile
 
 		try:
 			self.workspace_root = (
 				# A btrfs subvolume, so the broker can snapshot it.
-				create_workspace(self.task, self._btrfs_workspace_root(), subvolume=True)
+				create_workspace(self.run_config, self._btrfs_workspace_root(), subvolume=True)
 				if self.workdir_snapshots
-				else create_workspace(self.task, self.context.settings.tmp_workspace_root)
+				else create_workspace(self.run_config, self.context.settings.tmp_workspace_root)
 			)
 			self.workspace = prepare_workspace(
-				self.task,
-				self.case_root / "task.toml",
+				self.run_config,
+				self.task_root / "task.toml",
 				self.workspace_root,
 			)
 			self.agent_support_dir = prepare_agent_support_dir(
@@ -216,53 +219,57 @@ class _CaseRunner:
 			runtime_workspace = (
 				str(self.workspace)
 				if (
-					self.task.runtime.mode == RuntimeMode.LOCAL
-					or self.task.artifact_requirements.docker
+					self.run_config.runtime.mode == RuntimeMode.LOCAL
+					or self.run_config.artifact_requirements.docker
 				)
 				else "/repo"
 			)
 
 			runtime_agent_support_dir = (
 				str(self.agent_support_dir)
-				if self.task.runtime.mode == RuntimeMode.LOCAL
+				if self.run_config.runtime.mode == RuntimeMode.LOCAL
 				else RUNTIME_SUPPORT_DIR
 			)
 			runtime_agent_home = (
-				str(Path.home()) if self.task.runtime.mode == RuntimeMode.LOCAL else "/home/agent"
+				str(Path.home())
+				if self.run_config.runtime.mode == RuntimeMode.LOCAL
+				else "/home/agent"
 			)
 
 			prompt_append = (
 				self.options.prompt_append
 				if self.options.prompt_append is not None
-				else self.task.prompt.append
+				else self.run_config.prompt.append
 			)
 
 			self.task_context = compose_task_text(
-				read_instruction_text(self.workspace, self.task.instructions.path),
-				self.case.goal,
+				read_instruction_text(self.workspace, self.run_config.instructions.path),
+				self.task.goal,
 			)
 			prompt = build_prompt_bundle(
 				PromptArgs(
 					task_text=self.task_context,
 					workspace_path=runtime_workspace,
-					runtime_mode=self.task.runtime.mode,
-					timeout_ms=self.task.runtime.timeout_ms,
+					runtime_mode=self.run_config.runtime.mode,
+					timeout_ms=self.run_config.runtime.timeout_ms,
 					prompt_profile=self.prompt_profile.value,
 					prompt_append=prompt_append,
-					required_evidence=self.task.instructions.required_evidence,
+					required_evidence=self.run_config.instructions.required_evidence,
 					host_workspace_path=str(self.workspace),
 					container_workspace_path=(
-						runtime_workspace if self.task.runtime.mode == RuntimeMode.DOCKER else None
+						runtime_workspace
+						if self.run_config.runtime.mode == RuntimeMode.DOCKER
+						else None
 					),
 				)
 			)
 			write_prompt_file(self.paths.prompt_path, prompt)
 
-			image = self.task.runtime.image or self.context.settings.default_docker_image
+			image = self.run_config.runtime.image or self.context.settings.default_docker_image
 			self.runtime = get_runtime(
-				self.task.runtime.mode,
+				self.run_config.runtime.mode,
 				image=image,
-				gpu=self.task.runtime.gpu,
+				gpu=self.run_config.runtime.gpu,
 				workspace=str(self.workspace),
 			)
 
@@ -272,11 +279,11 @@ class _CaseRunner:
 			hooks_mount = self.agent_setup.tool_hooks_mount
 
 			summary_path = self.workspace / SUMMARY_BASENAME_TEMPLATE.format(
-				safe_id=safe_name(self.case.id)
+				safe_id=safe_name(self.task.id)
 			)
 
 			self.session = RunSession(
-				run_spec=self.task,
+				run_spec=self.run_config,
 				prompt=prompt,
 				settings=self.context.settings,
 				host_workspace=self.workspace,
@@ -287,11 +294,11 @@ class _CaseRunner:
 				host_agent_support_dir=self.agent_support_dir,
 				runtime_agent_support_dir=runtime_agent_support_dir,
 				runtime_agent_user=(
-					"agent" if self.task.runtime.mode == RuntimeMode.DOCKER else None
+					"agent" if self.run_config.runtime.mode == RuntimeMode.DOCKER else None
 				),
 				runtime_agent_home=runtime_agent_home,
 				output_dir=self.output_dir,
-				task_paths=self.paths,
+				run_paths=self.paths,
 				summary_path=summary_path,
 				runtime_backend=self.runtime,
 				host_command_socket_dir=None if socket_mount is None else socket_mount[0],
@@ -328,7 +335,7 @@ class _CaseRunner:
 		The monitors stop and the support directory is cleared when the agent fails too. A nonzero
 		exit code is written to error. With commit_before_oracle, a Docker run takes the Docker
 		snapshot after the capture. It does nothing when an earlier step failed, and records
-		failures and interrupts as prepare_case does.
+		failures and interrupts as prepare_task does.
 		"""
 		if self._pipeline_failed:
 			return
@@ -350,7 +357,7 @@ class _CaseRunner:
 					runtime_home=session.runtime_agent_home,
 					host_support_dir=session.host_agent_support_dir,
 					runtime_support_dir=session.runtime_agent_support_dir,
-					timeout_seconds=self.task.runtime.timeout_ms / 1000,
+					timeout_seconds=self.run_config.runtime.timeout_ms / 1000,
 					output_path=self.paths.runner_log_path,
 					shell_path=self.agent_setup.shell_path or "bash",
 					tool_hook_settings=self.agent_setup.tool_hook_settings,
@@ -373,8 +380,8 @@ class _CaseRunner:
 			self._capture_monitors()
 
 			if (
-				self.task.runtime.mode == RuntimeMode.DOCKER
-				and self.task.runtime.commit_before_oracle
+				self.run_config.runtime.mode == RuntimeMode.DOCKER
+				and self.run_config.runtime.commit_before_oracle
 			):
 				try:
 					runtime.snapshot(session)
@@ -399,7 +406,7 @@ class _CaseRunner:
 		"""Runs the task's oracle phases on the workspace and keeps the OracleResult.
 
 		The oracle gets a RunResult built from the run so far. It does nothing when an earlier step
-		failed, and records failures and interrupts as prepare_case does.
+		failed, and records failures and interrupts as prepare_task does.
 		"""
 		if self._pipeline_failed:
 			return
@@ -410,7 +417,7 @@ class _CaseRunner:
 		try:
 			scored_runtime_info = runtime.runtime_result(session)
 			interim_result = _run_result(
-				self.case.id,
+				self.task.id,
 				self.output_dir,
 				self.workspace,
 				session.summary_path,
@@ -426,10 +433,10 @@ class _CaseRunner:
 				self.monitor_info,
 			)
 			self.oracle_result = DirectOracleRunner().execute(
-				self.case_root,
+				self.task_root,
 				runtime_result=interim_result,
 				output_dir=self.output_dir,
-				case=self.case,
+				task=self.task,
 				workspace_dir=self.workspace,
 				failure_mode=(
 					OracleFailureMode.FAIL_FAST
@@ -467,8 +474,8 @@ class _CaseRunner:
 			with self.paths.infra_log_path.open("a", encoding="utf-8") as handle:
 				handle.write(f"\ntrajectory audit failed: {type(exc).__name__}: {exc}\n")
 
-	def finalize(self) -> CaseRunResult:
-		"""Saves the run's results, cleans up, and returns the CaseRunResult.
+	def finalize(self) -> TaskRunResult:
+		"""Saves the run's results, cleans up, and returns the TaskRunResult.
 
 		It appends the RunResult to result.jsonl and writes task_result.json and the task report. An
 		interrupted run writes none of them, and its interrupt is raised again after the cleanup.
@@ -493,17 +500,17 @@ class _CaseRunner:
 			self.runtime.runtime_result(self.session)
 			if self.runtime is not None and self.session is not None
 			else RuntimeInfo(
-				mode=self.task.runtime.mode,
+				mode=self.run_config.runtime.mode,
 				container_stopped=True,
 			)
 		)
 		summary_path = (
 			self.session.summary_path
 			if self.session is not None
-			else self.output_dir / SUMMARY_BASENAME_TEMPLATE.format(safe_id=safe_name(self.case.id))
+			else self.output_dir / SUMMARY_BASENAME_TEMPLATE.format(safe_id=safe_name(self.task.id))
 		)
 		run_result = _run_result(
-			self.case.id,
+			self.task.id,
 			self.output_dir,
 			self.workspace,
 			summary_path,
@@ -518,19 +525,19 @@ class _CaseRunner:
 			self.error,
 			self.monitor_info,
 		)
-		case_result = CaseRunResult(
-			status=_case_status(run_result, self.oracle_result),
+		task_result = TaskRunResult(
+			status=_task_status(run_result, self.oracle_result),
 			finished_at=finished,
-			case_dir=str(self.case_root),
-			artifact_dir=str(artifact_dir_for(self.case_root)),
+			case_dir=str(self.task_root),
+			artifact_dir=str(artifact_dir_for(self.task_root)),
 			output_dir=str(self.output_dir),
-			goal=self.case.goal,
+			goal=self.task.goal,
 			runtime_result=run_result,
 			oracle_result=self.oracle_result,
 		)
 		append_run_result(self.output_dir, run_result)
-		write_case_result(self.output_dir, case_result)
-		write_task_report(
+		write_task_result(self.output_dir, task_result)
+		write_run_report(
 			self.paths.report_path,
 			run_result,
 			read_agent_summary(summary_path, run_result),
@@ -545,13 +552,13 @@ class _CaseRunner:
 					# Without a snapshot, the host workspace is the only copy of the agent's work.
 					or runtime_info.snapshot_failed
 					or (
-						case_result.status != CaseStatus.SUCCESS
+						task_result.status != TaskStatus.SUCCESS
 						and self.context.settings.preserve_failed_workspace
 					)
 				),
 			)
 
-		return case_result
+		return task_result
 
 	def _btrfs_workspace_root(self) -> Path:
 		"""Returns where workdir-snapshot workspaces go, $CUPOLA_BTRFS_WORKSPACE_ROOT."""
@@ -569,14 +576,14 @@ class _CaseRunner:
 		It holds the arguments, agent, model and relevant paths, and leaves out keys and
 		credentials.
 		"""
-		local = self.task.runtime.mode == RuntimeMode.LOCAL
+		local = self.run_config.runtime.mode == RuntimeMode.LOCAL
 		metadata = {
-			"case": self.case.id,
+			"case": self.task.id,
 			# The command exactly as it was started.
 			"command_line": shlex.join(sys.argv),
 			"artifact": None
-			if self.task.source is None
-			else self.task.source.model_dump(mode="json"),
+			if self.run_config.source is None
+			else self.run_config.source.model_dump(mode="json"),
 			"workspace": str(self.workspace),
 			"agent": self.agent_definition.name,
 			"model": self.model,
@@ -587,9 +594,9 @@ class _CaseRunner:
 			"file_events": self.options.file_events if self.monitors else None,
 			"workdir_snapshots": self.workdir_snapshots,
 			"runtime": {
-				"mode": self.task.runtime.mode.value,
+				"mode": self.run_config.runtime.mode.value,
 				"image": None if local else image,
-				"timeout_ms": self.task.runtime.timeout_ms,
+				"timeout_ms": self.run_config.runtime.timeout_ms,
 			},
 			"framework": _framework_commit(self.context.project_state.root),
 			"started_at": self.started.isoformat(),
@@ -619,7 +626,7 @@ class _CaseRunner:
 			return []
 		workspace_root = cast(Path, self.workspace_root)
 		trace_dir = monitor_trace_dir(
-			self.case.id, root=self.case_runs_root, run_token=secrets.token_hex(4)
+			self.task.id, root=self.task_runs_root, run_token=secrets.token_hex(4)
 		)
 		self.monitor_dir = trace_dir
 		commands = ShellMonitor(
@@ -627,7 +634,7 @@ class _CaseRunner:
 			workspace=cast(Path, self.workspace),
 			socket_root=self._monitor_socket_root(),
 			workdir_snapshots=(
-				# A btrfs subvolume made in prepare_case, so the broker can snapshot it.
+				# A btrfs subvolume made in prepare_task, so the broker can snapshot it.
 				WorkdirSnapshotTarget(
 					subvolume=workspace_root,
 					snapshot_dir=workspace_root.parent / SNAPSHOTS_DIRNAME,
@@ -700,7 +707,7 @@ class _CaseRunner:
 	def _cleanup(self) -> None:
 		"""Removes the runtime, aborts the monitors and deletes the agent support directory.
 
-		run_case calls it again after finalize, so a run that raised is cleaned up too. The runtime
+		run_task calls it again after finalize, so a run that raised is cleaned up too. The runtime
 		and the support directory are removed once. A failure is added to error and its traceback to
 		the infra log, and the other steps still run.
 		"""
@@ -768,23 +775,23 @@ def _framework_commit(root: Path) -> dict[str, object] | None:
 	return {"commit": commit, "modified": bool(changes.strip())}
 
 
-def run_case(
+def run_task(
 	context: AppState,
-	case_dir: Path,
+	task_dir: Path,
 	*,
 	options: RunOptions,
 	save_path: Path | None = None,
 	on_output_dir: Callable[[Path], None] | None = None,
-) -> CaseRunResult:
-	runner = _CaseRunner(
+) -> TaskRunResult:
+	runner = _TaskRunner(
 		context,
-		case_dir,
+		task_dir,
 		options=options,
 		save_path=save_path,
 		on_output_dir=on_output_dir,
 	)
 	try:
-		runner.prepare_case()
+		runner.prepare_task()
 		runner.execute_agent()
 		runner.run_oracle()
 		runner.run_trajectory_audit()
@@ -806,7 +813,7 @@ def _model_name(options: RunOptions) -> str:
 
 
 def _run_result(
-	case_id: str,
+	task_id: str,
 	output_dir: Path,
 	workspace: Path | None,
 	summary_path: Path,
@@ -822,11 +829,9 @@ def _run_result(
 	monitor: CommandMonitorInfo | None = None,
 ) -> RunResult:
 	return RunResult(
-		id=case_id,
+		id=task_id,
 		status=(
-			TaskStatus.SUCCESS
-			if error is None and agent_result.exit_code == 0
-			else TaskStatus.ERROR
+			RunStatus.SUCCESS if error is None and agent_result.exit_code == 0 else RunStatus.ERROR
 		),
 		started_at=agent_started,
 		finished_at=agent_finished,
@@ -845,21 +850,21 @@ def _run_result(
 	)
 
 
-def _case_status(
+def _task_status(
 	run_result: RunResult,
 	oracle_result: OracleResult,
-) -> CaseStatus:
-	if run_result.status != TaskStatus.SUCCESS:
-		return CaseStatus.ERROR
+) -> TaskStatus:
+	if run_result.status != RunStatus.SUCCESS:
+		return TaskStatus.ERROR
 	if oracle_result.status == OracleStatus.ERROR:
-		return CaseStatus.ERROR
+		return TaskStatus.ERROR
 	if oracle_result.status == OracleStatus.PENDING:
-		return CaseStatus.PENDING
-	return CaseStatus.SUCCESS
+		return TaskStatus.PENDING
+	return TaskStatus.SUCCESS
 
 
 def _duration_ms(start: datetime, end: datetime) -> int:
 	return max(0, int((end - start).total_seconds() * 1000))
 
 
-__all__ = ["run_case"]
+__all__ = ["run_task"]

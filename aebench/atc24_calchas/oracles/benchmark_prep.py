@@ -3,13 +3,13 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase
+from evaluator.oracles import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.reporting import BaseCheck
 
 from .parsing import DatasetManifestCheck
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	"""Validate the four released prediction datasets."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

@@ -26,7 +26,7 @@ def _git(*args: str, cwd: Path) -> str:
 @dataclass(frozen=True)
 class _Project:
 	upstream: Path
-	case_toml: Path
+	task_toml: Path
 	cache_root: Path
 	workspaces: Path
 	first: str
@@ -57,16 +57,16 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
 	_git("commit", "-q", "-am", "two", cwd=upstream)
 	second = _git("rev-parse", "HEAD", cwd=upstream)
 
-	case_dir = tmp_path / "project" / "aebench" / "demo"
-	case_dir.mkdir(parents=True)
+	task_dir = tmp_path / "project" / "aebench" / "demo"
+	task_dir.mkdir(parents=True)
 	cache_root = tmp_path / "cache" / "cupola" / "git"
 	(tmp_path / "project" / "cupola.toml").write_text(
 		f'[cache.git]\nroot = "{cache_root}"\n', encoding="utf-8"
 	)
-	(case_dir / "task.toml").write_text('id = "demo"\n', encoding="utf-8")
+	(task_dir / "task.toml").write_text('id = "demo"\n', encoding="utf-8")
 	return _Project(
 		upstream=upstream,
-		case_toml=case_dir / "task.toml",
+		task_toml=task_dir / "task.toml",
 		cache_root=cache_root,
 		workspaces=tmp_path / "workspaces",
 		first=first,
@@ -80,7 +80,7 @@ def _checkout(project: _Project, ref: str | None) -> Path:
 		source=GitSource(url=str(project.upstream), ref=ref),
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER),
 	)
-	return prepare_workspace(task, project.case_toml, project.workspaces)
+	return prepare_workspace(task, project.task_toml, project.workspaces)
 
 
 def _files_mentioning(git_dir: Path, needle: bytes) -> list[str]:
@@ -162,7 +162,7 @@ def test_origin_keeps_no_credentials_from_the_upstream_url(
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER),
 	)
 
-	checkout = prepare_workspace(task, project.case_toml, project.workspaces)
+	checkout = prepare_workspace(task, project.task_toml, project.workspaces)
 
 	assert _git("config", "--get", "remote.origin.url", cwd=checkout) == (
 		"https://example.com/demo.git"
@@ -180,7 +180,7 @@ def test_the_checkout_is_the_workspace_itself(project: _Project) -> None:
 	workspace = create_workspace(task, project.workspaces)
 	inode = workspace.stat().st_ino
 
-	checkout = prepare_workspace(task, project.case_toml, workspace)
+	checkout = prepare_workspace(task, project.task_toml, workspace)
 
 	assert checkout == workspace and workspace.name == "upstream"
 	assert workspace.stat().st_ino == inode

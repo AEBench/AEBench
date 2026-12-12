@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase, PathKind
+from evaluator.oracles import TaskOracleBenchmarkPrepBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import (
@@ -14,7 +14,7 @@ from .consts import (
 )
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		"""Checks that the three test suites under tester/tests are in place.
 

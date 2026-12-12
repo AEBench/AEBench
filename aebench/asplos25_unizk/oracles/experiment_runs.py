@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor
 from evaluator.oracles.reporting import BaseCheck, CheckResult
@@ -218,7 +218,7 @@ class WorkloadMatchesConfigurationCheck(BaseCheck):
 		)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		repo_root = find_repo_root(self.workspace_path())
 		references = (self.ref_path(RESULTS_REF), self.ref_path(FULL_RESULTS_REF))

@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles import (
-	CaseOracleEnvSetupBase,
+	TaskOracleEnvSetupBase,
 	PathCheck,
 	PathKind,
 	VersionCheck,
@@ -19,7 +19,7 @@ from .consts import (
 )
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	"""Check that Docker on the host is new enough and the agent cloned a runnable Koala repo."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

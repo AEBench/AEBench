@@ -19,13 +19,13 @@ _TEMPLATE_FILENAMES = (
 
 
 def write_oracle_templates(
-	case_dir: Path,
+	task_dir: Path,
 	*,
 	instruction_path: str = "README.md",
 	expected_output_path: str = _DEFAULT_OUTPUT,
 	overwrite: bool = False,
 ) -> list[Path]:
-	oracle_dir = case_dir / ORACLE_DIRNAME
+	oracle_dir = task_dir / ORACLE_DIRNAME
 	oracle_dir.mkdir(parents=True, exist_ok=True)
 
 	written: list[Path] = []
@@ -63,13 +63,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleEnvSetupBase
+from evaluator.oracles import TaskOracleEnvSetupBase
 from evaluator.oracles.checks import PathKind
 
 from .task_constants import INSTRUCTION_PATH
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
     def requirements(self) -> Sequence:
         return (
             self.path_check(
@@ -85,13 +85,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleArtifactBuildBase
+from evaluator.oracles import TaskOracleArtifactBuildBase
 from evaluator.oracles.checks import PathKind
 
 from .task_constants import EXPECTED_OUTPUT_PATH
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
     def requirements(self) -> Sequence:
         return (
             self.path_check(
@@ -107,13 +107,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase
+from evaluator.oracles import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.checks import PathKind
 
 from .task_constants import EXPECTED_RESULT_REF
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence:
         return (
             self.path_check(
@@ -129,12 +129,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleExperimentRunsBase
+from evaluator.oracles import TaskOracleExperimentRunsBase
 
 from .task_constants import EXPECTED_OUTPUT_PATH, EXPECTED_RESULT_REF
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
     def requirements(self) -> Sequence:
         return (
             self.text_file_equal(

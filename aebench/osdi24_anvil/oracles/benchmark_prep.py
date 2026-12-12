@@ -12,7 +12,7 @@ from models import OracleInput
 @benchmark_prep
 def oracle_benchmark_prep(context: OracleInput) -> Sequence[Checkable]:
 	acto_root = context.workspace_dir / "acto"
-	refs_dir = context.case_dir / "refs"
+	refs_dir = context.task_dir / "refs"
 	expected_branch = (refs_dir / "acto.expected_branch.txt").read_text(encoding="utf-8").strip()
 	expected_head = (refs_dir / "acto.expected_head.txt").read_text(encoding="utf-8").strip()
 

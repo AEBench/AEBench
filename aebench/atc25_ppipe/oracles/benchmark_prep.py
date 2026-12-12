@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
+from evaluator.oracles.bases import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.checks import PathCheck, PathKind
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor
 from evaluator.oracles.reporting import BaseCheck, CheckResult
@@ -103,7 +103,7 @@ class ModelListCountCheck(BaseCheck):
 
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		"""Returns the checks on the PPipe data under data/.
 

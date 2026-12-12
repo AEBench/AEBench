@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
+from evaluator.oracles.bases import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.reporting import BaseCheck
 
@@ -23,7 +23,7 @@ _REQUIRED_EXAMPLES = (
 )
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		repo_root = find_repo_root(self.workspace_path())
 		checks: list[BaseCheck] = []

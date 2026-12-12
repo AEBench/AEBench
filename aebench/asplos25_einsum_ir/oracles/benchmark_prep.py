@@ -4,7 +4,7 @@ import shlex
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase
+from evaluator.oracles import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.oracle_checks_runtime import (
 	OraclePath,
 	RuntimeCheckExecutor,
@@ -55,7 +55,7 @@ class WorkloadConfigsCheck(BaseCheck):
 		return CheckResult.success(f"validated all {len(self.files)} released workload configs")
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return (
 			WorkloadConfigsCheck(

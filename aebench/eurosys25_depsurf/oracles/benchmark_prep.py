@@ -6,12 +6,12 @@ from collections.abc import Sequence
 from typing import Any
 
 from evaluator.oracles import reporting
-from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
+from evaluator.oracles.bases import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor, RuntimePath
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[reporting.BaseCheck]:
         """Checks the dataset layout that refs/dataset_manifest.json describes.
 

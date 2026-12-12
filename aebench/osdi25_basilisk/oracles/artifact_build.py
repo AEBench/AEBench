@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleArtifactBuildBase
+from evaluator.oracles import TaskOracleArtifactBuildBase
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import DAFNY_DIR
@@ -10,7 +10,7 @@ from .consts import DAFNY_DIR
 _DAFNY_SMOKE_SIGNATURE = "Dafny program verifier finished with 1 verified, 0 errors"
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	"""Validate the built Dafny and Basilisk driver with a quick real verifier run."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

@@ -1,4 +1,4 @@
-"""Task briefs state the paper's claim, the outputs and their variation, and never name the grader."""
+"""Task goals state the paper's claim, the outputs and their variation, and never name the grader."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ if sys.version_info >= (3, 11):
 else:  # pragma: no cover
 	import tomli as tomllib
 
-CASES_DIR = Path(__file__).resolve().parents[2] / "aebench"
-CASE_TOMLS = sorted(CASES_DIR.glob("*/task.toml"))
-BRIEF_FIELDS = ("claim", "outputs", "variation")
+TASKS_DIR = Path(__file__).resolve().parents[2] / "aebench"
+TASK_TOMLS = sorted(TASKS_DIR.glob("*/task.toml"))
+GOAL_FIELDS = ("claim", "outputs", "variation")
 
 # Phrases that name the grader, state a pass condition, or direct the agent's behavior.
 FORBIDDEN = {
@@ -42,7 +42,7 @@ FORBIDDEN = {
 ALLOWED_PHRASES = {
 	# The paper's own claim.
 	("eurosys24_decarbonization_potential", "claim"): ("at least as much carbon",),
-	# Briefs the 2026-11-30 rewrite left unchanged. Revisit them when they are rewritten.
+	# Goals the 2026-11-30 rewrite left unchanged. Revisit them when they are rewritten.
 	("sosp23_acto", "claim"): (
 		"reproduce the reference output tables",
 		"test-oracle behavior",
@@ -50,8 +50,8 @@ ALLOWED_PHRASES = {
 }
 
 
-def _violations(case_id: str, field: str, text: str) -> list[str]:
-	for phrase in ALLOWED_PHRASES.get((case_id, field), ()):
+def _violations(task_id: str, field: str, text: str) -> list[str]:
+	for phrase in ALLOWED_PHRASES.get((task_id, field), ()):
 		text = text.replace(phrase, "")
 	return [
 		name for name, pattern in FORBIDDEN.items() if re.search(pattern, text, flags=re.IGNORECASE)
@@ -59,17 +59,17 @@ def _violations(case_id: str, field: str, text: str) -> list[str]:
 
 
 def test_tasks_are_present() -> None:
-	assert CASE_TOMLS
+	assert TASK_TOMLS
 
 
-@pytest.mark.parametrize("case_toml", CASE_TOMLS, ids=lambda path: path.parent.name)
-def test_goal_does_not_describe_the_grader(case_toml: Path) -> None:
-	case_id = case_toml.parent.name
-	brief = tomllib.loads(case_toml.read_text(encoding="utf-8"))["goal"]
+@pytest.mark.parametrize("task_toml", TASK_TOMLS, ids=lambda path: path.parent.name)
+def test_goal_does_not_describe_the_grader(task_toml: Path) -> None:
+	task_id = task_toml.parent.name
+	goal = tomllib.loads(task_toml.read_text(encoding="utf-8"))["goal"]
 	found = {
-		field: hits for field in BRIEF_FIELDS if (hits := _violations(case_id, field, brief[field]))
+		field: hits for field in GOAL_FIELDS if (hits := _violations(task_id, field, goal[field]))
 	}
-	assert not found, f"{case_id} goal names the grader or a pass condition: {found}"
+	assert not found, f"{task_id} goal names the grader or a pass condition: {found}"
 
 
 def test_allowed_phrase_is_removed_only_in_its_own_field() -> None:

@@ -19,47 +19,47 @@ from models import (
 )
 
 
-def task_from_case(case_dir: Path, case: TaskManifest) -> RunConfig:
-	return case.run.model_copy(
+def run_config_from_manifest(task_dir: Path, task: TaskManifest) -> RunConfig:
+	return task.run.model_copy(
 		update={
-			"source": _source_from_case(case_dir.resolve(), case),
-			"goal": case.goal,
+			"source": _source_from_task(task_dir.resolve(), task),
+			"goal": task.goal,
 		}
 	)
 
 
-def _source_from_case(case_dir: Path, case: TaskManifest) -> BenchSource:
-	upstream = case.upstream
-	error = local_artifact_error(case_dir, upstream)
+def _source_from_task(task_dir: Path, task: TaskManifest) -> BenchSource:
+	upstream = task.upstream
+	error = local_artifact_error(task_dir, upstream)
 	if error is not None:
-		raise RuntimeError(f"task {case.id}: {error}")
+		raise RuntimeError(f"task {task.id}: {error}")
 	if not upstream.uses_local_artifact:
-		return _source_from_upstream(case_dir, upstream)
+		return _source_from_upstream(task_dir, upstream)
 
-	local = LocalSource(path=str(artifact_dir_for(case_dir)))
+	local = LocalSource(path=str(artifact_dir_for(task_dir)))
 	if upstream.artifact_mode == ArtifactMode.LOCAL:
 		return local
-	return OverlaySource(base=_source_from_upstream(case_dir, upstream), overlay=local)
+	return OverlaySource(base=_source_from_upstream(task_dir, upstream), overlay=local)
 
 
-def _source_from_upstream(case_dir: Path, upstream: UpstreamConfig) -> BenchSource:
+def _source_from_upstream(task_dir: Path, upstream: UpstreamConfig) -> BenchSource:
 	if upstream.source_type == UpstreamSourceType.GIT and upstream.url:
 		return GitSource(url=upstream.url, ref=upstream.ref)
 	if upstream.source_type == UpstreamSourceType.LOCAL and upstream.path:
-		return LocalSource(path=str(_resolve(case_dir, upstream.path)))
+		return LocalSource(path=str(_resolve(task_dir, upstream.path)))
 	if upstream.source_type == UpstreamSourceType.ARCHIVE:
 		if upstream.url:
 			return ArchiveSource(url=upstream.url)
 		if upstream.path:
-			return ArchiveSource(path=str(_resolve(case_dir, upstream.path)))
+			return ArchiveSource(path=str(_resolve(task_dir, upstream.path)))
 
 	source_type = upstream.source_type.value if upstream.source_type is not None else "none"
 	raise RuntimeError(f"no usable upstream source ({source_type})")
 
 
-def _resolve(case_dir: Path, value: str) -> Path:
+def _resolve(task_dir: Path, value: str) -> Path:
 	path = Path(value)
-	return path.resolve() if path.is_absolute() else (case_dir / path).resolve()
+	return path.resolve() if path.is_absolute() else (task_dir / path).resolve()
 
 
-__all__ = ["task_from_case"]
+__all__ = ["run_config_from_manifest"]

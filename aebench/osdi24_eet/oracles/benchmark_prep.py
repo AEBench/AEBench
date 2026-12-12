@@ -4,7 +4,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase, PathKind
+from evaluator.oracles import TaskOracleBenchmarkPrepBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 # Passes when the source in the current directory is at version $1. That is either a MySQL release,
@@ -59,7 +59,7 @@ def _load_benchmark_metadata(
 	return benchmarks, sources, binaries, versions
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		"""Returns checks that each database in refs/benchmark_bench_metadata.json has its source at
 		the listed version and a built binary.
