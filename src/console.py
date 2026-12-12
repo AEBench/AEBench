@@ -1,7 +1,7 @@
-"""AEBench full screen: a command line on top, and below it one timeline.
+"""Cupola full screen, with a command line on top and one timeline below it.
 
-The timeline merges the agent's events from the newest run, as `aebench trace
-follow` shows them, with what the commands typed above print, as "aebench" lines.
+The timeline merges the agent's events from the newest run, as cupola trace follow shows them, with
+the output of the commands typed above, shown as cupola lines.
 """
 
 from __future__ import annotations
@@ -32,14 +32,14 @@ from textual.widgets import Footer, RichLog, Static, TextArea
 from log_view import monitor_dir, newest_run
 from trace_viewer import follow_latest
 
-_AEBENCH = [sys.executable, "-m", "cli"]
+_CUPOLA = [sys.executable, "-m", "cli"]
 HISTORY = "history"
 # An agent event's summary, such as a failed command's output, is cut after this many characters.
 _EVENT_CHARS = 500
 # A dark slate background with off-white text is easier to read than the terminal's black.
 _ORANGE, _TEAL, _PINK = "#ffa62b", "#4fd1c5", "#ff8fa3"
 _THEME = Theme(
-	name="aebench",
+	name="cupola",
 	primary=_ORANGE,
 	accent=_ORANGE,
 	foreground="#e6e8ec",
@@ -60,7 +60,7 @@ _LABEL_STYLES = {
 	"error": _PINK,
 	"done": "#9ece6a",
 	"run": "bold",
-	"aebench": _TEAL,
+	"cupola": _TEAL,
 }
 # Python logging and structlog lines at info level or below.
 _QUIET_LINE = re.compile(r"(INFO|DEBUG):|\S+ \[(info|debug) *\]")
@@ -68,19 +68,19 @@ _QUIET_LINE = re.compile(r"(INFO|DEBUG):|\S+ \[(info|debug) *\]")
 
 def launch_shell(session_dir: Path, runs_dir: Path) -> int:
 	"""Runs the shell in this terminal until it is quit, following runs under runs_dir."""
-	return AEBenchShell(session_dir, runs_dir).run() or 0
+	return CupolaConsole(session_dir, runs_dir).run() or 0
 
 
 def complete(line: str, runs_dir: Path) -> tuple[str, list[str]]:
-	"""Completes the line's last word as a path; returns the new line and the names that fit.
+	"""Completes the line's last word as a path. Returns the new line and the names that fit.
 
-	After log, a name without "/" is also looked up in the newest run and its monitor directory.
+	After log, a name without / is also looked up in the newest run and its monitor directory.
 	"""
 	head, space, word = line.rpartition(" ")
 	folder, slash, prefix = word.rpartition("/")
 	bases: list[Path | None] = [Path(folder or "/").expanduser() if slash else Path.cwd()]
 	run = newest_run(runs_dir)
-	if not slash and run is not None and line.split()[:1] in (["log"], ["aebench"]):
+	if not slash and run is not None and line.split()[:1] in (["log"], ["cupola"]):
 		bases += [run, monitor_dir(run)]
 	names = sorted(
 		{
@@ -97,10 +97,10 @@ def complete(line: str, runs_dir: Path) -> tuple[str, list[str]]:
 
 
 class CommandLine(TextArea):
-	"""The command being typed; Enter runs it instead of starting a new line.
+	"""The command being typed. Enter runs it.
 
-	Up and Down walk through the commands typed before, kept in history_path, and Tab
-	completes a path.
+	Up and Down walk through the commands typed before, kept in history_path, and Tab completes a
+	path.
 	"""
 
 	BINDINGS = [Binding("up", "history(-1)", show=False), Binding("down", "history(1)", show=False)]
@@ -161,7 +161,7 @@ class _Exited(Message):
 		self.process = process
 
 
-class AEBenchShell(App[int]):
+class CupolaConsole(App[int]):
 	CSS = """
 	#command-box { height: auto; border: round $accent; padding: 0 1; background: $panel; }
 	#prompt { width: auto; }
@@ -184,16 +184,16 @@ class AEBenchShell(App[int]):
 		self.session_dir, self.runs_dir = session_dir, runs_dir
 		self.closing = threading.Event()
 		self.running: list[subprocess.Popen[bytes]] = []
-		# Set by a quit or Ctrl-C that only warned; the next one quits.
+		# Set by a quit or Ctrl-C that only warned. The next one quits.
 		self.quit_armed = False
 		self.run_dir: Path | None = None
-		self.case_command: list[str] = []
+		self.task_command: list[str] = []
 		self.commands = _LineCounter(b'"event": "end"')
 		self.snapshots = _LineCounter(b"\n")
 
 	def compose(self) -> ComposeResult:
 		with Horizontal(id="command-box"):
-			yield Static("[bold $accent]aebench[/][dim]>[/] ", id="prompt")
+			yield Static("[bold $accent]cupola[/][dim]>[/] ", id="prompt")
 			yield CommandLine(self.session_dir / HISTORY, self.complete_command, id="command")
 		yield Static(id="status")
 		yield RichLog(id="timeline", wrap=True)
@@ -201,7 +201,7 @@ class AEBenchShell(App[int]):
 
 	def on_mount(self) -> None:
 		self.register_theme(_THEME)
-		self.theme = "aebench"
+		self.theme = "cupola"
 		threading.Thread(target=self._follow_runs, daemon=True).start()
 		self.update_status()
 		self.set_interval(1, self.update_status)
@@ -229,26 +229,26 @@ class AEBenchShell(App[int]):
 		except ValueError as error:
 			self.show(_now(), "error", error)
 			return
-		args = args[1:] if args[:1] == ["aebench"] else args
+		args = args[1:] if args[:1] == ["cupola"] else args
 		if args in (["exit"], ["quit"]):
 			self.action_leave()
 		elif args:
 			self.start(args)
 
 	def complete_command(self, text: str) -> str:
-		"""Tab: completes the last word, and lists the names that fit when it cannot go further."""
+		"""Completes the last word on Tab, and lists the names that fit when it cannot go further."""
 		completed, names = complete(text, self.runs_dir)
 		if completed == text and len(names) > 1:
-			self.show(None, "aebench", "  ".join(names))
+			self.show(None, "cupola", "  ".join(names))
 		return completed
 
 	def start(self, args: list[str]) -> None:
-		if args[:2] in (["case", "run"], ["case", "monitor"]):
-			self.case_command = args
-		self.show(_now(), "aebench", f"$ aebench {shlex.join(args)}")
-		# Its own session, so a Ctrl-C reaches it only when forwarded.
+		if args[:2] in (["task", "run"], ["task", "monitor"]):
+			self.task_command = args
+		self.show(_now(), "cupola", f"$ cupola {shlex.join(args)}")
+		# Runs in its own session, so a Ctrl-C reaches it only when forwarded.
 		process = subprocess.Popen(
-			[*_AEBENCH, *args],
+			[*_CUPOLA, *args],
 			stdin=subprocess.DEVNULL,
 			stdout=subprocess.PIPE,
 			stderr=subprocess.STDOUT,
@@ -262,7 +262,7 @@ class AEBenchShell(App[int]):
 		assert process.stdout is not None
 		for raw in process.stdout:
 			line = raw.decode(errors="replace").rstrip("\n").split("\r")[-1]
-			self.post_message(_Shown(_now(), "aebench", line))
+			self.post_message(_Shown(_now(), "cupola", line))
 		process.wait()
 		self.post_message(_Exited(process))
 
@@ -270,24 +270,24 @@ class AEBenchShell(App[int]):
 	def _finished(self, message: _Exited) -> None:
 		self.running.remove(message.process)
 		code = message.process.returncode
-		self.show(_now(), "aebench" if code == 0 else "error", f"[exit {code}]")
+		self.show(_now(), "cupola" if code == 0 else "error", f"[exit {code}]")
 
 	def action_interrupt(self) -> None:
 		if self.running:
 			os.killpg(self.running[-1].pid, signal.SIGINT)
-			self.show(_now(), "aebench", "Interrupt sent to the running command.")
+			self.show(_now(), "cupola", "Interrupt sent to the running command.")
 		elif self.quit_armed:
 			self.exit(0)
 		else:
 			self.quit_armed = True
-			self.show(_now(), "aebench", "Nothing is running; Ctrl-C again or Ctrl-Q quits.")
+			self.show(_now(), "cupola", "Nothing is running; Ctrl-C again or Ctrl-Q quits.")
 
 	def action_leave(self) -> None:
 		if self.running and not self.quit_armed:
 			self.quit_armed = True
 			count = len(self.running)
 			self.show(
-				_now(), "aebench", f"{count} command(s) running; Ctrl-Q again stops them and quits."
+				_now(), "cupola", f"{count} command(s) running; Ctrl-Q again stops them and quits."
 			)
 			return
 		for process in self.running:
@@ -304,17 +304,17 @@ class AEBenchShell(App[int]):
 			if runs_dir.startswith(home + os.sep):
 				runs_dir = "~" + runs_dir[len(home) :]
 			return f"Waiting for a run under {runs_dir}"
-		case, parts = self.run_dir.parent.name, []
-		agent = _option(self.case_command, "--agent")
-		if agent and len(self.case_command) > 2 and Path(self.case_command[2]).name == case:
+		task, parts = self.run_dir.parent.name, []
+		agent = _option(self.task_command, "--agent")
+		if agent and len(self.task_command) > 2 and Path(self.task_command[2]).name == task:
 			parts.append(agent)
 		try:
 			started = datetime.strptime(self.run_dir.name[:19], "%Y-%m-%d_%H-%M-%S")
 		except ValueError:
-			return case
+			return task
 		started = started.replace(tzinfo=timezone.utc)
 		try:
-			result = json.loads((self.run_dir / "case_result.json").read_text())
+			result = json.loads((self.run_dir / "task_result.json").read_text())
 			ended = datetime.fromisoformat(result["finished_at"].replace("Z", "+00:00"))
 			parts.append(f"{result['status']} after {_clock(ended - started)}")
 		except (OSError, ValueError, KeyError, TypeError):
@@ -323,7 +323,7 @@ class AEBenchShell(App[int]):
 		if monitor is not None:
 			parts.append(f"{self.commands(monitor / 'commands.jsonl')} commands")
 			parts.append(f"{self.snapshots(monitor / 'workdir_snapshots.jsonl')} snapshots")
-		return " \u00b7 ".join([case, *parts])
+		return " \u00b7 ".join([task, *parts])
 
 	def show(self, timestamp: str | None, label: str, summary: Any) -> None:
 		if label == "run":
@@ -335,7 +335,7 @@ class AEBenchShell(App[int]):
 		text = Text.from_ansi(str(summary))
 		if label == "error":
 			text.stylize(_PINK)
-		elif label == "aebench" and _QUIET_LINE.match(text.plain):
+		elif label == "cupola" and _QUIET_LINE.match(text.plain):
 			text.stylize("dim")
 		row.add_row(timestamp[11:19] if timestamp else "", label, text)
 		timeline = self.query_one(RichLog)
@@ -368,7 +368,7 @@ class _LineCounter:
 
 
 def _monitor_dir(run_dir: Path, started: datetime) -> Path | None:
-	"""The command monitor's directory of the run: the newest one begun after it."""
+	"""The command monitor's directory for the run, the newest one begun after the run started."""
 	metas = [
 		meta
 		for meta in (run_dir.parent / "monitor").glob("*/trace_meta.json")

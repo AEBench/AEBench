@@ -1,6 +1,6 @@
 # Runtime
 
-`aebench case run` performs these steps:
+`cupola task run` performs these steps:
 
 ```text
 clone or copy source
@@ -16,18 +16,18 @@ clone or copy source
 ## Workspace
 
 Each run gets its own directory, `<root>/<8 hex digits>`, where `<root>` is
-`$AEBENCH_EPHEMERAL_WORKSPACE_ROOT` (default `/tmp/workspaces`), or
-`$AEBENCH_BTRFS_WORKSPACE_ROOT` with `--workdir-snapshots`. The artifact is
+`$CUPOLA_EPHEMERAL_WORKSPACE_ROOT` (default `/tmp/workspaces`), or
+`$CUPOLA_BTRFS_WORKSPACE_ROOT` with `--workdir-snapshots`. The artifact is
 prepared in the workspace inside it, named as `git clone` would name the
-case's upstream repository (`https://github.com/tsinghua-ideal/UniZK.git` ->
+task's upstream repository (`https://github.com/tsinghua-ideal/UniZK.git` ->
 `/tmp/workspaces/3f9a2c1e/UniZK`), or `artifact` for a local or archive source.
 The support directory (`agent-support`), tool hooks and snapshots sit beside
-the workspace. A case that uses Docker sees the workspace at this host path, so
-none of these names the case or the benchmark.
+the workspace. A task that uses Docker sees the workspace at this host path, so
+none of these names the task or the benchmark.
 
 A git source is cloned from the host git cache. The clone would point at the
-cache, whose path names the benchmark, so AEBench then sets `origin` to the
-case's upstream URL (without any credentials in it), empties the reflogs (each
+cache, whose path names the benchmark, so Cupola then sets `origin` to the
+task's upstream URL (without any credentials in it), empties the reflogs (each
 entry says `clone: from <cache>`), and copies in any objects the cache borrows
 through an alternates file. Commits, branches and `origin/*` refs are kept.
 
@@ -38,23 +38,23 @@ CLIs disable interactive permission checks, so local mode requires
 `--allow-unsafe-local`. Run it only on a disposable Chameleon instance. Local
 mode provides no process isolation and uses the current user's home directory
 and the CLI versions installed on the instance. Docker mode uses the versions
-pinned in the AEBench image.
+pinned in the Cupola image.
 
 `DockerRuntime` mounts the artifact workspace and a temporary credential directory
 in `agent-env:latest`. The agent uses `/home/agent` as its home directory so
-dependencies installed during the run remain available to the task oracle. If the artifact uses Docker, AEBench
+dependencies installed during the run remain available to the task oracle. If the artifact uses Docker, Cupola
 also mounts the host Docker socket. It uses the absolute host workspace path so
 Docker can resolve bind mounts created by the artifact. This mode requires
 `--allow-host-docker` and a disposable Chameleon instance.
 
-Nothing the agent can see names the benchmark or the case: the mounts
+Nothing the agent can see names the benchmark or the task: the mounts
 (`/run/agent`, `/run/cmd`, `/run/agent-hooks`), the variables `agent.sh` reads
 (`AGENT_*`, which the entry script un-exports before the CLI starts), and,
 through the host Docker socket, the container (`run-<random>`), snapshot image
 (`run-snapshots:<random>`) and oracle check container (`check-<time>`) names.
 
 `run.runtime.timeout_ms` sets the agent time limit. GNU `timeout` sends `TERM`
-when the limit expires and `KILL` 30 seconds later. AEBench combines stdout and
+when the limit expires and `KILL` 30 seconds later. Cupola combines stdout and
 stderr, adds a UTC timestamp to each line, and writes the result to
 `runner_output.log`.
 
@@ -62,9 +62,9 @@ stderr, adds a UTC timestamp to each line, and writes the result to
 
 A monitor records what the agent does during a run into the run's monitor
 directory, and never reads another monitor's files. Each one subclasses
-`Monitor` (`src/runtime/monitors/base.py`). The case runner chooses the active
+`Monitor` (`src/runtime/monitors/base.py`). The task runner chooses the active
 monitors from the run's options (`_select_monitors`): command monitoring turns
-on the aeshell monitor (`monitors/aeshell/monitor.py`, with workdir
+on the shell monitor (`monitors/cush/monitor.py`, with workdir
 snapshots if asked for), then the eBPF file-events monitor
 (`monitors/ebpf/monitor.py`, its mode set by `--file-events`), then the
 workspace monitor (`monitors/workspace/monitor.py`), which records what the run
@@ -92,45 +92,45 @@ same field), select it in `_select_monitors`, document its record in
 
 ## Command monitoring
 
-`aebench case monitor` runs the same pipeline and additionally records every
+`cupola task monitor` runs the same pipeline and additionally records every
 shell the agent starts. It adds these steps:
 
 ```text
 start the broker on a per-run unix socket   (before the container exists)
   -> mount the socket directory read-only at /run/cmd
-  -> swap aeshell over /bin/bash, real bash kept at /usr/lib/shell-wrapper/bash.real
+  -> swap cush over /bin/bash, real bash kept at /usr/lib/shell-wrapper/bash.real
   -> probe the swapped shell as the agent user
   -> ... agent runs ...
   -> stop the broker   (before the container stops)
 ```
 
-This is the aeshell monitor, in `src/runtime/monitors/aeshell/`: `recorder.py`
-runs on the host and starts the broker (`broker.py`), and `shim/` is the
-`aeshell` crate that the agent image builds.
+This is the shell monitor, in `src/runtime/monitors/cush/`: `recorder.py`
+runs on the host and starts the broker (`broker.py`), and `shell monitor/` is the
+`cush` crate that the agent image builds.
 
-The shim ships in the image but dormant, so `aebench case run` is unaffected
+The shell monitor ships in the image but dormant, so `cupola task run` is unaffected
 and both commands use the same image. The broker runs on the host: only the
 socket directory is exposed to the container, and the trace is never mounted.
 
 Ordering is deliberate. The broker binds before the container starts, so no
 shell can reach a socket that is not yet listening. The probe runs as the
-unprivileged `agent` user before the agent does, because the shim fails open by
+unprivileged `agent` user before the agent does, because the shell monitor fails open by
 design: without it, a wrong socket mode or a missing mount produces a run that
 looks completely normal with an empty trace. The broker is stopped before the
 container is, so no command is left in flight against a socket that is going
 away.
 
-The shim is not removed before the snapshot is committed. It does not need to
+The shell monitor is not removed before the snapshot is committed. It does not need to
 be: with no socket mounted -- which is the situation in the container the
-oracle starts from that snapshot -- the shim execs the preserved real shell
+oracle starts from that snapshot -- the shell monitor execs the preserved real shell
 and passes output and exit status through untouched.
 
-Monitoring requires `runtime.mode = "docker"`. If the shim cannot be installed
+Monitoring requires `runtime.mode = "docker"`. If the shell monitor cannot be installed
 or the probe fails, the run errors out rather than continuing unmonitored.
 
 ### What the trace contains
 
-`<case-runs-dir>/<case>/monitor/<run-token>/`:
+`<task-runs-dir>/<task>/monitor/<run-token>/`:
 
 - `commands.jsonl`: one record per shell invocation, with argv, cwd, exit
   status, duration, and the names (never the values) of environment variables
@@ -145,7 +145,7 @@ The trace sits beside the run output directories rather than inside one, so
 
 ### Workdir snapshots
 
-`case monitor --workdir-snapshots` records the workspace itself, as it was
+`task monitor --workdir-snapshots` records the workspace itself, as it was
 before each of the agent's tool calls:
 
 ```text
@@ -161,13 +161,13 @@ workspace = btrfs subvolume <btrfs root>/<rand>/<repository>
      (kind "final"), then exits (status 3 if it failed; SIGKILL after 330s)
 ```
 
-Workdir snapshots are a feature of the aeshell monitor: Claude Code's
-PreToolUse hook asks the aeshell broker for each snapshot over the command
+Workdir snapshots are a feature of the shell monitor: Claude Code's
+PreToolUse hook asks the command broker for each snapshot over the command
 socket. Each snapshot is therefore tied to the tool call that follows it, and
 comparing it with the next one shows that call's side effects, including those
 of the commands it ran.
 
-- The snapshot request shares the shim's socket; the broker dispatches each
+- The snapshot request shares the shell monitor's socket; the broker dispatches each
   connection on its first frame. The hook sends the tool call's metadata only,
   never its input; the broker records the request as it arrives.
 - One worker thread takes the snapshots from a queue, so they are serialized
@@ -180,7 +180,7 @@ of the commands it ran.
   it to edit or remove the hook, even with sudo.
 - The hook blocks the tool until its snapshot exists, and fails closed: when
   the broker is unreachable or the snapshot fails, it denies the call and
-  returns `continue: false`, which ends the session. The case runner then
+  returns `continue: false`, which ends the session. The task runner then
   records the failed snapshots as the run's error. If the hook itself cannot
   start, crashes or times out, `onFailure: "block"` in its settings blocks the
   tool call (Claude Code 2.1.295 or later; older versions ignore it and let
@@ -197,11 +197,11 @@ Read the trace as a record of shell invocations, not of every command:
 - **One record per shell, not per command.** `bash -c 'a & b'` is parsed by
   bash itself and appears as a single record. An agent CLI that reuses one
   long-lived shell for a whole session produces correspondingly few records.
-- **`/bin/sh` is dash and is not shimmed**, so `sh -c` and most `make` recipe
+- **`/bin/sh` is dash and is not wrapped**, so `sh -c` and most `make` recipe
   lines are invisible.
-- **Nested containers are invisible.** A case with
+- **Nested containers are invisible.** A task with
   `artifact_requirements.docker = true` can start its own containers, which
-  have neither the shim nor the socket.
+  have neither the shell monitor nor the socket.
 - **The agent can defeat it.** It runs with passwordless sudo and could put
   the original bash back itself, or delete the preserved copy -- which would
   leave the snapshot without a working shell. Nothing currently checks for
@@ -212,39 +212,39 @@ Read the trace as a record of shell invocations, not of every command:
 
 ## Oracle scoring
 
-For Docker runs, AEBench stops the agent container and commits its filesystem changes when `commit_before_oracle = true`. It then passes the committed image and host workspace to the oracle runtime registry. The `task` oracle target starts from the committed image. It does not share the agent process tree. Local targets and targets defined in `case.toml` use the evaluator target registry.
+For Docker runs, Cupola stops the agent container and commits its filesystem changes when `commit_before_oracle = true`. It then passes the committed image and host workspace to the oracle runtime registry. The `task` oracle target starts from the committed image. It does not share the agent process tree. Local targets and targets defined in `task.toml` use the evaluator target registry.
 
-The workspace is a bind mount, so `docker commit` leaves it out of the image. By default (`include_workspace_in_snapshot = true` under `[run.runtime]`), AEBench also copies the host workspace into the committed image at the workspace mount path, before the oracle runs, so the image can be reopened later without the host directory: `docker run --rm -it --entrypoint bash <saved image>`. The oracle still mounts the host workspace over that copy, so what it sees is unchanged. The copy costs one full write of the workspace into Docker's storage. If it fails, or if the image declares a volume at, above or inside the workspace path (Docker would leave those files out), the run keeps the snapshot without the workspace and logs a warning.
+The workspace is a bind mount, so `docker commit` leaves it out of the image. By default (`include_workspace_in_snapshot = true` under `[run.runtime]`), Cupola also copies the host workspace into the committed image at the workspace mount path, before the oracle runs, so the image can be reopened later without the host directory: `docker run --rm -it --entrypoint bash <saved image>`. The oracle still mounts the host workspace over that copy, so what it sees is unchanged. The copy costs one full write of the workspace into Docker's storage. If it fails, or if the image declares a volume at, above or inside the workspace path (Docker would leave those files out), the run keeps the snapshot without the workspace and logs a warning.
 
-If `docker commit` itself fails or times out, AEBench keeps the stopped agent container and prints its ID with the commands to retry the commit and to remove the container afterwards. It also keeps the host workspace, even with `--cleanup-workspace`, because the container does not hold the bind-mounted workspace.
+If `docker commit` itself fails or times out, Cupola keeps the stopped agent container and prints its ID with the commands to retry the commit and to remove the container afterwards. It also keeps the host workspace, even with `--cleanup-workspace`, because the container does not hold the bind-mounted workspace.
 
 The oracle still runs after the agent exits with a nonzero status or reaches its time limit. The agent result records that status. The oracle scores the evidence in the final workspace.
 
 ## Credentials
 
-AEBench creates a temporary support directory for each run outside the artifact
+Cupola creates a temporary support directory for each run outside the artifact
 workspace. It copies the selected subscription credential into this directory
 with file mode `0600`. Docker runs mount the directory into the agent container
 at `/run/agent`.
-AEBench deletes the directory after the agent exits and before it saves the
+Cupola deletes the directory after the agent exits and before it saves the
 container image. The original credential remains unchanged. The agent can read
 the copied credential and can run commands without approval. Use a credential
 that you can revoke and a disposable Chameleon instance.
 
 ## Outputs
 
-The case output directory includes:
+The task output directory includes:
 
 - `runner_output.log`: timestamped harness stdout and stderr
-- `aebench_prompt_<case>.md`: exact prompt
+- `run_prompt_<task>.md`: exact prompt
 - `result.jsonl`: runtime result
 - `oracle_result.json`: four-phase score
-- `case_result.json`: combined case result
-- `<case>_report.md`: run report
+- `task_result.json`: combined task result
+- `<task>_report.md`: run report
 
-[Log files generated by AEBench](records.md#log-files-generated-by-aebench) describes each of these files and their fields.
+[Log files generated by Cupola](records.md#log-files-generated-by-cupola) describes each of these files and their fields.
 
-For `aebench case monitor`, the command trace is written to
-`<case-runs-dir>/<case>/monitor/<run-token>/` instead, outside the run output
+For `cupola task monitor`, the command trace is written to
+`<task-runs-dir>/<task>/monitor/<run-token>/` instead, outside the run output
 directory. `RunResult.command_monitor` records the token and the resolved
 path.

@@ -8,12 +8,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from identity_names import identifying_names_in
 
 from models import (
 	ArtifactRequirementsConfig,
+	RunConfig,
 	RuntimeConfig,
 	RuntimeMode,
-	TaskConfig,
 )
 from runtime import agent_runner
 from runtime.agent_runner import (
@@ -29,7 +30,7 @@ from runtime.agent_runner import (
 )
 from runtime.agents import BUILTIN_AGENTS_DIR, AgentConfigError, AgentDefinition, load_agent_dir
 from runtime.backend import DockerRuntime, LocalRuntime
-from runtime.monitors.aeshell.recorder import RUNTIME_SOCKET_DIR
+from runtime.monitors.cush.recorder import RUNTIME_SOCKET_DIR
 
 _PIPELINE = (
 	'bash "$AGENT_SUPPORT_DIR"/support/entry.sh </dev/null 2>&1 | '
@@ -214,7 +215,7 @@ def test_runner_passes_harness_contract_and_saves_output(tmp_path: Path) -> None
 		"AGENT_MODEL": "model-test",
 		"AGENT_REASONING_EFFORT": "high",
 	}
-	# Secrets and the prompt never travel on the `docker exec` command line.
+	# Secrets and the prompt never travel on the docker exec command line.
 	assert "token-secret" not in " ".join(runtime.command + list(runtime.env.values()))
 	assert runtime.stdin_text == ""
 	assert (support_dir / "support" / "prompt.txt").read_text(encoding="utf-8") == "do the task"
@@ -311,7 +312,7 @@ def test_docker_agent_environment_does_not_copy_host_runtime(
 
 
 def test_local_agent_runs_through_the_whole_contract(tmp_path: Path) -> None:
-	"""A throwaway agent, run for real: environment, secrets, stdin, exit code."""
+	"""A throwaway agent, run for real, covering environment, secrets, stdin and exit code."""
 	agent = _write_agent(
 		tmp_path / "agents" / "probe",
 		r"""#!/bin/bash
@@ -371,7 +372,7 @@ from_env = ["HOST_PROBE_TOKEN"]
 
 
 def test_entry_script_keeps_the_runner_variables_from_the_agent_cli(tmp_path: Path) -> None:
-	# agent.sh reads the runner's variables; the commands it starts do not inherit them.
+	# agent.sh reads the runner's variables. The commands it starts do not inherit them.
 	agent = _write_agent(
 		tmp_path / "agents" / "probe",
 		'printf %s "$AGENT_MODEL" > model.txt\nenv > env.txt\n',
@@ -405,7 +406,7 @@ def test_entry_script_keeps_the_runner_variables_from_the_agent_cli(tmp_path: Pa
 
 	assert (tmp_path / "model.txt").read_text(encoding="utf-8") == "model-x"
 	child_env = (tmp_path / "env.txt").read_text(encoding="utf-8").replace(str(tmp_path), "")
-	assert "aebench" not in child_env.lower()
+	assert not identifying_names_in(child_env)
 	names = {line.split("=", 1)[0] for line in child_env.splitlines() if "=" in line}
 	assert names & set(runtime.env) == {"HOME"}
 	assert "PROMPT=do the task" in child_env
@@ -451,13 +452,14 @@ def test_support_dir_of_every_builtin_agent_does_not_name_the_benchmark(
 			runtime_socket_path=f"{RUNTIME_SOCKET_DIR}/command.sock",
 		)
 
-	# Only agent.sh and the agent's own data files are copied, not agent.toml or install.sh.
+	# Only agent.sh and the agent's own data files are copied. agent.toml and install.sh stay
+	# behind.
 	assert not {"agent.toml", "install.sh"} & {path.name for path in support_dir.rglob("*")}
 	for path in support_dir.rglob("*"):
 		relative = str(path.relative_to(support_dir))
-		assert "aebench" not in relative.lower(), relative
+		assert not identifying_names_in(relative), relative
 		if path.is_file():
-			assert "aebench" not in path.read_text(encoding="utf-8").lower(), relative
+			assert not identifying_names_in(path.read_text(encoding="utf-8")), relative
 
 
 def test_local_runtime_streams_combined_output_to_file(tmp_path: Path) -> None:
@@ -473,10 +475,10 @@ def test_local_runtime_streams_combined_output_to_file(tmp_path: Path) -> None:
 def test_local_agent_process_does_not_inherit_unlisted_host_environment(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	monkeypatch.setenv("AEBENCH_HOST_SECRET", "must-not-leak")
+	monkeypatch.setenv("CUPOLA_HOST_SECRET", "must-not-leak")
 	output_path = tmp_path / "runner_output.log"
 	result = LocalRuntime(workspace=str(tmp_path)).run_process_to_file(
-		["sh", "-c", 'printf %s "${AEBENCH_HOST_SECRET-unset}"'],
+		["sh", "-c", 'printf %s "${CUPOLA_HOST_SECRET-unset}"'],
 		output_path=output_path,
 		env={"PATH": os.environ["PATH"]},
 	)
@@ -486,7 +488,7 @@ def test_local_agent_process_does_not_inherit_unlisted_host_environment(
 
 
 def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="docker-artifact",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 		artifact_requirements=ArtifactRequirementsConfig(docker=True),
@@ -518,7 +520,7 @@ def test_docker_artifact_workspace_mount_preserves_host_path(tmp_path: Path) -> 
 
 
 def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="monitored",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -544,16 +546,16 @@ def test_docker_run_mounts_the_command_socket_read_only(tmp_path: Path) -> None:
 
 	command = runtime._docker_run_command(session)  # type: ignore[arg-type]
 
-	# Read-only: connect(2) still works, but the agent -- which has sudo -- cannot
-	# unlink the socket and quietly end its own monitoring.
+	# Read-only. connect(2) still works, but the agent, which has sudo, cannot unlink the socket and
+	# quietly end its own monitoring.
 	assert f"{socket_dir}:/run/cmd:ro" in command
-	# The socket directory is the only monitoring path the container can see; the
-	# trace itself is never mounted.
+	# The socket directory is the only monitoring path the container can see. The trace itself is
+	# never mounted.
 	assert not any("commands.jsonl" in argument for argument in command)
 
 
 def test_docker_run_has_no_socket_mount_without_monitoring(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="unmonitored",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -579,7 +581,7 @@ def test_docker_run_has_no_socket_mount_without_monitoring(tmp_path: Path) -> No
 
 
 def test_docker_run_mounts_the_tool_hooks_read_only(tmp_path: Path) -> None:
-	task = TaskConfig(
+	task = RunConfig(
 		id="snapshotted",
 		runtime=RuntimeConfig(mode=RuntimeMode.DOCKER, image="agent-env:latest"),
 	)
@@ -603,29 +605,32 @@ def test_docker_run_mounts_the_tool_hooks_read_only(tmp_path: Path) -> None:
 
 	command = runtime._docker_run_command(session)  # type: ignore[arg-type]
 
-	# Read-only, and outside the writable support directory: the agent, which has
-	# sudo, cannot edit or remove the hook that snapshots its workspace.
+	# Read-only, and outside the writable support directory. The agent has sudo, so this keeps it
+	# from editing or removing the hook that snapshots its workspace.
 	assert f"{hooks_dir}:/run/agent-hooks:ro" in command
 	assert f"{support_dir}:/run/agent" in command
 
 
-def test_agent_shell_command_can_bypass_the_shim() -> None:
+def test_agent_shell_command_can_bypass_the_cush() -> None:
 	"""Under monitoring the harness runs on the preserved real bash.
 
-	Its outer shell carries the agent's whole transcript through a pipe, and the
-	shim buffers a command's output until the command ends, so routing it through
-	the shim would hold the entire run's output in container RAM -- besides
-	recording AEBench's own two shells as if the agent had run them.
+	Its outer shell carries the agent's whole transcript through a pipe, and the shell monitor
+	buffers a
+	command's output until the command ends. Routing it through the shell monitor would hold the
+	entire run's
+	output in container RAM, and would record Cupola's own two shells as if the agent had run them.
 	"""
 	real_shell = "/usr/lib/shell-wrapper/bash.real"
 
 	command = _agent_shell_command(DockerRuntime(), shell_path=real_shell)
 
 	assert command[0] == real_shell
-	# Both the outer pipeline shell and the inner one the entry script runs on...
+	# Both the outer pipeline shell and the inner shell that runs the entry script use the real
+	# bash.
 	assert f'-- {real_shell} "$AGENT_SUPPORT_DIR"/support/entry.sh' in command[-1]
 	assert "-- bash " not in command[-1]
-	# ...which runs agent.sh in the same shell, not on /bin/bash (the shim).
+	# The entry script sources agent.sh in that same shell, so agent.sh never runs on /bin/bash,
+	# which is the shell monitor.
 	entry = (Path(agent_runner.__file__).with_name("agent_support") / "entry.sh").read_text()
 	assert '\n. "$AGENT_DIR/agent.sh"\n' in entry
 
@@ -655,7 +660,7 @@ def test_docker_stop_preserves_container_until_cleanup(
 	)
 	session = SimpleNamespace(
 		task_id="test",
-		run_spec=TaskConfig(
+		run_spec=RunConfig(
 			id="test",
 			runtime=RuntimeConfig(
 				mode="docker", keep_committed_snapshot=False, include_workspace_in_snapshot=False

@@ -1,4 +1,4 @@
-"""Tests that aebench log prints files, lists directories and formats agent logs."""
+"""Tests that cupola log prints files, lists directories and formats agent logs."""
 
 import json
 from pathlib import Path
@@ -34,7 +34,7 @@ def test_the_agent_format_prints_one_line_per_event(
 	tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
 	(tmp_path / "runner_output.log").write_text(_AGENT_LOG, encoding="utf-8")
-	(tmp_path / "case_result.json").write_text("{}", encoding="utf-8")
+	(tmp_path / "task_result.json").write_text("{}", encoding="utf-8")
 
 	assert show_log(tmp_path / "runner_output.log", fmt="agent") == 0
 
@@ -71,13 +71,13 @@ def test_only_the_last_lines_are_printed_unless_lines_is_zero(
 
 def test_a_bare_name_is_found_in_the_newest_run_or_its_monitor_directory(tmp_path: Path) -> None:
 	runs, monitor = tmp_path / "runs", tmp_path / "monitor"
-	old, new = runs / "case_b" / "2026-01-01_00-00", runs / "case_a" / "2026-02-01_00-00"
+	old, new = runs / "task_b" / "2026-01-01_00-00", runs / "task_a" / "2026-02-01_00-00"
 	for folder in (old, new, monitor):
 		folder.mkdir(parents=True)
 		(folder / "infra.log").write_text("", encoding="utf-8")
 	(monitor / "commands.jsonl").write_text("", encoding="utf-8")
 	trace = {"runtime_result": {"command_monitor": {"trace_path": str(monitor / "commands.jsonl")}}}
-	(new / "case_result.json").write_text(json.dumps(trace), encoding="utf-8")
+	(new / "task_result.json").write_text(json.dumps(trace), encoding="utf-8")
 
 	assert find_log("", runs) == new
 	assert find_log("infra.log", runs) == new / "infra.log"
@@ -87,9 +87,9 @@ def test_a_bare_name_is_found_in_the_newest_run_or_its_monitor_directory(tmp_pat
 
 
 def test_a_live_runs_monitor_files_are_found_from_its_run_metadata(tmp_path: Path) -> None:
-	# A live run has its run metadata but no case_result.json yet.
+	# A live run has its run metadata but no task_result.json yet.
 	runs, monitor = tmp_path / "runs", tmp_path / "monitor"
-	run = runs / "case_a" / "2026-02-01_00-00"
+	run = runs / "task_a" / "2026-02-01_00-00"
 	run.mkdir(parents=True)
 	monitor.mkdir()
 	(monitor / "commands.jsonl").write_text("", encoding="utf-8")

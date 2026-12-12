@@ -4,7 +4,7 @@ The oracle grades the agent's work. After the agent exits, it re-inspects the wo
 
 ## 1. How it works
 
-Each case has an `oracles/` directory with Python modules that define the evaluation logic. The oracle:
+Each task has an `oracles/` directory with Python modules that define the evaluation logic. The oracle:
 
 1. Discovers concrete oracle classes in that directory at runtime
 2. Instantiates each one with a shared `OracleInput` context
@@ -22,7 +22,7 @@ BaseCheck                  (abstract, in oracles/reporting.py)
     └── PathCheck
     └── CommandCheck
     └── ListSimilarityCheck
-    └── ... (custom checks for specific cases)
+    └── ... (custom checks for specific tasks)
 
 OracleEnvSetupBase         (abstract, in oracles/env_setup_checks.py)
     └── CaseOracleEnvSetupBase     # inherit from this one
@@ -47,7 +47,7 @@ The `CaseOracleXxxBase` classes add path helpers (`self.workspace_path(...)`, `s
 
 Each oracle gets instantiated with an `OracleInput` containing the relevant directories:
 
-- `case_dir`: root of the case bundle (where `case.toml` lives)
+- `case_dir`: root of the task bundle (where `task.toml` lives)
 - `artifact_dir`: the vendored artifact directory (`case_dir/artifact/`)
 - `workspace_dir`: where the agent worked (the temp workspace copy)
 - `output_dir`: where run outputs get stored
@@ -64,11 +64,11 @@ self.case_path("oracles")          # case_dir / "oracles"
 self.output_path("results.json")   # output_dir / "results.json"
 ```
 
-For backwards compatibility, `self.paths.workspace_dir` also works (used by existing case oracles).
+For backwards compatibility, `self.paths.workspace_dir` also works (used by existing task oracles).
 
 ## 4. Phase discovery
 
-The discovery system (`oracles/discovery.py`) imports every `.py` file from the case's `oracles/` directory, finds non-abstract subclasses of the four base classes, and sorts them by priority:
+The discovery system (`oracles/discovery.py`) imports every `.py` file from the task's `oracles/` directory, finds non-abstract subclasses of the four base classes, and sorts them by priority:
 
 ```
 ENV_SETUP (100) ARTIFACT_BUILD (200) BENCHMARK_PREP (300) EXPERIMENT_RUNS (400)
@@ -77,7 +77,7 @@ ENV_SETUP (100) ARTIFACT_BUILD (200) BENCHMARK_PREP (300) EXPERIMENT_RUNS (400)
 Some rules:
 - Each phase needs exactly one concrete implementation. Duplicates raise `OracleLoadError`.
 - The `oracles/` directory must have at least one `.py` file with at least one recognized phase class.
-- The case directory is temporarily added to `sys.path` during import so oracle modules can use relative imports (e.g., `from .common import find_repo_root`).
+- The task directory is temporarily added to `sys.path` during import so oracle modules can use relative imports (e.g., `from .common import find_repo_root`).
 
 ## 5. How a phase runs
 
@@ -131,10 +131,10 @@ The `check(executor: RuntimeCheckExecutor)` method returns a `CheckResult`. Cust
 The oracle score is simply the number of phases that passed:
 
 - Each passing phase = 1 point
-- `CaseConfig.oracle.expected_score` declares the maximum (usually 4)
+- `TaskManifest.oracle.expected_score` declares the maximum (usually 4)
 - At the benchmark level, `phase_ratio` = total points / total possible points
 
-A case's status will be:
+A task's status will be:
 - `SUCCESS`: all phases passed
 - `ERROR`: at least one phase failed or the runtime crashed
 - `INTERRUPTED`: agent was interrupted before the oracle ran
@@ -142,17 +142,17 @@ A case's status will be:
 
 ## 8. Running the oracle standalone
 
-Users can run just the oracle for a case without re-running the agent:
+Users can run just the oracle for a task without re-running the agent:
 
 ```bash
-aebench case oracle cases/eurosys25_egwalker
+cupola task oracle aebench/eurosys25_egwalker
 ```
 
 This is useful for iterating on oracle logic while keeping the agent's workspace output intact.
 
 ## 9. The `common.py` pattern
 
-Oracle modules for a case often share helper code. The convention is to put shared utilities in `oracles/common.py` and import from each phase module:
+Oracle modules for a task often share helper code. The convention is to put shared utilities in `oracles/common.py` and import from each phase module:
 
 ```python
 # oracles/common.py

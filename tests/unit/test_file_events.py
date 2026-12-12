@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from identity_names import identifying_names_in
 
 from cli import _build_parser, _run_options
 from models import CommandMonitorInfo, FileEventsInfo, RunOptions
@@ -148,7 +149,7 @@ def test_recorder_stop_reports_incomplete_recordings(
 	assert recorder.raw_path.read_text(encoding="utf-8") == "partial trace" + footer
 
 
-_MONITOR = ["case", "monitor", "c", "--agent", "a", "--model", "m"]
+_MONITOR = ["task", "monitor", "c", "--agent", "a", "--model", "m"]
 
 
 def test_file_events_are_filtered_by_default() -> None:
@@ -176,13 +177,13 @@ def test_the_recorder_container_and_image_do_not_name_the_benchmark() -> None:
 		file_events.recorder_name(42),
 		*file_events.recorder_command(42, "img:x", "filtered", file_events.MAP_CAP),
 	]
-	assert not [name for name in names if "aebench" in name.lower()]
-	assert "/opt/aebench" not in dockerfile
+	assert not [name for name in names if identifying_names_in(name)]
+	assert "/opt/aebench" not in dockerfile and "/opt/cupola" not in dockerfile
 
 
 def test_only_the_recorder_image_installs_bpftrace() -> None:
-	# The recorder runs next to the agent's container; a tracer inside the agent
-	# image is unused and tells the agent it may be traced.
+	# The recorder runs next to the agent's container. A tracer inside the agent image would go
+	# unused and tell the agent it may be traced.
 	root = Path(__file__).resolve().parents[2]
 	agent_image = (root / "Dockerfile").read_text(encoding="utf-8")
 	recorder_image = (file_events.ASSETS_DIR / "Dockerfile").read_text(encoding="utf-8")
@@ -192,7 +193,7 @@ def test_only_the_recorder_image_installs_bpftrace() -> None:
 
 def test_the_recorder_files_ship_as_runtime_package_data() -> None:
 	# The runner builds the recorder image from these files, so an installed
-	# AEBench needs them next to the recorder module.
+	# Cupola needs them next to the recorder module.
 	root = Path(__file__).resolve().parents[2]
 	ebpf = root / "src" / "runtime" / "monitors" / "ebpf"
 	pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
@@ -306,7 +307,7 @@ def test_the_file_events_monitor_records_the_container_into_the_trace_dir(
 	assert recorder.kwargs["log_path"] == tmp_path / "trace" / file_events.LOG_BASENAME
 	assert recorder.kwargs["build_log"] == tmp_path / "infra.log"
 	assert recorder.kwargs["mode"] == "all"
-	# Stopped once, then summarized; abort after stop does nothing.
+	# Stopped once, then summarized. Calling abort after stop does nothing.
 	assert recorder.calls == ["start:c0ffee", "saw_exec", "stop", "summary"]
 	reported = monitor.report(_INFO)
 	assert reported is not None and reported.file_events is not None
