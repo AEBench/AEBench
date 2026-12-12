@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles.bases import CaseOracleEnvSetupBase
+from evaluator.oracles.bases import TaskOracleEnvSetupBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.reporting import BaseCheck
 
@@ -15,7 +15,7 @@ from .consts import (
 )
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		"""Checks the toolchain versions from the README prerequisites and the repo layout.
 

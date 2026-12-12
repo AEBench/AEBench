@@ -7,7 +7,7 @@ from config import Config
 from models import PromptBundle, RunConfig
 
 from .backend import BenchRuntime
-from .reporting import TaskPaths
+from .reporting import RunPaths
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +26,7 @@ class RunSession:
 	runtime_agent_home: str
 
 	output_dir: Path
-	task_paths: TaskPaths
+	run_paths: RunPaths
 	summary_path: Path
 
 	runtime_backend: BenchRuntime

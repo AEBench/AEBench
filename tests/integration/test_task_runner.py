@@ -17,17 +17,17 @@ from cli import _build_parser, _run_options
 from config import AppState, resolve_settings
 from models import (
 	AgentResult,
-	CaseStatus,
 	CommandMonitorInfo,
 	OracleResult,
 	OracleStatus,
 	RunOptions,
 	RuntimeInfo,
 	RuntimeMode,
+	TaskStatus,
 )
 from project_config import load_project_config
 from runtime.monitors.cush.recorder import REAL_SHELL_PATH
-from runtime.task_runner import _CaseRunner, run_case
+from runtime.task_runner import _TaskRunner, run_task
 
 _FIXTURE = Path(__file__).parent / "mock-task" / "fixture"
 
@@ -45,7 +45,7 @@ def test_unknown_agent_fails_before_preparing_the_task(tmp_path: Path) -> None:
 	context = AppState(project_state=state, settings=resolve_settings(state))
 
 	with pytest.raises(ValueError, match="unknown agent 'nope'"):
-		run_case(
+		run_task(
 			context,
 			project / "bundles" / "mock_apt_task",
 			options=RunOptions(agent_type="nope", model_name="m", allow_unsafe_local=True),
@@ -73,7 +73,7 @@ def test_project_agent_runs_without_code_changes(
 	context = AppState(project_state=state, settings=resolve_settings(state))
 	output_dir = tmp_path / "output"
 
-	result = run_case(
+	result = run_task(
 		context,
 		project / "bundles" / "mock_apt_task",
 		options=RunOptions(agent_type="echo_agent", model_name="m1", allow_unsafe_local=True),
@@ -97,7 +97,7 @@ def test_missing_agent_cli_fails_setup_before_the_agent_starts(tmp_path: Path) -
 	context = AppState(project_state=state, settings=resolve_settings(state))
 	output_dir = tmp_path / "output"
 
-	result = run_case(
+	result = run_task(
 		context,
 		project / "bundles" / "mock_apt_task",
 		options=RunOptions(agent_type="needs_cli", model_name="m1", allow_unsafe_local=True),
@@ -117,7 +117,7 @@ def test_missing_agent_cli_fails_setup_before_the_agent_starts(tmp_path: Path) -
 def test_trajectory_audit_failure_is_advisory(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-	runner = object.__new__(_CaseRunner)
+	runner = object.__new__(_TaskRunner)
 	runner.options = RunOptions(trajectory_audit=True)
 	runner.monitor_info = CommandMonitorInfo(
 		run_token="t0", trace_path=str(tmp_path / "commands.jsonl")
@@ -185,7 +185,7 @@ def test_task_runner_executes_agent_then_oracle(
 	monkeypatch.setattr("runtime.task_runner.run_agent", fake_agent)
 	monkeypatch.setattr("runtime.task_runner.clear_agent_support_dir", clear_support_dir)
 	monkeypatch.setattr("runtime.task_runner.datetime", FakeDateTime)
-	result = run_case(
+	result = run_task(
 		context,
 		project / "bundles" / "mock_apt_task",
 		options=RunOptions(agent_type="mock_agent", model_name="gpt-test", allow_unsafe_local=True),
@@ -194,7 +194,7 @@ def test_task_runner_executes_agent_then_oracle(
 	)
 
 	assert events == [f"output:{output_dir}", "agent"]
-	assert result.status == CaseStatus.SUCCESS
+	assert result.status == TaskStatus.SUCCESS
 	assert result.oracle_result.score == 4
 	assert result.runtime_result.agent_kind == "mock_agent"
 	assert result.runtime_result.agent.reasoning_effort == "high"
@@ -220,7 +220,7 @@ def test_task_runner_rejects_unisolated_local_agent(tmp_path: Path) -> None:
 	context = AppState(project_state=state, settings=resolve_settings(state))
 
 	with pytest.raises(ValueError, match="no process isolation"):
-		run_case(
+		run_task(
 			context,
 			project / "bundles" / "mock_apt_task",
 			options=RunOptions(agent_type="mock_agent", model_name="gpt-test"),
@@ -230,16 +230,16 @@ def test_task_runner_rejects_unisolated_local_agent(tmp_path: Path) -> None:
 def test_task_runner_rejects_incomplete_local_source(tmp_path: Path) -> None:
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
-	case_toml = project / "bundles" / "mock_apt_task" / "task.toml"
-	case_toml.write_text(
-		case_toml.read_text(encoding="utf-8").replace('path = "artifact"\n', ""),
+	task_toml = project / "bundles" / "mock_apt_task" / "task.toml"
+	task_toml.write_text(
+		task_toml.read_text(encoding="utf-8").replace('path = "artifact"\n', ""),
 		encoding="utf-8",
 	)
 	state = load_project_config(project)
 	context = AppState(project_state=state, settings=resolve_settings(state))
 
 	with pytest.raises(RuntimeError, match="no usable upstream source \\(local\\)"):
-		run_case(
+		run_task(
 			context,
 			project / "bundles" / "mock_apt_task",
 			options=RunOptions(
@@ -263,14 +263,14 @@ def test_task_runner_scores_workspace_after_agent_timeout(
 		return AgentResult(model=model, exit_code=124)
 
 	monkeypatch.setattr("runtime.task_runner.run_agent", timed_out_agent)
-	result = run_case(
+	result = run_task(
 		context,
 		project / "bundles" / "mock_apt_task",
 		options=RunOptions(agent_type="mock_agent", model_name="gpt-test", allow_unsafe_local=True),
 		save_path=tmp_path / "output",
 	)
 
-	assert result.status == CaseStatus.ERROR
+	assert result.status == TaskStatus.ERROR
 	assert result.runtime_result.status.value == "error"
 	assert result.runtime_result.agent.exit_code == 124
 	assert result.oracle_result.score == 4
@@ -281,9 +281,9 @@ def test_docker_task_scores_stopped_snapshot_not_live_session(
 ) -> None:
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
-	case_toml = project / "bundles" / "mock_apt_task" / "task.toml"
-	case_toml.write_text(
-		case_toml.read_text(encoding="utf-8").replace(
+	task_toml = project / "bundles" / "mock_apt_task" / "task.toml"
+	task_toml.write_text(
+		task_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
 			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
@@ -352,7 +352,7 @@ def test_docker_task_scores_stopped_snapshot_not_live_session(
 	)
 
 	class CapturingOracleRunner:
-		def execute(self, _case_root: Path, **kwargs: Any) -> OracleResult:
+		def execute(self, _task_root: Path, **kwargs: Any) -> OracleResult:
 			events.append("oracle")
 			assert events[:6] == [
 				"prepare",
@@ -369,14 +369,14 @@ def test_docker_task_scores_stopped_snapshot_not_live_session(
 			return OracleResult(status=OracleStatus.SUCCESS, score=4)
 
 	monkeypatch.setattr("runtime.task_runner.DirectOracleRunner", CapturingOracleRunner)
-	result = run_case(
+	result = run_task(
 		context,
 		project / "bundles" / "mock_apt_task",
 		options=RunOptions(agent_type="mock_agent", model_name="gpt-test"),
 		save_path=tmp_path / "output",
 	)
 
-	assert result.status == CaseStatus.SUCCESS
+	assert result.status == TaskStatus.SUCCESS
 	assert events == [
 		"prepare",
 		"prepare_agent_runtime",
@@ -402,9 +402,9 @@ def test_monitored_task_orders_the_broker_and_cush(
 	"""
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
-	case_toml = project / "bundles" / "mock_apt_task" / "task.toml"
-	case_toml.write_text(
-		case_toml.read_text(encoding="utf-8").replace(
+	task_toml = project / "bundles" / "mock_apt_task" / "task.toml"
+	task_toml.write_text(
+		task_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
 			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
@@ -496,7 +496,7 @@ def test_monitored_task_orders_the_broker_and_cush(
 	monkeypatch.setattr("runtime.task_runner.run_agent", fake_agent)
 
 	class StubOracleRunner:
-		def execute(self, _case_root: Path, **_kwargs: Any) -> OracleResult:
+		def execute(self, _task_root: Path, **_kwargs: Any) -> OracleResult:
 			events.append("oracle")
 			return OracleResult(status=OracleStatus.SUCCESS, score=4)
 
@@ -520,7 +520,7 @@ def test_monitored_task_orders_the_broker_and_cush(
 	monkeypatch.setattr("runtime.task_runner.OpenAIResponsesJudge", object)
 	monkeypatch.setattr("runtime.task_runner.AuditService", FakeAuditService)
 
-	result = run_case(
+	result = run_task(
 		context,
 		project / "bundles" / "mock_apt_task",
 		options=RunOptions(
@@ -577,7 +577,7 @@ def test_monitoring_requires_docker(tmp_path: Path) -> None:
 	context = AppState(project_state=state, settings=resolve_settings(state))
 
 	with pytest.raises(ValueError, match="requires runtime.mode = docker"):
-		run_case(
+		run_task(
 			context,
 			project / "bundles" / "mock_apt_task",
 			options=RunOptions(
@@ -599,7 +599,7 @@ def test_workdir_snapshots_require_command_monitoring(tmp_path: Path) -> None:
 	context = AppState(project_state=state, settings=resolve_settings(state))
 
 	with pytest.raises(ValueError, match="workdir snapshots require command monitoring"):
-		run_case(
+		run_task(
 			context,
 			project / "bundles" / "mock_apt_task",
 			options=RunOptions(
@@ -612,12 +612,12 @@ def test_workdir_snapshots_require_command_monitoring(tmp_path: Path) -> None:
 		)
 
 
-def _docker_case_runner(tmp_path: Path, *cli_args: str) -> _CaseRunner:
+def _docker_task_runner(tmp_path: Path, *cli_args: str) -> _TaskRunner:
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
-	case_toml = project / "bundles" / "mock_apt_task" / "task.toml"
-	case_toml.write_text(
-		case_toml.read_text(encoding="utf-8").replace(
+	task_toml = project / "bundles" / "mock_apt_task" / "task.toml"
+	task_toml.write_text(
+		task_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
 			'mode = "docker"\nimage = "agent-env:latest"\ntimeout_ms',
 		),
@@ -627,7 +627,7 @@ def _docker_case_runner(tmp_path: Path, *cli_args: str) -> _CaseRunner:
 	args = _build_parser().parse_args(
 		["task", "run", "mock_apt_task", "--agent", "mock_agent", "--model", "gpt-test", *cli_args]
 	)
-	return _CaseRunner(
+	return _TaskRunner(
 		AppState(project_state=state, settings=resolve_settings(state)),
 		project / "bundles" / "mock_apt_task",
 		options=_run_options(args),
@@ -643,21 +643,21 @@ def _docker_case_runner(tmp_path: Path, *cli_args: str) -> _CaseRunner:
 def test_delete_image_flag_sets_the_effective_runtime_config(
 	tmp_path: Path, cli_args: tuple[str, ...], kept: bool
 ) -> None:
-	runner = _docker_case_runner(tmp_path, *cli_args)
+	runner = _docker_task_runner(tmp_path, *cli_args)
 
-	runner.prepare_case()
+	runner.prepare_task()
 
-	assert runner.task.runtime.keep_committed_snapshot is kept
+	assert runner.run_config.runtime.keep_committed_snapshot is kept
 
 
 def test_a_task_that_uses_docker_sees_a_workspace_path_that_does_not_name_the_task(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 	monkeypatch.setenv("CUPOLA_EPHEMERAL_WORKSPACE_ROOT", str(tmp_path / "workspaces"))
-	runner = _docker_case_runner(tmp_path, "--allow-host-docker")
-	case_toml = runner.case_dir / "task.toml"
-	case_toml.write_text(
-		case_toml.read_text(encoding="utf-8").replace("docker = false", "docker = true"),
+	runner = _docker_task_runner(tmp_path, "--allow-host-docker")
+	task_toml = runner.task_dir / "task.toml"
+	task_toml.write_text(
+		task_toml.read_text(encoding="utf-8").replace("docker = false", "docker = true"),
 		encoding="utf-8",
 	)
 
@@ -669,7 +669,7 @@ def test_a_task_that_uses_docker_sees_a_workspace_path_that_does_not_name_the_ta
 	monkeypatch.setattr("runtime.task_runner.prepare_agent_runtime", lambda _runtime: None)
 	monkeypatch.setattr("runtime.task_runner.check_agent_requirements", lambda *_args: None)
 
-	runner.prepare_case()
+	runner.prepare_task()
 
 	assert runner.error is None
 	assert runner.session is not None and runner.agent_support_dir is not None
@@ -693,7 +693,7 @@ def test_failed_snapshot_keeps_the_workspace_despite_cleanup(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 	monkeypatch.delenv("CUPOLA_PRESERVE_FAILED_WORKSPACE", raising=False)
-	runner = _docker_case_runner(tmp_path, "--allow-host-docker", "--cleanup-workspace")
+	runner = _docker_task_runner(tmp_path, "--allow-host-docker", "--cleanup-workspace")
 
 	class FailingSnapshotRuntime:
 		path_separator = ":"
@@ -727,11 +727,11 @@ def test_failed_snapshot_keeps_the_workspace_despite_cleanup(
 		lambda *_args, model, **_kwargs: AgentResult(model=model, exit_code=0),
 	)
 
-	runner.prepare_case()
+	runner.prepare_task()
 	runner.execute_agent()
 	runner.run_oracle()
 	result = runner.finalize()
 
-	assert result.status != CaseStatus.SUCCESS
+	assert result.status != TaskStatus.SUCCESS
 	assert result.runtime_result.runtime.snapshot_failed is True
 	assert Path(result.runtime_result.workspace_path).is_dir()

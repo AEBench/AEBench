@@ -173,19 +173,19 @@ def test_status_line_counts_the_runs_commands_and_snapshots(tmp_path: Path) -> N
 	app = console.CupolaConsole(tmp_path, tmp_path / "runs")
 	assert app.status().startswith("Waiting for a run under")
 	started = datetime.now(timezone.utc) - timedelta(seconds=75)
-	case_dir = tmp_path / "runs" / "task_x"
-	monitor = case_dir / "monitor" / "f1c69d40"
+	task_dir = tmp_path / "runs" / "task_x"
+	monitor = task_dir / "monitor" / "f1c69d40"
 	monitor.mkdir(parents=True)
 	(monitor / "trace_meta.json").write_text("{}")
 	# The monitor of an older run of the same task is not counted.
-	(case_dir / "monitor" / "old").mkdir()
-	(case_dir / "monitor" / "old" / "trace_meta.json").write_text("{}")
-	os.utime(case_dir / "monitor" / "old" / "trace_meta.json", (0, 0))
+	(task_dir / "monitor" / "old").mkdir()
+	(task_dir / "monitor" / "old" / "trace_meta.json").write_text("{}")
+	os.utime(task_dir / "monitor" / "old" / "trace_meta.json", (0, 0))
 	commands = monitor / "commands.jsonl"
 	commands.write_text('{"event": "start"}\n{"event": "end"}\n{"event": "en')
 	(monitor / "workdir_snapshots.jsonl").write_text("{}\n")
-	app.case_command = ["task", "monitor", "aebench/task_x", "--agent", "claude"]
-	app.run_dir = case_dir / started.strftime("%Y-%m-%d_%H-%M-%S_%f")
+	app.task_command = ["task", "monitor", "aebench/task_x", "--agent", "claude"]
+	app.run_dir = task_dir / started.strftime("%Y-%m-%d_%H-%M-%S_%f")
 
 	assert app.status().startswith("task_x · claude · running 01:1")
 	assert app.status().endswith("1 commands · 1 snapshots")
@@ -206,7 +206,7 @@ def test_cli_console_opens_the_session_under_the_cache(monkeypatch: pytest.Monke
 
 	assert cli_main(["console"]) == 0
 	state = load_project_config(Path.cwd())
-	runs_dir = state.config.resolve_case_runs_dir(state.root)
+	runs_dir = state.config.resolve_task_runs_dir(state.root)
 	assert opened == [(Path("~/.cache/cupola/console").expanduser(), runs_dir)]
 
 

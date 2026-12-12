@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles.bases import CaseOracleEnvSetupBase
+from evaluator.oracles.bases import TaskOracleEnvSetupBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.oracle_checks_runtime import OraclePath, RuntimePath
 from evaluator.oracles.reporting import BaseCheck
@@ -10,7 +10,7 @@ from evaluator.oracles.reporting import BaseCheck
 from .common import TOOL_LOOKUP_ENV, TOOL_LOOKUP_MODES, InvalidModeCheck, ToolLookup, env_mode
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	def _oss_cad_suite_explicit_dirs(self, lookup: ToolLookup) -> list[OraclePath]:
 		dirs: list[OraclePath] = []
 
@@ -20,7 +20,7 @@ class OracleEnvSetup(CaseOracleEnvSetupBase):
 			dirs.append(oss_cad_suite)
 
 		dirs.append(self.workspace_path(".oss-cad-suite", "bin"))
-		dirs.append(self.case_path(".oss-cad-suite", "bin"))
+		dirs.append(self.task_path(".oss-cad-suite", "bin"))
 		return dirs
 
 	def requirements(self) -> Sequence[BaseCheck]:

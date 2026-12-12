@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles import CaseOracleExperimentRunsBase, PathKind
+from evaluator.oracles import TaskOracleExperimentRunsBase, PathKind
 from evaluator.oracles.oracle_checks_runtime import (
 	OraclePath,
 	RuntimeCheckExecutor,
@@ -215,7 +215,7 @@ class PerfCSVStructureCheck(BaseCheck):
 		)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		"""Returns the checks on the RQ1a detection report and the RQ2 performance outputs.
 

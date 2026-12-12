@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase, PathKind
+from evaluator.oracles import TaskOracleBenchmarkPrepBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import PROTOCOLS
@@ -12,7 +12,7 @@ _EVAL_SCRIPT = "basilisk/evaluation/eval.py"
 _VERIFY_ALL_SCRIPT = "basilisk/verify_all"
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	"""Check that all 16 protocol inputs and evaluation drivers are staged."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

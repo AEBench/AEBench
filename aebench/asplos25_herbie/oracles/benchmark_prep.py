@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
+from evaluator.oracles.bases import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.checks import PathCheck, PathKind
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor, RuntimePath
 from evaluator.oracles.reporting import BaseCheck, CheckResult
@@ -53,7 +53,7 @@ class FPCoreBenchmarkCheck(BaseCheck):
 		)
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		repo_root = self._workspace_dir
 

@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from evaluator.oracles.reporting import BaseCheck, CheckResult
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.checks import ListSimilarityCheck
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -90,7 +90,7 @@ class PStatsSimilarityCheck(BaseCheck):
         except Exception as e:
             return CheckResult.failure(f"Failed to parse perf files or compute similarity: {e}")
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
         repo_root = self.workspace_path()
         return (

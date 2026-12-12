@@ -2,10 +2,10 @@
 
 from typing import Sequence
 
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.reporting import BaseCheck
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return []

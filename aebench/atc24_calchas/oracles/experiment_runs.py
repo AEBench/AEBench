@@ -3,13 +3,13 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleExperimentRunsBase
+from evaluator.oracles import TaskOracleExperimentRunsBase
 from evaluator.oracles.reporting import BaseCheck
 
 from .parsing import CalchasMetricsCheck, ExperimentLogCheck
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	"""Validate the complete Figure 12 and 13 logs and their prediction metrics."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

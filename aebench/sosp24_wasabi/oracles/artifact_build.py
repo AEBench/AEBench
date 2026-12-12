@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from evaluator.oracles import CaseOracleArtifactBuildBase, reporting
+from evaluator.oracles import TaskOracleArtifactBuildBase, reporting
 from evaluator.oracles.oracle_checks_runtime import OraclePath, RuntimeCheckExecutor, RuntimePath
 from evaluator.oracles.reporting import BaseCheck
 from models import OracleInput
@@ -279,6 +279,6 @@ def oracle_artifact_build(context: OracleInput) -> Sequence[BaseCheck]:
 	)
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return oracle_artifact_build(self.context)

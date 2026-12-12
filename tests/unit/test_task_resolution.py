@@ -6,11 +6,11 @@ from pathlib import Path
 import pytest
 
 from cli import cli_main
-from evaluator.registry import CaseResolutionError, resolve_case_ref
+from evaluator.registry import TaskResolutionError, resolve_task_ref
 from project_config import ProjectState, load_project_config
 
 
-def _make_case(path: Path) -> Path:
+def _make_task(path: Path) -> Path:
 	path.mkdir(parents=True)
 	(path / "task.toml").write_text('id = "x"\n', encoding="utf-8")
 	return path.resolve()
@@ -35,10 +35,10 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 		),
 		encoding="utf-8",
 	)
-	_make_case(root / "aebench" / "listed")
-	_make_case(root / "aebench" / "unlisted")
-	_make_case(root / "elsewhere" / "moved")
-	_make_case(root / "drafts" / "loose")
+	_make_task(root / "aebench" / "listed")
+	_make_task(root / "aebench" / "unlisted")
+	_make_task(root / "elsewhere" / "moved")
+	_make_task(root / "drafts" / "loose")
 	monkeypatch.chdir(root)
 	return root.resolve()
 
@@ -53,7 +53,7 @@ def _state(root: Path) -> ProjectState:
 )
 def test_relative_paths_and_registered_ids_resolve_to_the_task(workspace: Path, ref: str) -> None:
 	assert (
-		resolve_case_ref(ref, project_state=_state(workspace)) == workspace / "aebench" / "listed"
+		resolve_task_ref(ref, project_state=_state(workspace)) == workspace / "aebench" / "listed"
 	)
 
 
@@ -61,13 +61,13 @@ def test_absolute_path_resolves_to_itself(workspace: Path) -> None:
 	ref = str(workspace / "aebench" / "listed")
 
 	assert (
-		resolve_case_ref(ref, project_state=_state(workspace)) == workspace / "aebench" / "listed"
+		resolve_task_ref(ref, project_state=_state(workspace)) == workspace / "aebench" / "listed"
 	)
 
 
 def test_registered_id_uses_the_tasks_json_path(workspace: Path) -> None:
 	assert (
-		resolve_case_ref("moved", project_state=_state(workspace))
+		resolve_task_ref("moved", project_state=_state(workspace))
 		== workspace / "elsewhere" / "moved"
 	)
 
@@ -75,15 +75,15 @@ def test_registered_id_uses_the_tasks_json_path(workspace: Path) -> None:
 def test_unregistered_task_resolves_by_path(workspace: Path) -> None:
 	state = _state(workspace)
 
-	assert resolve_case_ref("drafts/loose", project_state=state) == workspace / "drafts" / "loose"
-	assert resolve_case_ref("aebench/unlisted", project_state=state) == (
+	assert resolve_task_ref("drafts/loose", project_state=state) == workspace / "drafts" / "loose"
+	assert resolve_task_ref("aebench/unlisted", project_state=state) == (
 		workspace / "aebench" / "unlisted"
 	)
 
 
 def test_unregistered_id_in_the_tasks_dir_resolves(workspace: Path) -> None:
 	assert (
-		resolve_case_ref("unlisted", project_state=_state(workspace))
+		resolve_task_ref("unlisted", project_state=_state(workspace))
 		== workspace / "aebench" / "unlisted"
 	)
 
@@ -94,65 +94,65 @@ def test_paths_relative_to_the_root_resolve_from_a_subdirectory(
 	monkeypatch.chdir(workspace / "drafts")
 	state = load_project_config(Path.cwd())
 
-	assert resolve_case_ref("loose", project_state=state) == workspace / "drafts" / "loose"
+	assert resolve_task_ref("loose", project_state=state) == workspace / "drafts" / "loose"
 	assert (
-		resolve_case_ref("aebench/listed", project_state=state) == workspace / "aebench" / "listed"
+		resolve_task_ref("aebench/listed", project_state=state) == workspace / "aebench" / "listed"
 	)
 
 
 @pytest.mark.parametrize("ref", ["nope", "aebench/nope", "aebench/aebench/listed"])
 def test_unknown_ref_raises_a_clear_error(workspace: Path, ref: str) -> None:
-	with pytest.raises(CaseResolutionError, match=f"cannot resolve task reference: {ref}"):
-		resolve_case_ref(ref, project_state=_state(workspace))
+	with pytest.raises(TaskResolutionError, match=f"cannot resolve task reference: {ref}"):
+		resolve_task_ref(ref, project_state=_state(workspace))
 
 
 def test_registered_id_with_a_missing_dir_names_the_registered_path(workspace: Path) -> None:
 	(workspace / "elsewhere" / "moved" / "task.toml").unlink()
 
-	with pytest.raises(CaseResolutionError, match="elsewhere/moved"):
-		resolve_case_ref("moved", project_state=_state(workspace))
+	with pytest.raises(TaskResolutionError, match="elsewhere/moved"):
+		resolve_task_ref("moved", project_state=_state(workspace))
 
 
 def test_registered_id_with_a_missing_dir_does_not_fall_back_to_a_local_dir(
 	workspace: Path,
 ) -> None:
 	(workspace / "elsewhere" / "moved" / "task.toml").unlink()
-	_make_case(workspace / "moved")
+	_make_task(workspace / "moved")
 
-	with pytest.raises(CaseResolutionError, match="elsewhere/moved"):
-		resolve_case_ref("moved", project_state=_state(workspace))
+	with pytest.raises(TaskResolutionError, match="elsewhere/moved"):
+		resolve_task_ref("moved", project_state=_state(workspace))
 
 
 def test_registered_id_that_is_also_a_local_task_dir_stops(
 	workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	_make_case(workspace / "drafts" / "listed")
+	_make_task(workspace / "drafts" / "listed")
 	monkeypatch.chdir(workspace / "drafts")
 
-	with pytest.raises(CaseResolutionError, match="ambiguous task reference: listed") as error:
-		resolve_case_ref("listed", project_state=load_project_config(Path.cwd()))
+	with pytest.raises(TaskResolutionError, match="ambiguous task reference: listed") as error:
+		resolve_task_ref("listed", project_state=load_project_config(Path.cwd()))
 
 	assert "aebench/listed" in str(error.value)
 	assert str(workspace / "drafts" / "listed") in str(error.value)
 
 
 def test_registered_id_that_is_also_a_task_dir_at_the_root_stops(workspace: Path) -> None:
-	_make_case(workspace / "listed")
+	_make_task(workspace / "listed")
 
-	with pytest.raises(CaseResolutionError, match="ambiguous task reference: listed"):
-		resolve_case_ref("listed", project_state=_state(workspace))
+	with pytest.raises(TaskResolutionError, match="ambiguous task reference: listed"):
+		resolve_task_ref("listed", project_state=_state(workspace))
 
 
 def test_ambiguous_id_written_as_a_path_resolves_to_that_path(
 	workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	_make_case(workspace / "drafts" / "listed")
+	_make_task(workspace / "drafts" / "listed")
 	monkeypatch.chdir(workspace / "drafts")
 	state = load_project_config(Path.cwd())
 
-	assert resolve_case_ref("./listed", project_state=state) == workspace / "drafts" / "listed"
+	assert resolve_task_ref("./listed", project_state=state) == workspace / "drafts" / "listed"
 	assert (
-		resolve_case_ref("aebench/listed", project_state=state) == workspace / "aebench" / "listed"
+		resolve_task_ref("aebench/listed", project_state=state) == workspace / "aebench" / "listed"
 	)
 
 
@@ -162,7 +162,7 @@ def test_registered_id_from_its_own_parent_dir_is_not_ambiguous(
 	monkeypatch.chdir(workspace / "aebench")
 	state = load_project_config(Path.cwd())
 
-	assert resolve_case_ref("listed", project_state=state) == workspace / "aebench" / "listed"
+	assert resolve_task_ref("listed", project_state=state) == workspace / "aebench" / "listed"
 
 
 def test_task_template_writes_into_the_referenced_task(workspace: Path) -> None:

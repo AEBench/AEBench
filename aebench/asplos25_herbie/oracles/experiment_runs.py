@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.checks import ListSimilarityCheck, PathCheck, PathKind, SimilarityMetric
 from evaluator.oracles.oracle_checks_runtime import OraclePath, RuntimeCheckExecutor, RuntimePath
 from evaluator.oracles.reporting import BaseCheck, CheckResult
@@ -220,7 +220,7 @@ class HerbieValueSimilarityCheck(BaseCheck):
 		return delegated.check(executor)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		"""Checks the Herbie report in the workspace against refs/results.ref.json.
 

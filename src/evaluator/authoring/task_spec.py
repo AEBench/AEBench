@@ -7,35 +7,35 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from constants import CASE_MANIFEST_FILENAME
+from constants import TASK_MANIFEST_FILENAME
 from models import TaskManifest
 
 
-def write_case_spec(case: TaskManifest, case_dir: Path) -> Path:
-	case_dir.mkdir(parents=True, exist_ok=True)
-	path = case_dir / CASE_MANIFEST_FILENAME
-	path.write_text(case_spec_to_toml(case), encoding="utf-8")
+def write_task_spec(task: TaskManifest, task_dir: Path) -> Path:
+	task_dir.mkdir(parents=True, exist_ok=True)
+	path = task_dir / TASK_MANIFEST_FILENAME
+	path.write_text(task_spec_to_toml(task), encoding="utf-8")
 	return path
 
 
-def case_spec_to_toml(case: TaskManifest) -> str:
-	lines: list[str] = [f"id = {_toml_value(case.id)}", ""]
-	instructions_payload = case.run.instructions.model_dump(mode="json", exclude_none=True)
-	if not case.run.instructions.required_evidence:
+def task_spec_to_toml(task: TaskManifest) -> str:
+	lines: list[str] = [f"id = {_toml_value(task.id)}", ""]
+	instructions_payload = task.run.instructions.model_dump(mode="json", exclude_none=True)
+	if not task.run.instructions.required_evidence:
 		instructions_payload.pop("required_evidence")
 	sections: list[tuple[str, dict[str, Any]]] = [
-		("goal", case.goal.model_dump(mode="json", exclude_none=True)),
-		("run", {"id": case.run.id}),
+		("goal", task.goal.model_dump(mode="json", exclude_none=True)),
+		("run", {"id": task.run.id}),
 		("run.instructions", instructions_payload),
-		("run.runtime", case.run.runtime.model_dump(mode="json", exclude_none=True)),
+		("run.runtime", task.run.runtime.model_dump(mode="json", exclude_none=True)),
 		(
 			"run.artifact_requirements",
-			case.run.artifact_requirements.model_dump(mode="json", exclude_none=True),
+			task.run.artifact_requirements.model_dump(mode="json", exclude_none=True),
 		),
-		("run.prompt", case.run.prompt.model_dump(mode="json", exclude_none=True)),
-		("oracle", case.oracle.model_dump(mode="json", exclude_none=True)),
-		("upstream", case.upstream.model_dump(mode="json", exclude_none=True)),
-		("paper", case.paper.model_dump(mode="json", exclude_none=True)),
+		("run.prompt", task.run.prompt.model_dump(mode="json", exclude_none=True)),
+		("oracle", task.oracle.model_dump(mode="json", exclude_none=True)),
+		("upstream", task.upstream.model_dump(mode="json", exclude_none=True)),
+		("paper", task.paper.model_dump(mode="json", exclude_none=True)),
 	]
 
 	for name, payload in sections:

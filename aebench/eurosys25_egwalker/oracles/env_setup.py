@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleEnvSetupBase, PathKind
+from evaluator.oracles import TaskOracleEnvSetupBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 # rustup installs into ~/.cargo/bin, which a plain docker exec PATH does not include, so the Rust
@@ -13,7 +13,7 @@ RUST_MIN_VERSION = (1, 78, 0)
 _CARGO_PATH = 'export PATH="$HOME/.cargo/bin:$PATH"; '
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		"""Returns the checks on the Rust and Node toolchains and the task's reference files.
 

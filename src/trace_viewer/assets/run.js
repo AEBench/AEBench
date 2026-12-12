@@ -4,7 +4,7 @@
 const params = new URLSearchParams(window.location.search);
 const RUN_ID = params.get('id');
 const CATALOG = window.CUPOLA_TraceCatalog;
-const { prettyAgent, prettyCase, prettyHarness, prettyModel } = CATALOG;
+const { prettyAgent, prettyTask, prettyHarness, prettyModel } = CATALOG;
 const DATA_BASE = (typeof window !== 'undefined' && window.CUPOLA_TRACE_DATA_BASE) || './data/';
 
 const els = {
@@ -29,7 +29,7 @@ const els = {
   summaryDetailsToggle: document.getElementById('summary-details-toggle'),
   linkRaw: document.getElementById('link-raw'),
 
-  oracleBrief: document.getElementById('oracle-brief'),
+  oracleGoal: document.getElementById('oracle-goal'),
 
   trace: document.getElementById('trace'),
   oracle: document.getElementById('oracle'),
@@ -192,7 +192,7 @@ function renderSummary() {
   const s = RECORD.summary;
   const ix = RECORD.index_row;
 
-  els.summaryTitle.textContent = prettyCase(m.case_id);
+  els.summaryTitle.textContent = prettyTask(m.case_id);
   const subBits = [];
   if (m.model) subBits.push(prettyModel(m.model));
   els.summarySub.textContent = subBits.join(' · ');
@@ -1062,7 +1062,7 @@ function renderMiniTokens() {
 
 
 function renderOracle() {
-  renderOracleBrief();
+  renderOracleGoal();
   const phases = RECORD.oracle?.phases || [];
   if (!phases.length) {
     els.oracle.innerHTML = '<p class="muted">No oracle result is available for this run.</p>';
@@ -1071,14 +1071,14 @@ function renderOracle() {
   els.oracle.innerHTML = `<div class="oracle-phase-list">${phases.map(oraclePhaseHtml).join('')}</div>`;
 }
 
-function renderOracleBrief() {
-  const brief = RECORD.goal || {};
+function renderOracleGoal() {
+  const goal = RECORD.goal || {};
   const rows = [
-    ['Claim', brief.claim],
-    ['Expected outputs', brief.outputs],
-    ['Expected variation', brief.variation],
+    ['Claim', goal.claim],
+    ['Expected outputs', goal.outputs],
+    ['Expected variation', goal.variation],
   ].filter(([, value]) => value);
-  els.oracleBrief.innerHTML = `<div class="case-brief-card">${rows.map(([label, value]) =>
+  els.oracleGoal.innerHTML = `<div class="task-goal-card">${rows.map(([label, value]) =>
     `<div><span>${escapeHtml(label)}</span><p>${escapeHtml(value)}</p></div>`).join('')}</div>`;
 }
 

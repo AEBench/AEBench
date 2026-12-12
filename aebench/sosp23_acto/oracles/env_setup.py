@@ -26,7 +26,7 @@ def oracle_env_setup(context: OracleInput) -> Sequence[Checkable]:
 	venv_dir = context.workspace_dir / ".venv"
 	go_root = context.workspace_dir / "go"
 	go_bin = go_root / "bin"
-	refs_dir = context.case_dir / "refs"
+	refs_dir = context.task_dir / "refs"
 
 	return (
 		DependencyVersionCheck(

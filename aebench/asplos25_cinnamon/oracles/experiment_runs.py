@@ -4,7 +4,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.checks import (
     ElementwiseSimilarityThresholdCheck,
     ListSimilarityCheck,
@@ -51,7 +51,7 @@ def _load_reference_floats(
     return [float(v) for benchmark_data in data.values() for v in benchmark_data.values()]
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
         """Checks the performance simulation outputs against refs/results.json.
 

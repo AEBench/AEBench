@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Sequence
 
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 from evaluator.oracles.reporting import BaseCheck
 
 _DEFAULT_CONDA_ENV_NAME = "morphenv"
@@ -16,7 +16,7 @@ _REQUIRED_IMPORTS = (
     "qiskit_dynamics, cv2"
 )
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
     """Verify that the morphenv Conda environment has the right dependencies at the right versions.
     """
 

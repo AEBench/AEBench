@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "howto_rules": [
-    "Inherit from CaseOracleXxxBase classes for each phase",
+    "Inherit from TaskOracleXxxBase classes for each phase",
     "Use find_repo_root pattern with RepoRootLocatedCheck fallback",
     "Use FilesystemPathCheck for verifying output directories and files",
     "Use DependencyVersionCheck for tool version checks",

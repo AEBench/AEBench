@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleExperimentRunsBase
+from evaluator.oracles import TaskOracleExperimentRunsBase
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import (
@@ -24,7 +24,7 @@ from .parsing import (
 )
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	"""Validate the data_output CSVs of the scoped experiments against the committed references.
 
 	It also checks two paper claims that do not depend on the hardware.

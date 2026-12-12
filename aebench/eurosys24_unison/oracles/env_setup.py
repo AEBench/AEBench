@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles.bases import CaseOracleEnvSetupBase
+from evaluator.oracles.bases import TaskOracleEnvSetupBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.reporting import BaseCheck
 
@@ -18,7 +18,7 @@ from .consts import (
 )
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
     def requirements(self) -> Sequence[BaseCheck]:
         """Checks the README toolchain versions and that the repo root holds README.md and the drivers
         in REQUIRED_SCRIPTS.

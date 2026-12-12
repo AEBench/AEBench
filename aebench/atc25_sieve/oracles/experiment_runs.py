@@ -2,9 +2,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles.reporting import BaseCheck
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
         return (
             # Copies result.txt out of the failslow1 container with docker cp and searches it for

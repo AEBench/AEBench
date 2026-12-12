@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.reporting import BaseCheck
 
@@ -28,7 +28,7 @@ _BUILD_ARTIFACTS = (
 )
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	def _verify_requirements(self, repo_root: Path) -> list[BaseCheck]:
 		"""Returns the checks that inspect an existing build.
 

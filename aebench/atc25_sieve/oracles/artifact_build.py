@@ -2,9 +2,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles.reporting import BaseCheck
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
     def requirements(self) -> Sequence[BaseCheck]:
         """Returns the checks on the Docker image, network and container files the Sieve build creates.
         """

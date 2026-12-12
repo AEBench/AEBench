@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.reporting import BaseCheck, CheckResult
 
@@ -57,7 +57,7 @@ def _make_jobs() -> int:
     return max(1, min(cpu_count, MAKE_JOBS_CAP))
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
     @staticmethod
     def _build_mode() -> str:
         raw = os.environ.get(BUILD_MODE_ENV, "verify").strip().lower()

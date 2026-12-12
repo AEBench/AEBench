@@ -5,7 +5,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase  # type: ignore[import-untyped]
+from evaluator.oracles import TaskOracleBenchmarkPrepBase  # type: ignore[import-untyped]
 from evaluator.oracles.checks import BaseCheck  # type: ignore[import-untyped]
 from evaluator.oracles.oracle_checks_runtime import (
     RuntimeCheckExecutor,
@@ -97,7 +97,7 @@ class DatasetManifestCheck(BaseCheck):  # type: ignore[misc]
         return CheckResult.failure("\n".join(lines))
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):  # type: ignore[misc]
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):  # type: ignore[misc]
     def requirements(self) -> Sequence[BaseCheck]:
         return (
             DatasetManifestCheck(

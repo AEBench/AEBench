@@ -66,7 +66,7 @@ def oracle_experiment_runs(context: OracleInput) -> Sequence[Checkable]:
 	"""
 	anvil_root = context.workspace_dir
 	results_path = anvil_root / "results" / "table3.md"
-	reference_path = context.case_dir / "refs" / "anvil-table-3.ref.json"
+	reference_path = context.task_dir / "refs" / "anvil-table-3.ref.json"
 	cache: dict[str, tuple[dict[str, tuple[float, float]], dict[str, tuple[float, float]]]] = {}
 
 	def _load_data(

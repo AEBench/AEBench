@@ -14,16 +14,16 @@ import pytest
 from config import AppState, resolve_settings
 from models import (
 	AgentResult,
-	CaseStatus,
 	FileEventsInfo,
 	OracleResult,
 	OracleStatus,
 	RunOptions,
 	RuntimeInfo,
 	RuntimeMode,
+	TaskStatus,
 )
 from project_config import load_project_config
-from runtime.task_runner import run_case
+from runtime.task_runner import run_task
 
 _FIXTURE = Path(__file__).parent / "mock-task" / "fixture"
 
@@ -36,9 +36,9 @@ def _mock_agent_key(monkeypatch: pytest.MonkeyPatch) -> None:
 def _docker_context(tmp_path: Path) -> tuple[AppState, Path]:
 	project = tmp_path / "project"
 	shutil.copytree(_FIXTURE, project)
-	case_toml = project / "bundles" / "mock_apt_task" / "task.toml"
-	case_toml.write_text(
-		case_toml.read_text(encoding="utf-8").replace(
+	task_toml = project / "bundles" / "mock_apt_task" / "task.toml"
+	task_toml.write_text(
+		task_toml.read_text(encoding="utf-8").replace(
 			'mode = "local"\ntimeout_ms',
 			'mode = "docker"\nimage = "aebench-agent:latest"\ntimeout_ms',
 		),
@@ -131,7 +131,7 @@ class _Fakes:
 				return FileEventsInfo(status="recorded", raw_path=str(self.raw_path), events=5)
 
 		class StubOracleRunner:
-			def execute(self, _case_root: Path, **_kwargs: Any) -> OracleResult:
+			def execute(self, _task_root: Path, **_kwargs: Any) -> OracleResult:
 				events.append("oracle")
 				return OracleResult(status=OracleStatus.SUCCESS, score=4)
 
@@ -167,10 +167,10 @@ class _Fakes:
 
 
 def _run(tmp_path: Path, **options: Any) -> Any:
-	context, case_dir = _docker_context(tmp_path)
-	return run_case(
+	context, task_dir = _docker_context(tmp_path)
+	return run_task(
 		context,
-		case_dir,
+		task_dir,
 		options=RunOptions(
 			agent_type="mock_agent", model_name="gpt-test", monitor_commands=True, **options
 		),
@@ -185,7 +185,7 @@ def test_a_monitored_run_records_file_events_by_default(
 
 	result = _run(tmp_path)
 
-	assert result.status == CaseStatus.SUCCESS
+	assert result.status == TaskStatus.SUCCESS
 	# Started on the agent's container once it exists, before the probe shell runs.
 	assert fakes.before("container-start", "recorder-start:c0ffee")
 	assert fakes.before("recorder-start:c0ffee", "cush-probe")
@@ -215,7 +215,7 @@ def test_a_recorder_that_cannot_start_leaves_the_run_unharmed(
 
 	result = _run(tmp_path)
 
-	assert result.status == CaseStatus.SUCCESS
+	assert result.status == TaskStatus.SUCCESS
 	assert result.runtime_result.error is None
 	info = result.runtime_result.command_monitor.file_events
 	assert info is not None and info.status == "unavailable"
@@ -238,7 +238,7 @@ def test_the_recorder_is_stopped_when_setup_fails(
 
 	result = _run(tmp_path)
 
-	assert result.status == CaseStatus.ERROR
+	assert result.status == TaskStatus.ERROR
 	assert "agent" not in fakes.events
 	assert fakes.before("recorder-stop", "recorder-summary")
 
@@ -263,7 +263,7 @@ def test_file_events_off_never_starts_the_recorder(
 
 	result = _run(tmp_path, file_events="off")
 
-	assert result.status == CaseStatus.SUCCESS
+	assert result.status == TaskStatus.SUCCESS
 	assert fakes.recorders == []
 	info = result.runtime_result.command_monitor.file_events
 	assert info is not None and info.status == "disabled"

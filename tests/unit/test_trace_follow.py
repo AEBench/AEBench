@@ -251,8 +251,8 @@ def _follow_latest_in_thread(
 	return thread, stopper
 
 
-def _start_run(runs_dir: Path, case: str, run_id: str, text: str) -> Path:
-	run_dir = runs_dir / case / run_id
+def _start_run(runs_dir: Path, task: str, run_id: str, text: str) -> Path:
+	run_dir = runs_dir / task / run_id
 	run_dir.mkdir(parents=True)
 	(run_dir / "runner_output.log").write_text(f"[2026-11-24T10:00:00Z] {text}\n", encoding="utf-8")
 	return run_dir
@@ -335,4 +335,4 @@ def test_trace_follow_without_a_run_dir_follows_the_workspace_runs(
 	assert cli_main(["trace", "follow"]) == 0
 
 	state = load_project_config(Path.cwd())
-	assert followed == [state.config.resolve_case_runs_dir(state.root)]
+	assert followed == [state.config.resolve_task_runs_dir(state.root)]
