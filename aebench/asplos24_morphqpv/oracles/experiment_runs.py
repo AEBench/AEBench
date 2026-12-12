@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.checks import (
     ElementwiseSimilarityThresholdCheck,
     ListSimilarityCheck,
@@ -174,7 +174,7 @@ class CorrelationCheck(BaseCheck):
         ).check(executor)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
         """Returns the checks on the plots and result CSVs the example scripts write under examples/.
 

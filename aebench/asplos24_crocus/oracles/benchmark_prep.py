@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase, PathKind
+from evaluator.oracles import TaskOracleBenchmarkPrepBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import CASE_STUDY_ISLE_FILES, EXPERIMENT_SCRIPTS
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	"""Verify that the experiment inputs, the case-study ISLE files and the scripts, are present."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

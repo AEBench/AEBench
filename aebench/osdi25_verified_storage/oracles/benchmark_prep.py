@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from evaluator.oracles.reporting import BaseCheck
-from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
+from evaluator.oracles.bases import TaskOracleBenchmarkPrepBase
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[BaseCheck]:
         """Returns the checks that run the CapybaraKV and CapybaraNS verification and the Table 2 line
         counts.

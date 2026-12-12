@@ -62,14 +62,14 @@ OraclePath = HostPath | RuntimePath
 
 _PATH_MOUNT_ORDER = (
 	("workspace_dir", "/workspace"),
-	("case_dir", "/task"),
+	("task_dir", "/task"),
 	("refs_dir", "/refs"),
 	("artifact_dir", "/artifact"),
 	("output_dir", "/output"),
 )
 
 # The task's oracles and reference results. Checks only read them.
-_READ_ONLY_MOUNTS = frozenset({"case_dir", "refs_dir"})
+_READ_ONLY_MOUNTS = frozenset({"task_dir", "refs_dir"})
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -292,11 +292,11 @@ def build_path_mounts(
 	"""Builds the host to runtime path mappings for an oracle run."""
 
 	raw_mounts: list[tuple[pathlib.Path, pathlib.PurePosixPath, bool]] = []
-	refs_dir = context.case_dir / "refs"
+	refs_dir = context.task_dir / "refs"
 
 	values: dict[str, pathlib.Path] = {
 		"workspace_dir": context.workspace_dir,
-		"case_dir": context.case_dir,
+		"task_dir": context.task_dir,
 		"refs_dir": refs_dir,
 		"artifact_dir": context.artifact_dir,
 		"output_dir": context.output_dir,

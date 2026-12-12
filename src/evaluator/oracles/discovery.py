@@ -14,10 +14,10 @@ from typing import Iterator
 from constants import ORACLE_DIRNAME
 
 from .bases import (
-	CaseOracleArtifactBuildBase,
-	CaseOracleBenchmarkPrepBase,
-	CaseOracleEnvSetupBase,
-	CaseOracleExperimentRunsBase,
+	TaskOracleArtifactBuildBase,
+	TaskOracleBenchmarkPrepBase,
+	TaskOracleEnvSetupBase,
+	TaskOracleExperimentRunsBase,
 	_OraclePhaseBase,
 )
 
@@ -41,10 +41,10 @@ _PHASE_PRIORITIES: dict[PhaseKey, int] = {
 
 # Each oracle class is classified by its framework base class.
 _ORACLE_BASES: tuple[tuple[type[_OraclePhaseBase], PhaseKey], ...] = (
-	(CaseOracleEnvSetupBase, ENV_SETUP),
-	(CaseOracleArtifactBuildBase, ARTIFACT_BUILD),
-	(CaseOracleBenchmarkPrepBase, BENCHMARK_PREP),
-	(CaseOracleExperimentRunsBase, EXPERIMENT_RUNS),
+	(TaskOracleEnvSetupBase, ENV_SETUP),
+	(TaskOracleArtifactBuildBase, ARTIFACT_BUILD),
+	(TaskOracleBenchmarkPrepBase, BENCHMARK_PREP),
+	(TaskOracleExperimentRunsBase, EXPERIMENT_RUNS),
 )
 
 
@@ -73,12 +73,12 @@ _IMPORT_LOCK = threading.Lock()
 
 
 def discover_oracle_classes(
-	case_dir: Path,
+	task_dir: Path,
 ) -> list[DiscoveredOracleClass]:
 	"""Finds and validates all oracle phases of a task.
 
 	Args:
-		case_dir: Root directory of the task.
+		task_dir: Root directory of the task.
 
 	Returns:
 		The concrete phase classes in run order.
@@ -86,15 +86,15 @@ def discover_oracle_classes(
 	Raises:
 		OracleLoadError: If the oracle package is missing, invalid, or incomplete.
 	"""
-	case_root = case_dir.resolve()
-	oracle_root = oracle_root_for(case_root)
+	task_root = task_dir.resolve()
+	oracle_root = oracle_root_for(task_root)
 
-	with oracle_import_scope(case_root, oracle_root.name):
-		return discover_oracle_classes_in_scope(case_root, oracle_root)
+	with oracle_import_scope(task_root, oracle_root.name):
+		return discover_oracle_classes_in_scope(task_root, oracle_root)
 
 
 def discover_oracle_classes_in_scope(
-	case_root: Path,
+	task_root: Path,
 	oracle_root: Path,
 ) -> list[DiscoveredOracleClass]:
 	"""Imports and classifies oracle modules while the import scope is active.
@@ -102,7 +102,7 @@ def discover_oracle_classes_in_scope(
 	Each standard phase needs exactly one concrete class.
 
 	Args:
-		case_root: Task directory currently on sys.path.
+		task_root: Task directory currently on sys.path.
 		oracle_root: Directory holding the oracle package.
 
 	Returns:
@@ -111,7 +111,7 @@ def discover_oracle_classes_in_scope(
 	Raises:
 		OracleLoadError: If a module cannot be imported, or a phase is missing or defined twice.
 	"""
-	module_names = sorted(_oracle_module_names(case_root, oracle_root))
+	module_names = sorted(_oracle_module_names(task_root, oracle_root))
 	if not module_names:
 		raise OracleLoadError(f"no Python modules found under {oracle_root}")
 
@@ -164,11 +164,11 @@ def discover_oracle_classes_in_scope(
 	)
 
 
-def oracle_root_for(case_dir: Path) -> Path:
+def oracle_root_for(task_dir: Path) -> Path:
 	"""Returns the oracle package directory a task must have.
 
 	Args:
-		case_dir: Root directory of the task.
+		task_dir: Root directory of the task.
 
 	Returns:
 		The resolved oracle directory.
@@ -176,12 +176,12 @@ def oracle_root_for(case_dir: Path) -> Path:
 	Raises:
 		OracleLoadError: If the task has no oracle directory.
 	"""
-	candidate = (case_dir.resolve() / ORACLE_DIRNAME).resolve(strict=False)
+	candidate = (task_dir.resolve() / ORACLE_DIRNAME).resolve(strict=False)
 	if candidate.is_dir():
 		return candidate
 
 	raise OracleLoadError(
-		f"oracle directory is missing under {case_dir} (expected {ORACLE_DIRNAME}/)"
+		f"oracle directory is missing under {task_dir} (expected {ORACLE_DIRNAME}/)"
 	)
 
 
@@ -194,7 +194,7 @@ def _match_phase_base(cls: type) -> PhaseKey | None:
 
 
 def _oracle_module_names(
-	case_dir: Path,
+	task_dir: Path,
 	oracle_root: Path,
 ) -> list[str]:
 	"""Returns importable module names under an oracle package."""
@@ -207,7 +207,7 @@ def _oracle_module_names(
 		if any(part.startswith(".") for part in path.relative_to(oracle_root).parts):
 			continue
 
-		relative = path.relative_to(case_dir)
+		relative = path.relative_to(task_dir)
 		if path.name == "__init__.py":
 			module_path = relative.parent
 		else:
@@ -222,7 +222,7 @@ def _oracle_module_names(
 
 @contextmanager
 def oracle_import_scope(
-	case_dir: Path,
+	task_dir: Path,
 	package_name: str,
 ) -> Iterator[None]:
 	"""Isolates imports for one task's oracle package while it loads.
@@ -232,7 +232,7 @@ def oracle_import_scope(
 	another task's oracle classes.
 
 	Args:
-		case_dir: Directory put first on the import search path for the duration.
+		task_dir: Directory put first on the import search path for the duration.
 		package_name: Top-level oracle package name.
 
 	Yields:
@@ -250,8 +250,8 @@ def oracle_import_scope(
 		for name in module_names:
 			del sys.modules[name]
 
-		case_path = str(case_dir)
-		sys.path.insert(0, case_path)
+		task_path = str(task_dir)
+		sys.path.insert(0, task_path)
 
 		try:
 			yield
@@ -264,7 +264,7 @@ def oracle_import_scope(
 			sys.modules.update(saved)
 
 			try:
-				sys.path.remove(case_path)
+				sys.path.remove(task_path)
 			except ValueError:
 				# The path is already gone if something else changed sys.path.
 				pass

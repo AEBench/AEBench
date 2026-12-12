@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase, PathKind
+from evaluator.oracles import TaskOracleBenchmarkPrepBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import (
@@ -12,7 +12,7 @@ from .consts import (
 )
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	"""Verify that the experiment inputs are staged.
 
 	These are the committed carbon-intensity trace and the GCP latency matrix in shared_data, plus

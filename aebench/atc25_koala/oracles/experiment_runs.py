@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleExperimentRunsBase, PathKind
+from evaluator.oracles import TaskOracleExperimentRunsBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .checks import KoalaCorrectnessCheck, KoalaPassLogCheck
@@ -17,7 +17,7 @@ from .consts import (
 )
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	"""Validate the Koala outputs the agent saved under script-results/.
 
 	For each of the 11 benchmarks, run with --min, the harness reported <bench> [pass] and never

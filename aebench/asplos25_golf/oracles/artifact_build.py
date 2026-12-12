@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleArtifactBuildBase, PathKind
+from evaluator.oracles import TaskOracleArtifactBuildBase, PathKind
 
 from .consts import BASELINE_BINARY_PATH, GOLF_BINARY_PATH, TESTER_BINARY_PATH
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	def requirements(self) -> Sequence:
 		return (
 			self.path_check(

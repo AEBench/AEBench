@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from constants import CASE_MANIFEST_FILENAME, ORACLE_DIRNAME, REFS_DIRNAME
+from constants import ORACLE_DIRNAME, REFS_DIRNAME, TASK_MANIFEST_FILENAME
 from evaluator import artifact_dir_for, local_artifact_error
-from evaluator.loader import CaseBundleError, load_case_spec
+from evaluator.loader import TaskBundleError, load_task_spec
 from evaluator.oracles.discovery import OracleLoadError, discover_oracle_classes
 
 
@@ -28,15 +28,15 @@ class ValidationResult:
 		return not any(issue.severity == "error" for issue in self.issues)
 
 
-def validate_case_bundle(case_dir: Path) -> ValidationResult:
+def validate_task_bundle(task_dir: Path) -> ValidationResult:
 	"""Checks a task directory and returns every problem it finds.
 
 	The task needs task.toml, refs/ and oracles/. task.toml must load, a task that runs from its
 	local artifact needs a non-empty artifact/ directory, and the oracle classes must load. Each
 	check runs after a failed one, so the result lists all the problems.
 	"""
-	root = case_dir.resolve()
-	manifest_path = root / CASE_MANIFEST_FILENAME
+	root = task_dir.resolve()
+	manifest_path = root / TASK_MANIFEST_FILENAME
 	refs_dir = root / REFS_DIRNAME
 	oracle_dir = root / ORACLE_DIRNAME
 	issues: list[ValidationIssue] = []
@@ -47,8 +47,8 @@ def validate_case_bundle(case_dir: Path) -> ValidationResult:
 
 	if manifest_path.is_file():
 		try:
-			case = load_case_spec(root)
-		except CaseBundleError as exc:
+			task = load_task_spec(root)
+		except TaskBundleError as exc:
 			issues.append(
 				ValidationIssue(
 					code="invalid_task_spec",
@@ -57,7 +57,7 @@ def validate_case_bundle(case_dir: Path) -> ValidationResult:
 				)
 			)
 		else:
-			error = local_artifact_error(root, case.upstream)
+			error = local_artifact_error(root, task.upstream)
 			if error is not None:
 				issues.append(
 					ValidationIssue(

@@ -7,11 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
-from constants import CASE_MANIFEST_FILENAME
+from constants import TASK_MANIFEST_FILENAME
 from models import UpstreamConfig, UpstreamSourceType
 from project_config import (
 	BundleRegistry,
-	BundleRegistryCase,
+	BundleRegistryTask,
 	ProjectState,
 	default_user_config_path,
 	load_bundle_registry_file,
@@ -41,10 +41,10 @@ def initialize_workspace(workspace: Path) -> WorkspaceInitResult:
 		_write_registry(registry_path, _empty_registry())
 		created.append(registry_path)
 
-	cases_dir = root / "aebench"
-	if not cases_dir.exists():
-		cases_dir.mkdir(parents=True, exist_ok=True)
-		created.append(cases_dir)
+	tasks_dir = root / "aebench"
+	if not tasks_dir.exists():
+		tasks_dir.mkdir(parents=True, exist_ok=True)
+		created.append(tasks_dir)
 
 	return WorkspaceInitResult(created=tuple(created))
 
@@ -57,9 +57,9 @@ def initialize_user_config() -> Path:
 	return path
 
 
-def register_case(
-	case_id: str,
-	case_dir: Path,
+def register_task(
+	task_id: str,
+	task_dir: Path,
 	*,
 	project_state: ProjectState,
 ) -> None:
@@ -68,17 +68,17 @@ def register_case(
 		load_bundle_registry_file(registry_path) if registry_path.exists() else _empty_registry()
 	)
 
-	registry.tasks[case_id] = BundleRegistryCase(
-		path=_relative_to_project_root(case_dir, project_state.root)
+	registry.tasks[task_id] = BundleRegistryTask(
+		path=_relative_to_project_root(task_dir, project_state.root)
 	)
 	_write_registry(registry_path, registry)
 
 
-class CaseResolutionError(ValueError):
+class TaskResolutionError(ValueError):
 	"""A task reference names no existing task bundle."""
 
 
-def resolve_case_ref(case_ref: str, *, project_state: ProjectState) -> Path:
+def resolve_task_ref(task_ref: str, *, project_state: ProjectState) -> Path:
 	"""Resolves a user's task reference to an existing task directory.
 
 	A registered id resolves to its path in tasks.json. Otherwise it tries, in order, a path
@@ -86,40 +86,40 @@ def resolve_case_ref(case_ref: str, *, project_state: ProjectState) -> Path:
 	an unregistered id under the bundles directory.
 
 	Raises:
-		CaseResolutionError: If no candidate holds a task.toml, or a registered id also names a
+		TaskResolutionError: If no candidate holds a task.toml, or a registered id also names a
 			different task directory as a path.
 	"""
 	root = project_state.root
-	as_paths = [Path(case_ref).expanduser(), root / case_ref]
-	entry = project_state.registry.tasks.get(case_ref)
+	as_paths = [Path(task_ref).expanduser(), root / task_ref]
+	entry = project_state.registry.tasks.get(task_ref)
 	if entry is not None:
 		registered = entry.resolve(root)
-		if not (registered / CASE_MANIFEST_FILENAME).is_file():
-			raise CaseResolutionError(
-				f"cannot resolve task reference: {case_ref} "
-				f"(registered at {entry.path}, which has no {CASE_MANIFEST_FILENAME})"
+		if not (registered / TASK_MANIFEST_FILENAME).is_file():
+			raise TaskResolutionError(
+				f"cannot resolve task reference: {task_ref} "
+				f"(registered at {entry.path}, which has no {TASK_MANIFEST_FILENAME})"
 			)
 		for path in as_paths:
-			if (path / CASE_MANIFEST_FILENAME).is_file() and path.resolve() != registered.resolve():
-				raise CaseResolutionError(
-					f"ambiguous task reference: {case_ref} is registered at {entry.path} "
+			if (path / TASK_MANIFEST_FILENAME).is_file() and path.resolve() != registered.resolve():
+				raise TaskResolutionError(
+					f"ambiguous task reference: {task_ref} is registered at {entry.path} "
 					f"and is also the task directory {path.resolve()}; pass {entry.path} "
-					f"for the registered task or ./{case_ref} for the directory"
+					f"for the registered task or ./{task_ref} for the directory"
 				)
 		return registered.resolve()
-	for candidate in [*as_paths, project_state.config.resolve_bundles_dir(root) / case_ref]:
-		if (candidate / CASE_MANIFEST_FILENAME).is_file():
+	for candidate in [*as_paths, project_state.config.resolve_bundles_dir(root) / task_ref]:
+		if (candidate / TASK_MANIFEST_FILENAME).is_file():
 			return candidate.resolve()
-	raise CaseResolutionError(f"cannot resolve task reference: {case_ref}")
+	raise TaskResolutionError(f"cannot resolve task reference: {task_ref}")
 
 
-def new_case_dir(
-	case_id: str, *, project_state: ProjectState, target_dir: Path | None = None
+def new_task_dir(
+	task_id: str, *, project_state: ProjectState, target_dir: Path | None = None
 ) -> Path:
 	"""Returns where cupola task init creates a task, target_dir if given, else the bundles directory."""
 	if target_dir is not None:
 		return target_dir.expanduser().resolve()
-	return project_state.config.resolve_bundles_dir(project_state.root) / case_id
+	return project_state.config.resolve_bundles_dir(project_state.root) / task_id
 
 
 def infer_upstream_config(source: str, ref: str | None = None) -> UpstreamConfig:
@@ -180,12 +180,12 @@ def _write_registry(path: Path, registry: BundleRegistry) -> None:
 
 
 __all__ = [
-	"CaseResolutionError",
+	"TaskResolutionError",
 	"WorkspaceInitResult",
 	"infer_upstream_config",
 	"initialize_user_config",
 	"initialize_workspace",
-	"new_case_dir",
-	"register_case",
-	"resolve_case_ref",
+	"new_task_dir",
+	"register_task",
+	"resolve_task_ref",
 ]

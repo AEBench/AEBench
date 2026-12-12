@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.checks import (
     ListSimilarityCheck,
     PathKind,
@@ -325,7 +325,7 @@ class AccuracyMetricSimilarityCheck(BaseCheck):
         ).check()
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
         repo_root = find_repo_root(self.workspace_path())
         reference_path = self.ref_path(RESULTS_REF)

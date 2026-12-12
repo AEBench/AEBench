@@ -48,7 +48,7 @@ class RuntimeMode(str, Enum):
 	INHERIT = "inherit"
 
 
-class TaskStatus(str, Enum):
+class RunStatus(str, Enum):
 	SUCCESS = "success"
 	ERROR = "error"
 	INTERRUPTED = "interrupted"
@@ -197,11 +197,15 @@ class HardwareRequirements(_Model):
 class ArtifactRequirementsConfig(_Model):
 	docker: bool = False
 	compose: bool = False
+	# The host's Docker daemon instead of one of the run's own. Only for tasks an
+	# inner daemon cannot serve (kind needs privileged containers; wali measures
+	# Docker itself); the agent can then read the whole host.
+	host_docker: bool = False
 	hardware: HardwareRequirements | None = None
 
 	@model_validator(mode="after")
 	def _normalize(self) -> "ArtifactRequirementsConfig":
-		if self.compose:
+		if self.compose or self.host_docker:
 			self.docker = True
 		return self
 
@@ -392,7 +396,7 @@ class CommandMonitorInfo(_Model):
 
 class RunResult(_Model):
 	id: str
-	status: TaskStatus
+	status: RunStatus
 	started_at: datetime
 	finished_at: datetime
 	prepare_duration_ms: int = 0
@@ -474,7 +478,7 @@ class OracleFailureMode(str, Enum):
 	CONTINUE = "continue"
 
 
-class CaseStatus(str, Enum):
+class TaskStatus(str, Enum):
 	SUCCESS = "success"
 	ERROR = "error"
 	INTERRUPTED = "interrupted"
@@ -660,7 +664,7 @@ class TaskManifest(_Model):
 	paper: PaperConfig
 
 	@model_validator(mode="after")
-	def _validate_case(self) -> "TaskManifest":
+	def _validate_task(self) -> "TaskManifest":
 		self.id = self.id.strip()
 		if not self.id:
 			raise ValueError("task id must not be empty")
@@ -677,7 +681,7 @@ class OracleInput(BaseModel):
 		arbitrary_types_allowed=True,
 	)
 
-	case_dir: Path
+	task_dir: Path
 	artifact_dir: Path
 	workspace_dir: Path
 	output_dir: Path
@@ -707,10 +711,10 @@ class OracleResult(_Model):
 	error: str | None = None
 
 
-class CaseRunResult(BaseModel):
+class TaskRunResult(BaseModel):
 	model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
-	status: CaseStatus
+	status: TaskStatus
 	finished_at: datetime
 	case_dir: str
 	artifact_dir: str

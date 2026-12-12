@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleBenchmarkPrepBase, PathKind
+from evaluator.oracles import TaskOracleBenchmarkPrepBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import PROTOCOLS
@@ -32,7 +32,7 @@ def _safe_name_part(value: str) -> str:
 	return value.replace("/", "_").replace("-", "_").replace(".", "_")
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	"""Check that Kondo's protocol inputs and evaluation drivers are staged."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

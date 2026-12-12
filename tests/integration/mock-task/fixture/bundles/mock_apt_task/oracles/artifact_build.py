@@ -2,10 +2,10 @@
 
 from typing import Sequence
 
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 from evaluator.oracles.reporting import BaseCheck
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return []

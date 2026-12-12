@@ -5,7 +5,7 @@ import io
 from collections.abc import Sequence
 from pathlib import Path
 
-from evaluator.oracles import CaseOracleExperimentRunsBase, PathCheck, PathKind, reporting
+from evaluator.oracles import TaskOracleExperimentRunsBase, PathCheck, PathKind, reporting
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor, RuntimePath
 from evaluator.oracles.reporting import BaseCheck
 from models import OracleInput
@@ -119,7 +119,7 @@ def oracle_experiment_runs(
 	runs the same test on cassandra and elasticsearch and is optional. If no results directory is
 	found, the only check is one that fails and lists the paths searched.
 	"""
-	truth_path = context.case_dir / "refs" / "bugs_ground_truth.csv"
+	truth_path = context.task_dir / "refs" / "bugs_ground_truth.csv"
 	results_root, searched = find_eval_dir(executor, context.workspace_dir, "results")
 	if results_root is None:
 		return (missing_dir_check("results_root_exists", searched),)
@@ -195,6 +195,6 @@ def oracle_experiment_runs(
 	)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return oracle_experiment_runs(self.context, self.executor)

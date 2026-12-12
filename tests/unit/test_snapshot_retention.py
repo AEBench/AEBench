@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluator.loader import load_case_spec
+from evaluator.loader import load_task_spec
 from models import RunConfig, RuntimeConfig, RuntimeInfo, RuntimeMode
 from runtime.backend import DockerRuntime
 from runtime.reporting import snapshot_status
@@ -64,18 +64,18 @@ def test_docker_runtime_keeps_snapshot_and_allows_an_hour_by_default() -> None:
 
 
 def test_task_toml_overrides_snapshot_settings(tmp_path: Path) -> None:
-	case_dir = tmp_path / "test_task"
-	(case_dir / "refs").mkdir(parents=True)
-	(case_dir / "artifact").mkdir()
-	(case_dir / "artifact" / "README.md").write_text("# test artifact\n", encoding="utf-8")
-	(case_dir / "oracles").mkdir()
-	(case_dir / "oracles" / "env_setup.py").write_text(
-		"from evaluator.oracles.bases import CaseOracleEnvSetupBase\n"
-		"class OracleEnvSetup(CaseOracleEnvSetupBase):\n"
+	task_dir = tmp_path / "test_task"
+	(task_dir / "refs").mkdir(parents=True)
+	(task_dir / "artifact").mkdir()
+	(task_dir / "artifact" / "README.md").write_text("# test artifact\n", encoding="utf-8")
+	(task_dir / "oracles").mkdir()
+	(task_dir / "oracles" / "env_setup.py").write_text(
+		"from evaluator.oracles.bases import TaskOracleEnvSetupBase\n"
+		"class OracleEnvSetup(TaskOracleEnvSetupBase):\n"
 		"	def requirements(self): return []\n",
 		encoding="utf-8",
 	)
-	(case_dir / "task.toml").write_text(
+	(task_dir / "task.toml").write_text(
 		textwrap.dedent(
 			"""\
 			id = "test_task"
@@ -99,7 +99,7 @@ def test_task_toml_overrides_snapshot_settings(tmp_path: Path) -> None:
 		encoding="utf-8",
 	)
 
-	runtime = load_case_spec(case_dir).run.runtime
+	runtime = load_task_spec(task_dir).run.runtime
 
 	assert runtime.keep_committed_snapshot is False
 	assert runtime.snapshot_timeout_seconds == 120.0

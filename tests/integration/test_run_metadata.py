@@ -12,7 +12,7 @@ import pytest
 from config import AppState, resolve_settings
 from models import AgentResult, RunOptions
 from project_config import load_project_config
-from runtime.task_runner import run_case
+from runtime.task_runner import run_task
 
 _FIXTURE = Path(__file__).parent / "mock-task" / "fixture"
 
@@ -35,7 +35,7 @@ def test_run_metadata_is_written_before_the_agent_starts(
 		return AgentResult(model=model, exit_code=0)
 
 	monkeypatch.setattr("runtime.task_runner.run_agent", fake_agent)
-	run_case(
+	run_task(
 		context,
 		project / "bundles" / "mock_apt_task",
 		options=RunOptions(agent_type="mock_agent", model_name="gpt-test", allow_unsafe_local=True),

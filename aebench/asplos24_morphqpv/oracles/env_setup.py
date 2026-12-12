@@ -3,12 +3,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles import (
-    CaseOracleEnvSetupBase,
+    TaskOracleEnvSetupBase,
     PathKind,
 )
 from evaluator.oracles.reporting import BaseCheck
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
     """Verify that Conda is on the host and the repository root exists."""
 
     def requirements(self) -> Sequence[BaseCheck]:

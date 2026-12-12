@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles import (
-	CaseOracleEnvSetupBase,
+	TaskOracleEnvSetupBase,
 	PathKind,
 )
 from evaluator.oracles.reporting import BaseCheck
@@ -11,7 +11,7 @@ from evaluator.oracles.reporting import BaseCheck
 from .consts import DOCKER_MIN_VERSION, DOCKERFILE_PATH, README_PATH
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 
 		return (

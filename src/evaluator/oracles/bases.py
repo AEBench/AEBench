@@ -131,7 +131,7 @@ class _OraclePhaseBase(abc.ABC):
 		)
 
 
-class _CaseOracleBase(_OraclePhaseBase):
+class _TaskOracleBase(_OraclePhaseBase):
 	"""Provides normalized task paths and target-aware check helpers."""
 
 	def __init__(
@@ -157,11 +157,11 @@ class _CaseOracleBase(_OraclePhaseBase):
 
 		# Normalize host paths once. strict=False allows paths for outputs and build products that
 		# do not exist yet.
-		self._case_dir = Path(context.case_dir).expanduser().resolve(strict=False)
+		self._task_dir = Path(context.task_dir).expanduser().resolve(strict=False)
 		self._artifact_dir = Path(context.artifact_dir).expanduser().resolve(strict=False)
 		self._workspace_dir = Path(context.workspace_dir).expanduser().resolve(strict=False)
 		self._output_dir = Path(context.output_dir).expanduser().resolve(strict=False)
-		self._refs_dir = (self._case_dir / REFS_DIRNAME).expanduser().resolve(strict=False)
+		self._refs_dir = (self._task_dir / REFS_DIRNAME).expanduser().resolve(strict=False)
 
 		self._runtime_registry = cast(
 			OracleRuntimeRegistry | None,
@@ -212,9 +212,9 @@ class _CaseOracleBase(_OraclePhaseBase):
 			fn=lambda _phase_executor: check.check(self.executor_for(target)),
 		)
 
-	def case_path(self, *parts: str | Path) -> Path:
+	def task_path(self, *parts: str | Path) -> Path:
 		"""Returns a host path relative to the task directory."""
-		return self._case_dir.joinpath(*parts) if parts else self._case_dir
+		return self._task_dir.joinpath(*parts) if parts else self._task_dir
 
 	def artifact_path(self, *parts: str | Path) -> Path:
 		"""Returns a host path relative to the artifact directory."""
@@ -439,25 +439,25 @@ class _CaseOracleBase(_OraclePhaseBase):
 		)
 
 
-class CaseOracleEnvSetupBase(_CaseOracleBase):
+class TaskOracleEnvSetupBase(_TaskOracleBase):
 	"""Base class for environment setup oracles."""
 
 	phase_label = OraclePhaseName.ENV_SETUP
 
 
-class CaseOracleArtifactBuildBase(_CaseOracleBase):
+class TaskOracleArtifactBuildBase(_TaskOracleBase):
 	"""Base class for artifact build oracles."""
 
 	phase_label = OraclePhaseName.ARTIFACT_BUILD
 
 
-class CaseOracleBenchmarkPrepBase(_CaseOracleBase):
+class TaskOracleBenchmarkPrepBase(_TaskOracleBase):
 	"""Base class for benchmark preparation oracles."""
 
 	phase_label = OraclePhaseName.BENCHMARK_PREP
 
 
-class CaseOracleExperimentRunsBase(_CaseOracleBase):
+class TaskOracleExperimentRunsBase(_TaskOracleBase):
 	"""Base class for experiment execution and result validation oracles."""
 
 	phase_label = OraclePhaseName.EXPERIMENT_RUNS

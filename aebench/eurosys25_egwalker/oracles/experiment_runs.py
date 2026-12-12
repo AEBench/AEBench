@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles import CaseOracleExperimentRunsBase  # type: ignore[import-untyped]
+from evaluator.oracles import TaskOracleExperimentRunsBase  # type: ignore[import-untyped]
 from evaluator.oracles.checks import (  # type: ignore[import-untyped]
     BaseCheck,
     ListSimilarityCheck,
@@ -107,7 +107,7 @@ class TimingsJSONSimilarityCheck(BaseCheck):  # type: ignore[misc]
         ).check(executor)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):  # type: ignore[misc]
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):  # type: ignore[misc]
     def requirements(self) -> Sequence[BaseCheck]:
         reference_path = self.ref_path("timings.ref.json")
         results_path = self.workspace_path("results", "timings.json")

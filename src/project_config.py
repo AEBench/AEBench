@@ -22,7 +22,7 @@ class _Model(BaseModel):
 
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
-_DEFAULT_CASE_RUNS_DIR = "~/.cache/cupola/task-runs"
+_DEFAULT_TASK_RUNS_DIR = "~/.cache/cupola/task-runs"
 _DEFAULT_USER_CONFIG_PATH = "~/.config/cupola/config.toml"
 _REGISTRY_FILENAME = "tasks.json"
 
@@ -97,11 +97,11 @@ class RepoLaunchOverrideConfig(_Model):
 	source: str | None = None
 
 
-class BundleRegistryCase(_Model):
+class BundleRegistryTask(_Model):
 	path: str
 
 	@model_validator(mode="after")
-	def _validate_path(self) -> "BundleRegistryCase":
+	def _validate_path(self) -> "BundleRegistryTask":
 		_require_relative(self.path, "registry task path")
 		return self
 
@@ -115,7 +115,7 @@ class BundleRegistry(BaseModel):
 	schema_version: int = 1
 	bundles_dir: str = Field(default="aebench", alias="tasks_dir", validation_alias="tasks_dir")
 	default_source: BundleSourceConfig = Field(default_factory=BundleSourceConfig)
-	tasks: dict[str, BundleRegistryCase] = Field(default_factory=dict)
+	tasks: dict[str, BundleRegistryTask] = Field(default_factory=dict)
 
 	@model_validator(mode="after")
 	def _validate_bundles_dir(self) -> "BundleRegistry":
@@ -149,7 +149,7 @@ class WorkspaceConfig(_Model):
 
 class ProjectConfig(_Model):
 	bundles_dir: str = "aebench"
-	task_runs_dir: str = _DEFAULT_CASE_RUNS_DIR
+	task_runs_dir: str = _DEFAULT_TASK_RUNS_DIR
 	default_bundle_layout: str = "structured"
 	logging: LoggingConfig = Field(default_factory=LoggingConfig)
 	cache: CacheConfig = Field(default_factory=CacheConfig)
@@ -159,7 +159,7 @@ class ProjectConfig(_Model):
 	def resolve_bundles_dir(self, root: Path) -> Path:
 		return (root / self.bundles_dir).resolve()
 
-	def resolve_case_runs_dir(self, root: Path) -> Path:
+	def resolve_task_runs_dir(self, root: Path) -> Path:
 		path = Path(self.task_runs_dir).expanduser()
 		return path.resolve() if path.is_absolute() else (root / path).resolve()
 

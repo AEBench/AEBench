@@ -4,12 +4,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles.reporting import BaseCheck
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 from evaluator.oracles.checks import PathKind
 
 # _BUILD_MODE_ENV = "AE_CAPYBARA_BUILD_MODE"
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
     def requirements(self) -> Sequence[BaseCheck]:
         """Returns the checks that the CapybaraKV baselines and CapybaraNS were built.
 

@@ -5,17 +5,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from evaluator.loader import load_case_spec
+from evaluator.loader import load_task_spec
 from evaluator.oracles.execution import run_oracle
 from models import OracleStatus
 
 _FIXTURE_DIR = Path(__file__).parent / "fixture"
-_CASE_ID = "mock_apt_task"
+_TASK_ID = "mock_apt_task"
 
 
 def test_task_run_end_to_end(tmp_path: Path) -> None:
-	bundle = _FIXTURE_DIR / "bundles" / _CASE_ID
-	spec = load_case_spec(bundle)
+	bundle = _FIXTURE_DIR / "bundles" / _TASK_ID
+	spec = load_task_spec(bundle)
 	output_dir = tmp_path / "task_output"
 	workspace_dir = bundle / "artifact"
 
@@ -23,7 +23,7 @@ def test_task_run_end_to_end(tmp_path: Path) -> None:
 		bundle,
 		runtime_result=None,
 		output_dir=output_dir,
-		case=spec,
+		task=spec,
 		workspace_dir=workspace_dir,
 	)
 

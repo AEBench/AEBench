@@ -4,7 +4,7 @@ import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 from evaluator.oracles.checks import CommandCheck
 from evaluator.oracles.oracle_checks_runtime import (
 	OraclePath,
@@ -60,7 +60,7 @@ class InvalidBuildModeCheck(BaseCheck):
 		)
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	@staticmethod
 	def _build_mode() -> str:
 		raw = os.environ.get(_BUILD_MODE_ENV, "verify").strip().lower()
