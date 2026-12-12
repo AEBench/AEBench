@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleArtifactBuildBase, PathKind
+from evaluator.oracles import TaskOracleArtifactBuildBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import (
@@ -14,7 +14,7 @@ from .consts import (
 )
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	"""Verify that the koala image the agent built has the suite's toolchain."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

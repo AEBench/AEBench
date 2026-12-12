@@ -3,11 +3,11 @@ from __future__ import annotations
 import os
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleArtifactBuildBase
+from evaluator.oracles import TaskOracleArtifactBuildBase
 from evaluator.oracles.reporting import BaseCheck
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		repo_root = self.workspace_path()
 		cpu_count = os.cpu_count() or 1

@@ -2,10 +2,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles.reporting import BaseCheck
-from evaluator.oracles.bases import CaseOracleBenchmarkPrepBase
+from evaluator.oracles.bases import TaskOracleBenchmarkPrepBase
 from evaluator.oracles.checks import PathKind
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
     def requirements(self) -> Sequence[BaseCheck]:
         return (
             # 1. Verify that the agent downloaded and extracted busybox.

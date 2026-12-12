@@ -3,11 +3,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles import reporting
-from evaluator.oracles.bases import CaseOracleEnvSetupBase
+from evaluator.oracles.bases import TaskOracleEnvSetupBase
 from evaluator.oracles.checks import PathKind
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
     def requirements(self) -> Sequence[reporting.BaseCheck]:
         """Returns minimum version checks for the build tools and libraries, and checks that the
         workspace and depsurf/btf/bpftool/src exist.

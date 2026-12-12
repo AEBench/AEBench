@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleEnvSetupBase, PathKind
+from evaluator.oracles import TaskOracleEnvSetupBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import DAFNY_DIR
@@ -13,7 +13,7 @@ _JAVA_MIN_VERSION = (17, 0, 0)
 _README_PATH = "README.md"
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	"""Confirm the documented Basilisk toolchain and source tree are present."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

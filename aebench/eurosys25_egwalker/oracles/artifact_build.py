@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles import CaseOracleArtifactBuildBase, PathKind  # type: ignore[import-untyped]
+from evaluator.oracles import TaskOracleArtifactBuildBase, PathKind  # type: ignore[import-untyped]
 from evaluator.oracles.checks import BaseCheck  # type: ignore[import-untyped]
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor
 from evaluator.oracles.reporting import CheckResult
@@ -45,7 +45,7 @@ class InvalidBuildModeCheck(BaseCheck):  # type: ignore[misc]
         )
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):  # type: ignore[misc]
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):  # type: ignore[misc]
     def requirements(self) -> Sequence[BaseCheck]:
         mode = os.environ.get(_BUILD_MODE_ENV, "verify").strip().lower() or "verify"
 

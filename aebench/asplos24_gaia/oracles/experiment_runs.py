@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleExperimentRunsBase, PathKind
+from evaluator.oracles import TaskOracleExperimentRunsBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import (
@@ -18,7 +18,7 @@ from .consts import (
 from .parsing import CarbonReductionCheck, GaiaSummaryCheck, ReservedCostReductionCheck
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	"""Validate the agent's results/simulation/pai_1k/*.csv against the committed ground truth and the
 	paper's carbon and cost trends.
 	"""

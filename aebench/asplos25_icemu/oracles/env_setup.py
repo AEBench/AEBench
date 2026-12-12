@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleEnvSetupBase, PathKind
+from evaluator.oracles import TaskOracleEnvSetupBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import ICEMU_SOURCE_PATH, LLVM_SOURCE_PATH, README_PATH, RISCV_TOOLCHAIN_PATH
 
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
 	"""Confirm the artifact checkout and its build inputs are fully staged."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

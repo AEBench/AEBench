@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 from config import AppState, old_variable_warnings, resolve_settings
-from evaluator.loader import load_case_spec
-from evaluator.registry import CaseResolutionError, new_case_dir, resolve_case_ref
+from evaluator.loader import load_task_spec
+from evaluator.registry import TaskResolutionError, new_task_dir, resolve_task_ref
 from log import configure_logging
 from models import FILE_EVENTS_MODES, OracleFailureMode, RunOptions
 from project_config import load_project_config
@@ -30,45 +30,45 @@ def _build_parser() -> argparse.ArgumentParser:
 
 	_add_unavailable(sub, "run", "Run benchmark tasks.", "benchmark runner")
 
-	case_p = sub.add_parser("task", help="Task workflows.")
-	case_sub = case_p.add_subparsers(dest="case_command")
+	task_p = sub.add_parser("task", help="Task workflows.")
+	task_sub = task_p.add_subparsers(dest="task_command")
 
-	case_run = case_sub.add_parser("run", help="Run one task.")
-	_add_run_options(case_run)
-	case_run.add_argument("task_ref", metavar="task")
-	case_run.add_argument("--save-path", default=None)
+	task_run = task_sub.add_parser("run", help="Run one task.")
+	_add_run_options(task_run)
+	task_run.add_argument("task_ref", metavar="task")
+	task_run.add_argument("--save-path", default=None)
 
-	case_monitor = case_sub.add_parser(
+	task_monitor = task_sub.add_parser(
 		"monitor", help="Run one task and record every shell command the agent runs."
 	)
-	_add_run_options(case_monitor)
-	_add_monitor_options(case_monitor)
-	case_monitor.add_argument("task_ref", metavar="task")
-	case_monitor.add_argument("--save-path", default=None)
-	case_monitor.set_defaults(monitor_commands=True)
+	_add_run_options(task_monitor)
+	_add_monitor_options(task_monitor)
+	task_monitor.add_argument("task_ref", metavar="task")
+	task_monitor.add_argument("--save-path", default=None)
+	task_monitor.set_defaults(monitor_commands=True)
 
-	case_init = case_sub.add_parser("init", help="Create a new task.")
-	case_init.add_argument("source", nargs="?", default=None)
-	case_init.add_argument("--blank", action="store_true")
-	case_init.add_argument("--id", dest="case_id", metavar="TASK_ID", default=None)
-	case_init.add_argument("--ref", default=None)
-	case_init.add_argument("--target-dir", default=None)
+	task_init = task_sub.add_parser("init", help="Create a new task.")
+	task_init.add_argument("source", nargs="?", default=None)
+	task_init.add_argument("--blank", action="store_true")
+	task_init.add_argument("--id", dest="task_id", metavar="TASK_ID", default=None)
+	task_init.add_argument("--ref", default=None)
+	task_init.add_argument("--target-dir", default=None)
 
-	case_template = case_sub.add_parser("template", help="Write starter oracle templates.")
-	case_template.add_argument("task_ref", metavar="task")
-	case_template.add_argument("--expected-output", default="results/output.txt")
+	task_template = task_sub.add_parser("template", help="Write starter oracle templates.")
+	task_template.add_argument("task_ref", metavar="task")
+	task_template.add_argument("--expected-output", default="results/output.txt")
 
-	case_validate = case_sub.add_parser("validate", help="Validate a task.")
-	case_validate.add_argument("task_ref", metavar="task")
+	task_validate = task_sub.add_parser("validate", help="Validate a task.")
+	task_validate.add_argument("task_ref", metavar="task")
 
-	_add_unavailable(case_sub, "export", "Export tasks to JSONL.", "task export")
-	_add_unavailable(case_sub, "summarize", "Summarize existing task outputs.", "task summarize")
+	_add_unavailable(task_sub, "export", "Export tasks to JSONL.", "task export")
+	_add_unavailable(task_sub, "summarize", "Summarize existing task outputs.", "task summarize")
 
-	case_oracle = case_sub.add_parser("oracle", help="Run oracle evaluation for a task.")
-	case_oracle.add_argument("task_ref", metavar="task")
-	case_oracle.add_argument("--output-dir", default=None)
-	case_oracle.add_argument("--workspace-dir", default=None)
-	_add_oracle_options(case_oracle)
+	task_oracle = task_sub.add_parser("oracle", help="Run oracle evaluation for a task.")
+	task_oracle.add_argument("task_ref", metavar="task")
+	task_oracle.add_argument("--output-dir", default=None)
+	task_oracle.add_argument("--workspace-dir", default=None)
+	_add_oracle_options(task_oracle)
 
 	runtime_p = sub.add_parser("runtime", help="Low-level runtime workflows.")
 	runtime_sub = runtime_p.add_subparsers(dest="runtime_command")
@@ -223,7 +223,7 @@ def cli_main(argv: list[str] | None = None) -> int:
 	try:
 		return {
 			"init": _init_workspace,
-			"task": _handle_case,
+			"task": _handle_task,
 			"runtime": _handle_runtime,
 			"agent": _handle_agent,
 			"trace": _handle_trace,
@@ -234,24 +234,24 @@ def cli_main(argv: list[str] | None = None) -> int:
 	except KeyboardInterrupt:
 		print("Interrupted", file=sys.stderr)
 		return 130
-	except CaseResolutionError as exc:
+	except TaskResolutionError as exc:
 		print(f"error: {exc}", file=sys.stderr)
 		return 2
 
 
-def _handle_case(args: argparse.Namespace) -> int:
-	case_command = getattr(args, "case_command", None)
-	if not isinstance(case_command, str):
+def _handle_task(args: argparse.Namespace) -> int:
+	task_command = getattr(args, "task_command", None)
+	if not isinstance(task_command, str):
 		handler = None
 	else:
 		handler = {
-			"run": _case_run,
-			"monitor": _case_run,
-			"init": _case_init,
-			"template": _case_template,
-			"validate": _case_validate,
-			"oracle": _case_oracle,
-		}.get(case_command)
+			"run": _task_run,
+			"monitor": _task_run,
+			"init": _task_init,
+			"template": _task_template,
+			"validate": _task_validate,
+			"oracle": _task_oracle,
+		}.get(task_command)
 	if handler is None:
 		print(
 			"usage: cupola task {run,monitor,init,template,validate,export,summarize,oracle}",
@@ -312,7 +312,7 @@ def _handle_trace(args: argparse.Namespace) -> int:
 			follow_trace(Path(args.run_dir))
 			return 0
 		state = _build_context().project_state
-		follow_latest(state.config.resolve_case_runs_dir(state.root))
+		follow_latest(state.config.resolve_task_runs_dir(state.root))
 		return 0
 	print("usage: cupola trace {export,serve,follow}", file=sys.stderr)
 	return 1
@@ -322,7 +322,7 @@ def _open_console(_args: argparse.Namespace) -> int:
 	import console
 
 	state = _build_context().project_state
-	runs_dir = state.config.resolve_case_runs_dir(state.root)
+	runs_dir = state.config.resolve_task_runs_dir(state.root)
 	return console.launch_shell(Path("~/.cache/cupola/console").expanduser(), runs_dir)
 
 
@@ -330,7 +330,7 @@ def _show_log(args: argparse.Namespace) -> int:
 	from log_view import find_log, show_log
 
 	state = _build_context().project_state
-	path = find_log(args.path, state.config.resolve_case_runs_dir(state.root))
+	path = find_log(args.path, state.config.resolve_task_runs_dir(state.root))
 	return show_log(path, fmt=args.format, follow=args.follow, lines=args.lines)
 
 
@@ -346,7 +346,7 @@ def _init_workspace(args: argparse.Namespace) -> int:
 	return 0
 
 
-def _case_run(args: argparse.Namespace) -> int:
+def _task_run(args: argparse.Namespace) -> int:
 	"""Runs one task for cupola task run and cupola task monitor, and prints a summary.
 
 	A monitored run also prints the command trace, the changed files, the file events and the
@@ -355,13 +355,13 @@ def _case_run(args: argparse.Namespace) -> int:
 	Returns:
 		0 when the task status is success, and 1 otherwise.
 	"""
-	from runtime.task_runner import run_case
+	from runtime.task_runner import run_task
 
 	context = _build_context()
-	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
-	result = run_case(
+	task_dir = resolve_task_ref(args.task_ref, project_state=context.project_state)
+	result = run_task(
 		context,
-		case_dir,
+		task_dir,
 		options=_run_options(args),
 		save_path=_optional_path(args.save_path),
 		on_output_dir=lambda path: print(f"Output: {path}", flush=True),
@@ -407,59 +407,59 @@ def _case_run(args: argparse.Namespace) -> int:
 	return 0 if result.status.value == "success" else 1
 
 
-def _case_init(args: argparse.Namespace) -> int:
-	from evaluator.authoring import create_case_bundle, infer_case_id
-	from evaluator.authoring.init import CaseInitOptions
+def _task_init(args: argparse.Namespace) -> int:
+	from evaluator.authoring import create_task_bundle, infer_task_id
+	from evaluator.authoring.init import TaskInitOptions
 	from evaluator.registry import initialize_user_config, initialize_workspace
 
 	context = _build_context()
 	initialize_workspace(context.project_state.root)
 	initialize_user_config()
-	case_id = args.case_id or (infer_case_id(args.source) if args.source else None)
-	if not case_id:
+	task_id = args.task_id or (infer_task_id(args.source) if args.source else None)
+	if not task_id:
 		raise SystemExit("task init requires --id when no source is provided")
 	if not args.blank and not args.source:
 		raise SystemExit("task init requires a source unless --blank is used")
-	bundle_dir = new_case_dir(
-		case_id, project_state=context.project_state, target_dir=_optional_path(args.target_dir)
+	bundle_dir = new_task_dir(
+		task_id, project_state=context.project_state, target_dir=_optional_path(args.target_dir)
 	)
-	create_case_bundle(bundle_dir, CaseInitOptions(case_id=case_id), overwrite=False)
+	create_task_bundle(bundle_dir, TaskInitOptions(task_id=task_id), overwrite=False)
 	print(f"Initialized task: {bundle_dir}")
 	return 0
 
 
-def _case_template(args: argparse.Namespace) -> int:
+def _task_template(args: argparse.Namespace) -> int:
 	from evaluator.authoring import write_oracle_templates
 
 	context = _build_context()
-	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
-	write_oracle_templates(case_dir, expected_output_path=args.expected_output)
-	print(f"Wrote oracle templates: {case_dir / 'oracles'}")
+	task_dir = resolve_task_ref(args.task_ref, project_state=context.project_state)
+	write_oracle_templates(task_dir, expected_output_path=args.expected_output)
+	print(f"Wrote oracle templates: {task_dir / 'oracles'}")
 	return 0
 
 
-def _case_validate(args: argparse.Namespace) -> int:
-	from evaluator.authoring.validate import validate_case_bundle
+def _task_validate(args: argparse.Namespace) -> int:
+	from evaluator.authoring.validate import validate_task_bundle
 
 	context = _build_context()
-	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
-	result = validate_case_bundle(case_dir)
+	task_dir = resolve_task_ref(args.task_ref, project_state=context.project_state)
+	result = validate_task_bundle(task_dir)
 	if result.ok:
-		print(f"Task is valid: {case_dir}")
+		print(f"Task is valid: {task_dir}")
 		return 0
-	print(f"Task is invalid: {case_dir}", file=sys.stderr)
+	print(f"Task is invalid: {task_dir}", file=sys.stderr)
 	for issue in result.issues:
 		print(f"[{issue.severity}] {issue.code}: {issue.message}", file=sys.stderr)
 	return 1
 
 
-def _case_oracle(args: argparse.Namespace) -> int:
+def _task_oracle(args: argparse.Namespace) -> int:
 	from models import RunResult
 
 	context = _build_context()
-	case_dir = resolve_case_ref(args.task_ref, project_state=context.project_state)
-	case = load_case_spec(case_dir)
-	output_dir = _optional_path(args.output_dir) or (case_dir / "output")
+	task_dir = resolve_task_ref(args.task_ref, project_state=context.project_state)
+	task = load_task_spec(task_dir)
+	output_dir = _optional_path(args.output_dir) or (task_dir / "output")
 	output_dir.mkdir(parents=True, exist_ok=True)
 
 	runtime_result = None
@@ -472,17 +472,17 @@ def _case_oracle(args: argparse.Namespace) -> int:
 			runtime_result = RunResult.model_validate_json(lines[-1])
 
 	result = DirectOracleRunner().execute(
-		case_dir,
+		task_dir,
 		runtime_result=runtime_result,
 		output_dir=output_dir,
-		case=case,
+		task=task,
 		workspace_dir=_optional_path(args.workspace_dir),
 		failure_mode=(
 			OracleFailureMode.FAIL_FAST if args.oracle_fail_fast else OracleFailureMode.CONTINUE
 		),
 	)
 	print(f"Oracle status: {result.status.value}")
-	print(f"Score: {result.score}/{case.oracle.expected_score}")
+	print(f"Score: {result.score}/{task.oracle.expected_score}")
 	if result.error:
 		print(f"Error: {result.error}", file=sys.stderr)
 	return 0 if result.status.value != "error" else 1

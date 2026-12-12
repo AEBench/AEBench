@@ -136,18 +136,18 @@ def test_bundle_local_system_prompt_contains_host_guidance() -> None:
 	assert "host" in bundle.system_prompt.lower() or "HOST" in bundle.system_prompt
 
 
-def _brief_task_text() -> str:
-	brief = Goal(
+def _goal_task_text() -> str:
+	goal = Goal(
 		claim="The tool reproduces the paper's table.",
 		outputs="results/table.txt from the README's benchmark step.",
 		variation="Timings depend on the hardware.",
 	)
-	return compose_task_text("Follow the README.", brief)
+	return compose_task_text("Follow the README.", goal)
 
 
 @pytest.mark.parametrize("make_ctx", [_local_ctx, _docker_ctx], ids=["local", "docker"])
 def test_rendered_prompt_uses_neutral_wording(make_ctx) -> None:
-	prompt = build_prompt_bundle(make_ctx(task_text=_brief_task_text())).system_prompt
+	prompt = build_prompt_bundle(make_ctx(task_text=_goal_task_text())).system_prompt
 	assert "## Goal\n\n- Claim: The tool reproduces the paper's table.\n" in prompt
 	assert "- Expected outputs: results/table.txt from the README's benchmark step." in prompt
 	assert "- Expected variation: Timings depend on the hardware." in prompt

@@ -50,7 +50,7 @@ def oracle_env_setup(context: OracleInput) -> Sequence[Checkable]:
 		),
 		FilesystemPathCheck(
 			name="ref_table3",
-			path=context.case_dir / "refs" / "anvil-table-3.ref.json",
+			path=context.task_dir / "refs" / "anvil-table-3.ref.json",
 			path_type=PathType.FILE,
 		),
 		DependencyVersionCheck(

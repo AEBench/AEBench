@@ -18,7 +18,7 @@ from models import ArchiveSource, GitSource, LocalSource, OverlaySource, RunConf
 from project_config import ProjectState, load_project_config
 
 
-def prepare_workspace(task: RunConfig, input_file: Path, workspace: Path) -> Path:
+def prepare_workspace(run_config: RunConfig, input_file: Path, workspace: Path) -> Path:
 	"""Puts the task's source into workspace and returns the artifact's root.
 
 	The artifact fills the workspace directory itself, which is kept since it may be a btrfs
@@ -27,7 +27,9 @@ def prepare_workspace(task: RunConfig, input_file: Path, workspace: Path) -> Pat
 	"""
 	input_dir = input_file.resolve().parent
 	project_state = load_project_config(input_dir)
-	return _materialize(task.require_source(), input_dir, workspace, project_state=project_state)
+	return _materialize(
+		run_config.require_source(), input_dir, workspace, project_state=project_state
+	)
 
 
 def _materialize(

@@ -2,9 +2,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles.reporting import BaseCheck
-from evaluator.oracles.bases import CaseOracleEnvSetupBase
+from evaluator.oracles.bases import TaskOracleEnvSetupBase
 
-class OracleEnvSetup(CaseOracleEnvSetupBase):
+class OracleEnvSetup(TaskOracleEnvSetupBase):
     def requirements(self) -> Sequence[BaseCheck]:
         """Returns the checks on the tools the CapybaraKV and CapybaraNS builds and scripts need.
 

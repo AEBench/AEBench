@@ -2,10 +2,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles.reporting import BaseCheck
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 from evaluator.oracles.checks import PathKind
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
     def requirements(self) -> Sequence[BaseCheck]:
         return (
             # 1. Check that the visualinux Docker image was built.

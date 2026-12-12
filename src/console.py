@@ -187,7 +187,7 @@ class CupolaConsole(App[int]):
 		# Set by a quit or Ctrl-C that only warned. The next one quits.
 		self.quit_armed = False
 		self.run_dir: Path | None = None
-		self.case_command: list[str] = []
+		self.task_command: list[str] = []
 		self.commands = _LineCounter(b'"event": "end"')
 		self.snapshots = _LineCounter(b"\n")
 
@@ -244,7 +244,7 @@ class CupolaConsole(App[int]):
 
 	def start(self, args: list[str]) -> None:
 		if args[:2] in (["task", "run"], ["task", "monitor"]):
-			self.case_command = args
+			self.task_command = args
 		self.show(_now(), "cupola", f"$ cupola {shlex.join(args)}")
 		# Runs in its own session, so a Ctrl-C reaches it only when forwarded.
 		process = subprocess.Popen(
@@ -304,14 +304,14 @@ class CupolaConsole(App[int]):
 			if runs_dir.startswith(home + os.sep):
 				runs_dir = "~" + runs_dir[len(home) :]
 			return f"Waiting for a run under {runs_dir}"
-		case, parts = self.run_dir.parent.name, []
-		agent = _option(self.case_command, "--agent")
-		if agent and len(self.case_command) > 2 and Path(self.case_command[2]).name == case:
+		task, parts = self.run_dir.parent.name, []
+		agent = _option(self.task_command, "--agent")
+		if agent and len(self.task_command) > 2 and Path(self.task_command[2]).name == task:
 			parts.append(agent)
 		try:
 			started = datetime.strptime(self.run_dir.name[:19], "%Y-%m-%d_%H-%M-%S")
 		except ValueError:
-			return case
+			return task
 		started = started.replace(tzinfo=timezone.utc)
 		try:
 			result = json.loads((self.run_dir / "task_result.json").read_text())
@@ -323,7 +323,7 @@ class CupolaConsole(App[int]):
 		if monitor is not None:
 			parts.append(f"{self.commands(monitor / 'commands.jsonl')} commands")
 			parts.append(f"{self.snapshots(monitor / 'workdir_snapshots.jsonl')} snapshots")
-		return " \u00b7 ".join([case, *parts])
+		return " \u00b7 ".join([task, *parts])
 
 	def show(self, timestamp: str | None, label: str, summary: Any) -> None:
 		if label == "run":

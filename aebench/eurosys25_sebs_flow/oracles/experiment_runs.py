@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeAlias
 
-from evaluator.oracles import CaseOracleExperimentRunsBase
+from evaluator.oracles import TaskOracleExperimentRunsBase
 from evaluator.oracles.oracle_checks_runtime import (
 	OraclePath,
 	RuntimeCheckExecutor,
@@ -158,7 +158,7 @@ class PdfOutputCheck(BaseCheck):
 		return CheckResult.success(f"valid PDF output ({len(data)} bytes)")
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		checks: list[BaseCheck] = [
 			AnalysisLogCheck(

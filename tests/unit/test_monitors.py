@@ -15,7 +15,7 @@ from runtime.monitors import base
 from runtime.monitors.cush.monitor import ShellMonitor
 from runtime.monitors.ebpf.monitor import FileEventsMonitor
 from runtime.monitors.workspace.monitor import WorkspaceMonitor
-from runtime.task_runner import _CaseRunner
+from runtime.task_runner import _TaskRunner
 from runtime.workspace import SNAPSHOTS_DIRNAME, TOOL_HOOKS_DIRNAME
 
 
@@ -74,18 +74,18 @@ def test_a_monitor_must_define_its_whole_lifecycle() -> None:
 		StartOnly()  # type: ignore[abstract]
 
 
-def _runner(tmp_path: Path, command: str, *flags: str) -> _CaseRunner:
+def _runner(tmp_path: Path, command: str, *flags: str) -> _TaskRunner:
 	"""A runner past workspace setup, with the options the CLI gives task <command>."""
 	args = ["task", command, "demo", "--agent", "claude", "--model", "m", *flags]
-	runner = _CaseRunner(
+	runner = _TaskRunner(
 		SimpleNamespace(settings=SimpleNamespace(command_socket_root=tmp_path / "sockets")),
 		tmp_path / "demo",
 		options=_run_options(_build_parser().parse_args(args)),
 		save_path=None,
 		on_output_dir=None,
 	)
-	runner.case = SimpleNamespace(id="demo")
-	runner.case_runs_root = tmp_path / "runs"
+	runner.task = SimpleNamespace(id="demo")
+	runner.task_runs_root = tmp_path / "runs"
 	runner.workspace_root = tmp_path / "ae_workspace_demo" / "workspace"
 	runner.workspace = runner.workspace_root / "repo"
 	runner.paths = SimpleNamespace(infra_log_path=tmp_path / "infra.log")

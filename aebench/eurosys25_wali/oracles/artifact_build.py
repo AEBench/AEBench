@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleArtifactBuildBase
+from evaluator.oracles import TaskOracleArtifactBuildBase
 from evaluator.oracles.reporting import BaseCheck
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return (
 			self.command_check(

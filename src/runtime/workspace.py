@@ -33,13 +33,13 @@ _RUN_DIR_ENTRIES = frozenset({SNAPSHOTS_DIRNAME, TOOL_HOOKS_DIRNAME, _AGENT_SUPP
 _RUN_DIR_ATTEMPTS = 100
 
 
-def create_workspace(task: RunConfig, root_parent: Path, *, subvolume: bool = False) -> Path:
+def create_workspace(run_config: RunConfig, root_parent: Path, *, subvolume: bool = False) -> Path:
 	"""Creates <root_parent>/<random>/<workspace_name(task.source)> and returns it.
 
 	With subvolume, the workspace is a btrfs subvolume, and root_parent must be on btrfs.
 	"""
 	root_parent.mkdir(parents=True, exist_ok=True)
-	workspace = _create_run_dir(root_parent) / workspace_name(task.source)
+	workspace = _create_run_dir(root_parent) / workspace_name(run_config.source)
 	if subvolume:
 		btrfs.create_subvolume(workspace)
 	else:
@@ -80,8 +80,8 @@ def _create_run_dir(root_parent: Path) -> Path:
 	raise FileExistsError(f"no unused run directory name under {root_parent}")
 
 
-def refs_dir_for_case_manifest(case_manifest: Path) -> Path | None:
-	refs_dir = case_manifest.resolve().parent / "refs"
+def refs_dir_for_task_manifest(task_manifest: Path) -> Path | None:
+	refs_dir = task_manifest.resolve().parent / "refs"
 	return refs_dir if refs_dir.is_dir() else None
 
 
@@ -111,5 +111,5 @@ def cleanup_workspace(workspace: Path | str, *, keep: bool) -> None:
 
 # Old names, kept for call sites not yet migrated.
 create_workspace_root = create_workspace
-bundle_refs_path = refs_dir_for_case_manifest
+bundle_refs_path = refs_dir_for_task_manifest
 cleanup_workspace_tree = cleanup_workspace

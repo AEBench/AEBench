@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from evaluator.oracles.bases import CaseOracleExperimentRunsBase
+from evaluator.oracles.bases import TaskOracleExperimentRunsBase
 from evaluator.oracles.checks import (
     ListSimilarityCheck,
     PathKind,
@@ -252,7 +252,7 @@ class SimulationMetricCorrelationCheck(BaseCheck):
         return delegated.check(executor)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
     def requirements(self) -> Sequence[BaseCheck]:
         """Returns the checks on the simulator outputs in new_data and their correlation with the
         reference CSVs.

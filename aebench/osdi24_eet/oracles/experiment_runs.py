@@ -5,7 +5,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from evaluator.oracles import CaseOracleExperimentRunsBase, ElementwiseSimilarityThresholdCheck
+from evaluator.oracles import TaskOracleExperimentRunsBase, ElementwiseSimilarityThresholdCheck
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor, RuntimePath
 from evaluator.oracles.reporting import BaseCheck, CheckResult
 
@@ -114,7 +114,7 @@ class BugTotalsCheck(BaseCheck):
 		)
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return (
 			BugTotalsCheck(

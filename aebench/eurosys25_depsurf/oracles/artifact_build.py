@@ -5,12 +5,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from evaluator.oracles import reporting
-from evaluator.oracles.bases import CaseOracleArtifactBuildBase
+from evaluator.oracles.bases import TaskOracleArtifactBuildBase
 from evaluator.oracles.checks import PathKind
 from evaluator.oracles.oracle_checks_runtime import RuntimeCheckExecutor
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
     def requirements(self) -> Sequence[reporting.BaseCheck]:
         """Returns the checks that build the DepSurf tools and look for their outputs.
 

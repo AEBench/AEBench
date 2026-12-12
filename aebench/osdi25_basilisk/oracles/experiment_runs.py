@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleExperimentRunsBase, PathKind
+from evaluator.oracles import TaskOracleExperimentRunsBase, PathKind
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import PROTOCOLS
@@ -15,7 +15,7 @@ _RESULTS_REF = "basilisk_results.ref.json"
 _OWNERSHIP_PROTOCOLS = frozenset({"distributedLock", "shardedKv", "shardedKvBatched", "lockServer"})
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	"""Validate full verification coverage and both paper-evaluation tables."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

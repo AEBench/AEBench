@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleArtifactBuildBase
+from evaluator.oracles import TaskOracleArtifactBuildBase
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import (
@@ -11,7 +11,7 @@ from .consts import (
 )
 
 
-class OracleArtifactBuild(CaseOracleArtifactBuildBase):
+class OracleArtifactBuild(TaskOracleArtifactBuildBase):
 	"""Verify that the crocus image the agent built has the experiment toolchain."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleExperimentRunsBase
+from evaluator.oracles import TaskOracleExperimentRunsBase
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import (
@@ -21,7 +21,7 @@ from .consts import (
 from .parsing import CoveragePercentCheck, FileContainsCheck, Table1CountsCheck
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	"""Validate the experiment outputs the agent saved under script-results/."""
 
 	def requirements(self) -> Sequence[BaseCheck]:

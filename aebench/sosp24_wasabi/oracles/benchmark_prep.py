@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from evaluator.oracles import (
-	CaseOracleBenchmarkPrepBase,
+	TaskOracleBenchmarkPrepBase,
 	CommandCheck,
 	PathCheck,
 	PathKind,
@@ -204,6 +204,6 @@ def oracle_benchmark_prep(
 	return tuple(reqs)
 
 
-class OracleBenchmarkPrep(CaseOracleBenchmarkPrepBase):
+class OracleBenchmarkPrep(TaskOracleBenchmarkPrepBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return oracle_benchmark_prep(self.context, self.executor)

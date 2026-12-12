@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from evaluator.oracles import CaseOracleExperimentRunsBase
+from evaluator.oracles import TaskOracleExperimentRunsBase
 from evaluator.oracles.reporting import BaseCheck
 
 from .consts import WORKLOAD_CONFIGS
@@ -11,7 +11,7 @@ from .parsing import EinsumEvaluationCheck
 _EVALUATION_LOG_DIR = "evaluation/logs"
 
 
-class OracleExperimentRuns(CaseOracleExperimentRunsBase):
+class OracleExperimentRuns(TaskOracleExperimentRunsBase):
 	def requirements(self) -> Sequence[BaseCheck]:
 		return (
 			EinsumEvaluationCheck(

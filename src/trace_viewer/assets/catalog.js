@@ -11,7 +11,7 @@
   });
 
   // TODO: Define stable task and model ordering when Cupola publishes a run catalog.
-  const CASE_ORDER = [];
+  const TASK_ORDER = [];
   const MODEL_ORDER = [];
 
   function orderIndex(orderList, value) {
@@ -55,7 +55,7 @@
     return next;
   }
 
-  function prettyCase(value) {
+  function prettyTask(value) {
     return value ? String(value) : '';
   }
 
@@ -126,7 +126,7 @@
         run.run_id, run.prompt_profile, run.case_id, run.model,
         run.agent_kind, prettyAgent(run.agent_kind),
         prettyAgentForRun(run), prettyModel(run.model),
-        prettyCase(run.case_id),
+        prettyTask(run.case_id),
         run.reasoning_effort, prettyReasoningEffort(run.reasoning_effort),
       ].filter(Boolean).join(' ').toLowerCase();
       return haystack.includes(query);
@@ -155,11 +155,11 @@
 
   function groupSorter(mode, a, b) {
     if (mode === 'task' || mode === 'task-model') {
-      const [aCase, aModel] = a.key.split('|');
-      const [bCase, bModel] = b.key.split('|');
-      const aCaseIndex = orderIndex(CASE_ORDER, aCase);
-      const bCaseIndex = orderIndex(CASE_ORDER, bCase);
-      if (aCaseIndex !== bCaseIndex) return aCaseIndex - bCaseIndex;
+      const [aTask, aModel] = a.key.split('|');
+      const [bTask, bModel] = b.key.split('|');
+      const aTaskIndex = orderIndex(TASK_ORDER, aTask);
+      const bTaskIndex = orderIndex(TASK_ORDER, bTask);
+      if (aTaskIndex !== bTaskIndex) return aTaskIndex - bTaskIndex;
       if (mode === 'task-model') {
         const aModelIndex = orderIndex(MODEL_ORDER, aModel);
         const bModelIndex = orderIndex(MODEL_ORDER, bModel);
@@ -198,12 +198,12 @@
 
   window.CUPOLA_TraceCatalog = {
     DEFAULT_STATE,
-    CASE_ORDER,
+    TASK_ORDER,
     MODEL_ORDER,
     orderIndex,
     readState,
     writeState,
-    prettyCase,
+    prettyTask,
     prettyModel,
     prettyAgent,
     prettyAgentForRun,
