@@ -106,7 +106,7 @@ def _env_flags(env: Mapping[str, str] | None) -> list[str]:
 	return flags
 
 
-# The run's own Docker daemon, for cases that need Docker but not the host's.
+# The run's own Docker daemon, for tasks that need Docker but not the host's.
 DOCKER_SIDECAR_IMAGE = "docker:27-dind"
 _DOCKER_SIDECAR_READY_SECONDS = 120
 
