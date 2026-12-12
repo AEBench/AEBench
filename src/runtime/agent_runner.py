@@ -1,15 +1,16 @@
-"""Run agent harnesses inside an AEBench runtime.
+"""Runs agent harnesses inside a Cupola runtime.
 
-Nothing here is specific to one agent: everything an agent needs is declared in
-its directory (``agent.sh`` and ``agent.toml``, see runtime.agents).
+Nothing here is specific to one agent. Everything an agent needs is declared in its directory, in
+agent.sh and agent.toml. See runtime.agents.
 
-The per-run support directory, mounted at ``$AEBENCH_AGENT_SUPPORT_DIR``:
+The per-run support directory is mounted at $AGENT_SUPPORT_DIR, which is RUNTIME_SUPPORT_DIR in
+Docker. Its support/ directory holds the entry script, the output timestamper, the prompt and the
+secrets, all owned by Cupola. Its agent/ directory, $AGENT_DIR, holds agent.sh and the agent's data
+files. Its state/ directory, $AGENT_STATE_DIR, holds the harness's config and sessions.
 
-	aebench/    entry script, output timestamper, prompt, secrets (AEBench-owned)
-	agent/      a copy of the agent directory ($AEBENCH_AGENT_DIR)
-	state/      the harness's config and sessions ($AEBENCH_STATE_DIR)
-
-It is deleted after the run.
+The agent's container sees these paths, so none of them names the benchmark. entry.sh un-exports the
+AGENT_* variables before it sources agent.sh, so the agent CLI and the commands it runs do not
+inherit them. The support directory is deleted after the run.
 """
 
 from __future__ import annotations
@@ -39,33 +40,37 @@ _DOCKER_HOST_SOCKET_SETUP = (
 	'socket_gid=$(stat -c %g "$socket"); '
 	'socket_group=$(getent group "$socket_gid" | cut -d: -f1 || true); '
 	'if [ -z "$socket_group" ]; then '
-	'socket_group=aebench-docker-host; groupadd --gid "$socket_gid" "$socket_group"; '
+	'socket_group=docker; groupadd --gid "$socket_gid" "$socket_group"; '
 	"fi; "
 	'usermod -aG "$socket_group" agent; '
 	"fi"
 )
 
 _SUPPORT_FILES_DIR = Path(__file__).with_name("agent_support")
-AEBENCH_SUBDIR = "aebench"
+# Where the support directory is mounted in a Docker runtime.
+RUNTIME_SUPPORT_DIR = "/run/agent"
+SUPPORT_SUBDIR = "support"
 AGENT_SUBDIR = "agent"
 STATE_SUBDIR = "state"
 ENTRY_SCRIPT = "entry.sh"
 TIMESTAMP_SCRIPT = "timestamp_lines.py"
 PROMPT_FILE = "prompt.txt"
 SECRETS_FILE = "secrets.sh"
-_COPY_IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".git")
+# agent.toml, install.sh and any notes are used on the host or at image build time.
+_COPY_IGNORE = shutil.ignore_patterns(
+	"__pycache__", "*.pyc", ".git", "agent.toml", "install.sh", "*.md"
+)
 
-# Workdir snapshots: a hook the harness runs before every tool call, and the
-# harness settings that install it. They live in their own directory, mounted
-# read-only into the container (not in the writable support directory), so the
+# Workdir snapshots use a hook the harness runs before every tool call, and the harness settings
+# that install it. They live in their own directory, mounted read-only into the container, so the
 # agent cannot edit or disable them. agent.sh reads the settings path from
-# $AEBENCH_TOOL_HOOK_SETTINGS, which is set only when the hook is installed.
+# $AGENT_TOOL_HOOK_SETTINGS, which is set only when the hook is installed.
 WORKDIR_SNAPSHOT_HOOK = "workdir_snapshot_hook.py"
 TOOL_HOOK_SETTINGS = "tool_hooks.json"
-TOOL_HOOK_SETTINGS_ENV = "AEBENCH_TOOL_HOOK_SETTINGS"
-RUNTIME_TOOL_HOOKS_DIR = "/run/aebench-hooks"
-# The hook gives up (and stops the agent) before the harness would kill it,
-# which for Claude Code would let the tool run unsnapshotted.
+TOOL_HOOK_SETTINGS_ENV = "AGENT_TOOL_HOOK_SETTINGS"
+RUNTIME_TOOL_HOOKS_DIR = "/run/agent-hooks"
+# The hook gives up and stops the agent before the harness would kill it. For Claude Code, a killed
+# hook would let the tool run without a snapshot.
 _HOOK_CLIENT_TIMEOUT_SECONDS = 300
 _HOOK_TIMEOUT_SECONDS = 330
 
@@ -77,10 +82,10 @@ def install_workdir_snapshot_hook(
 	*,
 	runtime_socket_path: str,
 ) -> str:
-	"""Writes the pre-tool-call snapshot hook and its settings into a new `host_hooks_dir`.
+	"""Writes the snapshot hook run before each tool call, and its settings, into a new host_hooks_dir.
 
-	The caller mounts that directory read-only at `runtime_hooks_dir`. Returns the
-	settings file's runtime path, for run_agent(tool_hook_settings=...).
+	The caller mounts that directory read-only at runtime_hooks_dir. Returns the settings file's
+	path in the runtime, for run_agent(tool_hook_settings=...).
 	"""
 	if agent.config.tool_hooks != ToolHookFormat.CLAUDE_CODE:
 		raise ValueError(
@@ -112,9 +117,9 @@ def install_workdir_snapshot_hook(
 							"type": "command",
 							"command": hook,
 							"timeout": _HOOK_TIMEOUT_SECONDS,
-							# Block the tool call if the hook cannot start, crashes or times
-							# out (by default Claude Code lets it run). Claude Code >= 2.1.295;
-							# older versions ignore the key.
+							# Block the tool call if the hook cannot start, crashes or times out. By
+							# default Claude Code lets the call run. Needs Claude Code 2.1.295 or
+							# later. Older versions ignore the key.
 							"onFailure": "block",
 						}
 					],
@@ -140,12 +145,12 @@ def prepare_agent_support_dir(
 		secrets = resolve_secrets(agent, environ=environ)
 		files = resolve_files(agent, environ=environ)
 
-		aebench_dir = support_dir / AEBENCH_SUBDIR
-		aebench_dir.mkdir(mode=_PRIVATE_DIRECTORY_MODE)
+		own_dir = support_dir / SUPPORT_SUBDIR
+		own_dir.mkdir(mode=_PRIVATE_DIRECTORY_MODE)
 		for name in (ENTRY_SCRIPT, TIMESTAMP_SCRIPT):
-			shutil.copyfile(_SUPPORT_FILES_DIR / name, aebench_dir / name)
+			shutil.copyfile(_SUPPORT_FILES_DIR / name, own_dir / name)
 		if secrets:
-			_write_private(aebench_dir / SECRETS_FILE, _secrets_script(secrets))
+			_write_private(own_dir / SECRETS_FILE, _secrets_script(secrets))
 
 		shutil.copytree(agent.directory, support_dir / AGENT_SUBDIR, ignore=_COPY_IGNORE)
 
@@ -179,9 +184,21 @@ def run_agent(
 	shell_path: str = "bash",
 	tool_hook_settings: str | None = None,
 ) -> AgentResult:
+	"""Runs the agent's entry script in the runtime and writes its timestamped output to output_path.
+
+	The prompt, with the agent's prompt_append added, goes into the support directory as a file. GNU
+	timeout sends SIGTERM after timeout_seconds, then SIGKILL after a grace period. If the host
+	stops waiting as well, the result has exit code 124, the code timeout uses.
+
+	Args:
+		host_support_dir: The directory from prepare_agent_support_dir, on the host.
+		runtime_support_dir: The same directory as the runtime sees it.
+		tool_hook_settings: The path from install_workdir_snapshot_hook, or None when the run takes
+			no workdir snapshots.
+	"""
 	reasoning_effort = agent.config.reasoning_effort
 	_write_private(
-		host_support_dir / AEBENCH_SUBDIR / PROMPT_FILE, _prompt_for_agent(agent, prompt)
+		host_support_dir / SUPPORT_SUBDIR / PROMPT_FILE, _prompt_for_agent(agent, prompt)
 	)
 	env = _agent_env(
 		agent,
@@ -191,7 +208,7 @@ def run_agent(
 		include_host_runtime=isinstance(runtime, LocalRuntime),
 	)
 	if tool_hook_settings is not None:
-		# From install_workdir_snapshot_hook(); agent.sh passes it to the harness.
+		# Set by install_workdir_snapshot_hook. agent.sh passes it to the harness.
 		env[TOOL_HOOK_SETTINGS_ENV] = tool_hook_settings
 	command = _timeout_command(runtime, timeout_seconds) + _agent_shell_command(
 		runtime, shell_path=shell_path
@@ -203,7 +220,7 @@ def run_agent(
 			output_path=output_path,
 			cwd=cwd,
 			env=env,
-			# Closes stdin; the agent never reads from the terminal that started AEBench.
+			# Closes stdin. The agent never reads from the terminal that started Cupola.
 			stdin_text="",
 			timeout=(
 				timeout_seconds + _AGENT_TERMINATION_GRACE_SECONDS + _HOST_PROCESS_GRACE_SECONDS
@@ -221,8 +238,8 @@ def run_agent(
 def check_agent_requirements(agent: AgentDefinition, runtime: BenchRuntime) -> None:
 	"""Fails when an executable the agent requires is not installed in the runtime.
 
-	The case runner calls this while preparing the run, so a missing CLI is a setup
-	error and no agent time is recorded.
+	The task runner calls this while it prepares the run, so a missing CLI is a setup error and no
+	agent time is recorded.
 	"""
 	missing: list[str] = []
 	for executable in agent.config.requires:
@@ -237,7 +254,7 @@ def check_agent_requirements(agent: AgentDefinition, runtime: BenchRuntime) -> N
 	if not missing:
 		return
 	where = (
-		"the runtime image; rebuild it (docker build -t aebench-agent:latest .)"
+		"the runtime image; rebuild it (docker build -t agent-env:latest .)"
 		if isinstance(runtime, DockerRuntime)
 		else "this machine's PATH"
 	)
@@ -275,7 +292,7 @@ def clear_agent_support_dir(runtime: BenchRuntime, runtime_support_dir: str) -> 
 			"sh",
 			"-c",
 			'test ! -d "$1" || find "$1" -mindepth 1 -delete',
-			"aebench-clear-support",
+			"clear-support",
 			runtime_support_dir,
 		],
 		timeout=_RUNTIME_SETUP_TIMEOUT_SECONDS,
@@ -302,10 +319,10 @@ def _agent_env(
 	runtime_support_dir: str,
 	include_host_runtime: bool,
 ) -> dict[str, str]:
-	"""The agent's environment, minus secrets and the prompt.
+	"""Returns the agent's environment, without the secrets and the prompt.
 
-	Docker passes these as ``docker exec -e`` arguments, which other host users
-	can read, so secrets and the prompt travel as files in the support directory.
+	Docker passes these as docker exec -e arguments, which other host users can read. So the secrets
+	and the prompt go as files in the support directory.
 	"""
 	env = (
 		{key: os.environ[key] for key in _RUNTIME_ENV_KEYS if key in os.environ}
@@ -315,14 +332,14 @@ def _agent_env(
 	env.update(
 		{
 			"HOME": runtime_home,
-			"AEBENCH_AGENT_SUPPORT_DIR": runtime_support_dir,
-			"AEBENCH_AGENT_DIR": f"{runtime_support_dir}/{AGENT_SUBDIR}",
-			"AEBENCH_STATE_DIR": f"{runtime_support_dir}/{STATE_SUBDIR}",
-			"AEBENCH_MODEL": model,
+			"AGENT_SUPPORT_DIR": runtime_support_dir,
+			"AGENT_DIR": f"{runtime_support_dir}/{AGENT_SUBDIR}",
+			"AGENT_STATE_DIR": f"{runtime_support_dir}/{STATE_SUBDIR}",
+			"AGENT_MODEL": model,
 		}
 	)
 	if agent.config.reasoning_effort is not None:
-		env["AEBENCH_REASONING_EFFORT"] = agent.config.reasoning_effort
+		env["AGENT_REASONING_EFFORT"] = agent.config.reasoning_effort
 	return env
 
 
@@ -360,10 +377,10 @@ def _agent_shell_command(runtime: BenchRuntime, *, shell_path: str = "bash") -> 
 		prefix = ["runuser", "--user", "agent", "--preserve-environment", "--", shell_path]
 	else:
 		prefix = [shell_path]
-	support = '"$AEBENCH_AGENT_SUPPORT_DIR"'
+	support = '"$AGENT_SUPPORT_DIR"'
 	pipeline = (
-		f"{shlex.join(prefix)} {support}/{AEBENCH_SUBDIR}/{ENTRY_SCRIPT} </dev/null 2>&1 | "
-		f"python3 {support}/{AEBENCH_SUBDIR}/{TIMESTAMP_SCRIPT}"
+		f"{shlex.join(prefix)} {support}/{SUPPORT_SUBDIR}/{ENTRY_SCRIPT} </dev/null 2>&1 | "
+		f"python3 {support}/{SUPPORT_SUBDIR}/{TIMESTAMP_SCRIPT}"
 	)
 	return [shell_path, "-o", "pipefail", "-c", pipeline]
 
